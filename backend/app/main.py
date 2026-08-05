@@ -1,0 +1,67 @@
+"""ZZU Thrift API — student-to-student marketplace for WSU.
+
+Run (from backend/):
+    pip install -r requirements.txt
+    uvicorn app.main:app --reload --port 8000
+
+Interactive API docs at http://localhost:8000/docs
+"""
+
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from . import auth, ws
+from .database import Base, engine
+from .routers import auth_routes, listings, messages, safety, users, wanted
+
+
+def _enabled(name: str, default: str = "true") -> bool:
+    return os.getenv(name, default).lower() in {"1", "true", "yes", "on"}
+
+
+upload_dir = Path(os.getenv("UPLOAD_DIR", "uploads"))
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Initialize local resources without doing work during module import."""
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    auth.validate_production_config()
+    if _enabled("AUTO_CREATE_SCHEMA"):
+        Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(title="ZZU Thrift API", version="1.2.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_routes.router)
+app.include_router(listings.router)
+app.include_router(messages.router)
+app.include_router(users.router)
+app.include_router(wanted.router)
+app.include_router(safety.router)
+app.include_router(ws.router)
+
+app.mount(
+    "/uploads",
+    StaticFiles(directory=upload_dir, check_dir=False),
+    name="uploads",
+)
+
+
+@app.get("/")
+def health():
+    return {"app": "ZZU Thrift", "status": "ok", "go": "Cougs"}

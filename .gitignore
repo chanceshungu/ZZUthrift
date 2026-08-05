@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+backend/zzu_thrift.db
+backend/uploads/
+node_modules/
+frontend/dist/
+.env
+*.log
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+test-results/
+playwright-report/

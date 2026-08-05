@@ -1,0 +1,103 @@
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy.orm import Session
+
+from .. import auth, schemas
+from ..database import get_db
+from ..models import AuthSession, User
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+@router.post("/request-code")
+def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = Depends(get_db)):
+    email = data.email.strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600)
+    auth.enforce_rate_limit(f"otp-email:{email}", 4, 600)
+    if not auth.is_wsu_email(email):
+        raise HTTPException(403, "ZZU Thrift is Cougs-only. Use your @wsu.edu email.")
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        if not data.name or not data.name.strip():
+            # Login attempt for an account that doesn't exist yet.
+            return {"ok": True, "message": f"If an account exists, a code was sent to {email}"}
+        user = User(email=email, name=data.name.strip())
+        db.add(user)
+    elif data.name and data.name.strip():
+        # Registering with an existing email just refreshes their code.
+        pass
+
+    code = auth.issue_login_code(user)
+    db.commit()
+    auth.send_code_email(email, code)
+
+    resp = {"ok": True, "message": f"Code sent to {email}"}
+    if auth.DEBUG:
+        resp["debug_code"] = code  # dev convenience; remove in production
+    return resp
+
+
+@router.post("/verify", response_model=schemas.TokenOut)
+def verify(
+    data: schemas.VerifyCodeIn,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    email = data.email.strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600)
+    auth.enforce_rate_limit(f"verify-email:{email}", 8, 600)
+    user = db.query(User).filter(User.email == email).first()
+    if not user or not auth.check_login_code(user, data.code.strip()):
+        if user:
+            user.login_code_attempts += 1
+            if user.login_code_attempts >= auth.MAX_CODE_ATTEMPTS:
+                user.login_code_hash = None
+                user.login_code_expires = None
+            db.commit()
+        raise HTTPException(401, "That code is wrong or expired. Request a new one.")
+    user.login_code_hash = None
+    user.login_code_expires = None
+    user.login_code_attempts = 0
+    token, refresh_token = auth.create_session(user, db)
+    db.commit()
+    auth.set_refresh_cookie(response, refresh_token)
+    return {"token": token, "user": user}
+
+
+@router.post("/refresh", response_model=schemas.TokenOut)
+def refresh(request: Request, response: Response, db: Session = Depends(get_db)):
+    auth.enforce_trusted_origin(request)
+    session = auth.session_from_refresh(request.cookies.get("zzu_refresh", ""), db)
+    if not session:
+        raise HTTPException(401, "Session expired — sign in again")
+    user = db.get(User, session.user_id)
+    if not user:
+        raise HTTPException(401, "Account not found")
+    token, refresh_token = auth.rotate_session(session, user)
+    db.commit()
+    auth.set_refresh_cookie(response, refresh_token)
+    return {"token": token, "user": user}
+
+
+@router.post("/logout", status_code=204)
+def logout(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    user: User = Depends(auth.get_current_user),
+):
+    auth.enforce_trusted_origin(request)
+    session_id = auth.session_id_from_request(request)
+    session = db.get(AuthSession, session_id) if session_id else None
+    if session and session.user_id == user.id:
+        session.revoked = True
+        db.commit()
+    response.delete_cookie("zzu_refresh", path="/auth")
+
+
+@router.get("/me", response_model=schemas.UserOut)
+def me(user: User = Depends(auth.get_current_user)):
+    return user

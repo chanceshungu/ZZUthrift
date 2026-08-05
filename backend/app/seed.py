@@ -1,0 +1,178 @@
+"""Seed demo data so the app isn't empty on first run.
+
+    python -m app.seed        (from backend/)
+
+Creates three demo Coug accounts and a handful of listings. Log in as any
+of them with the one-time code printed in the server console.
+"""
+
+from datetime import timedelta
+
+from .database import Base, SessionLocal, engine
+from .demo_images import write_demo_images
+from .models import (
+    Category,
+    Conversation,
+    Listing,
+    ListingImage,
+    ListingType,
+    Message,
+    Rating,
+    User,
+    WantedPost,
+    utcnow,
+)
+
+
+def run():
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    if db.query(User).first():
+        print("Database already has data — skipping seed.")
+        return
+
+    maya = User(
+        email="maya.chen@wsu.edu",
+        name="Maya Chen",
+        bio="Junior, comms major. Selling out my closet before study abroad. Meet at the CUB.",
+    )
+    jordan = User(
+        email="jordan.reyes@wsu.edu",
+        name="Jordan Reyes",
+        bio="MechE senior. Textbooks, tools, and a very loved futon.",
+    )
+    sam = User(
+        email="sam.okafor@wsu.edu",
+        name="Sam Okafor",
+        bio="Grad student in CS. Tech I've outgrown, priced to move.",
+    )
+    db.add_all([maya, jordan, sam])
+    db.flush()
+
+    listings = [
+        Listing(
+            owner_id=maya.id,
+            title="WSU crimson hoodie (M)",
+            category=Category.clothes,
+            listing_type=ListingType.sell,
+            price=18,
+            description="Classic crimson Cougars hoodie, size M. Worn one season, no stains. Perfect for game days at Martin Stadium.",
+        ),
+        Listing(
+            owner_id=maya.id,
+            title="Winter parka — Pullman-proof",
+            category=Category.clothes,
+            listing_type=ListingType.sell,
+            price=45,
+            description="Survived two Palouse winters, will survive more. Women's S, dark gray, hood with faux fur trim.",
+        ),
+        Listing(
+            owner_id=jordan.id,
+            title="Calc 3 textbook (Stewart, 9th ed.)",
+            category=Category.textbooks,
+            listing_type=ListingType.sell,
+            price=35,
+            description="Stewart Multivariable Calculus for MATH 273. Light highlighting in ch. 12–14. Half the Bookie price.",
+        ),
+        Listing(
+            owner_id=jordan.id,
+            title="Futon — free to a good dorm",
+            category=Category.dorm,
+            listing_type=ListingType.free,
+            price=0,
+            description="Black metal-frame futon. A little creaky, extremely nap-worthy. You haul from Stephenson East, ground floor.",
+        ),
+        Listing(
+            owner_id=jordan.id,
+            title="TI-84 Plus CE, trade for tools",
+            category=Category.tech,
+            listing_type=ListingType.trade,
+            price=0,
+            description="Works perfectly, comes with charger. Looking to trade for a socket set or decent multimeter.",
+        ),
+        Listing(
+            owner_id=sam.id,
+            title='27" 1440p monitor (Dell)',
+            category=Category.tech,
+            listing_type=ListingType.sell,
+            price=110,
+            description="Dell S2721DS, 75Hz, great for coding and Netflix. Includes HDMI cable. Pickup near Chinook.",
+        ),
+        Listing(
+            owner_id=sam.id,
+            title="Mini fridge, dorm-sized",
+            category=Category.dorm,
+            listing_type=ListingType.sell,
+            price=40,
+            description="3.2 cu ft, cold and quiet. Cleaned and defrosted. Fits under a lofted bed.",
+        ),
+        Listing(
+            owner_id=sam.id,
+            title="CS 121/223 course books bundle",
+            category=Category.textbooks,
+            listing_type=ListingType.free,
+            price=0,
+            description="Intro programming + data structures references. Free to any Coug starting the CS sequence.",
+        ),
+    ]
+    db.add_all(listings)
+    db.flush()
+    for listing in listings:
+        listing.expires_at = utcnow() + timedelta(days=120)
+
+    # Illustrated demo photos so the marketplace looks alive on first boot.
+    art = write_demo_images()
+    photo_for = [
+        "demo-hoodie.svg",
+        "demo-parka.svg",
+        "demo-calc-book.svg",
+        "demo-futon.svg",
+        "demo-ti84.svg",
+        "demo-monitor.svg",
+        "demo-fridge.svg",
+        "demo-books.svg",
+    ]
+    for listing, fname in zip(listings, photo_for, strict=True):
+        db.add(ListingImage(listing_id=listing.id, url=art[fname], position=0))
+
+    db.add(
+        WantedPost(
+            user_id=sam.id,
+            title="Looking for a laptop or MacBook",
+            description="CS major, mine died mid-semester. Anything that runs VS Code. Budget ~$400.",
+            category=Category.tech,
+        )
+    )
+
+    convo = Conversation(listing_id=listings[2].id, buyer_id=maya.id, seller_id=jordan.id)
+    db.add(convo)
+    db.flush()
+    db.add_all(
+        [
+            Message(
+                conversation_id=convo.id,
+                sender_id=maya.id,
+                body="Hey! Is the Calc 3 book still available? Could meet at the CUB tomorrow.",
+            ),
+            Message(
+                conversation_id=convo.id,
+                sender_id=jordan.id,
+                body="Yep, still got it. CUB at noon works — I'll be by the Starbucks.",
+            ),
+        ]
+    )
+    db.add(
+        Rating(
+            ratee_id=jordan.id,
+            rater_id=maya.id,
+            listing_id=listings[2].id,
+            stars=5,
+            comment="Quick reply, fair price, book exactly as described. Go Cougs!",
+        )
+    )
+    db.commit()
+    print("Seeded 3 users, 8 listings, 1 conversation. Try logging in as maya.chen@wsu.edu")
+
+
+if __name__ == "__main__":
+    run()

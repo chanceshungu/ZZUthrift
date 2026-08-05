@@ -1,0 +1,257 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+from .models import Category, ItemCondition, ListingStatus, ListingType, OfferStatus, ReportStatus
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ---- auth ----
+class RequestCodeIn(BaseModel):
+    email: EmailStr
+    name: str | None = None  # supplied on register
+
+
+class VerifyCodeIn(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+class TokenOut(BaseModel):
+    token: str
+    user: "UserOut"
+
+
+# ---- users ----
+class UserOut(ORM):
+    id: int
+    email: str
+    name: str
+    bio: str
+    avatar_url: str | None
+    created_at: datetime
+    is_admin: bool = False
+
+
+class UserPublic(ORM):
+    id: int
+    name: str
+    bio: str
+    avatar_url: str | None
+    created_at: datetime
+    rating_avg: float | None = None
+    rating_count: int = 0
+
+
+class UserUpdate(BaseModel):
+    name: str | None = Field(None, max_length=120)
+    bio: str | None = Field(None, max_length=1200)
+    avatar_url: str | None = None
+
+
+class RatingIn(BaseModel):
+    listing_id: int
+    stars: int = Field(ge=1, le=5)
+    comment: str = Field("", max_length=1000)
+
+
+class RatingOut(ORM):
+    id: int
+    rater_id: int
+    listing_id: int
+    stars: int
+    comment: str
+    created_at: datetime
+    rater_name: str | None = None
+
+
+# ---- listings ----
+class ImageOut(ORM):
+    id: int
+    url: str
+    position: int
+
+
+class ListingIn(BaseModel):
+    title: str = Field(min_length=3, max_length=140)
+    description: str = Field("", max_length=5000)
+    category: Category
+    listing_type: ListingType
+    price: float = Field(ge=0, default=0)
+    image_urls: list[str] = Field(default_factory=list, max_length=8)
+    condition: ItemCondition | None = None
+    size: str | None = Field(None, max_length=40)
+    course_code: str | None = Field(None, max_length=40)
+    isbn: str | None = Field(None, max_length=20)
+    brand: str | None = Field(None, max_length=80)
+    pickup_area: str | None = Field(None, max_length=120)
+    negotiable: bool = False
+
+
+class ListingUpdate(BaseModel):
+    title: str | None = Field(None, min_length=3, max_length=140)
+    description: str | None = Field(None, max_length=5000)
+    category: Category | None = None
+    listing_type: ListingType | None = None
+    price: float | None = None
+    status: ListingStatus | None = None
+    image_urls: list[str] | None = None
+    # When marking sold/traded: which conversation partner got it.
+    sold_to_user_id: int | None = None
+    condition: ItemCondition | None = None
+    size: str | None = Field(None, max_length=40)
+    course_code: str | None = Field(None, max_length=40)
+    isbn: str | None = Field(None, max_length=20)
+    brand: str | None = Field(None, max_length=80)
+    pickup_area: str | None = Field(None, max_length=120)
+    negotiable: bool | None = None
+
+
+class ListingOut(ORM):
+    id: int
+    owner_id: int
+    title: str
+    description: str
+    category: Category
+    listing_type: ListingType
+    status: ListingStatus
+    price: float
+    created_at: datetime
+    expires_at: datetime | None = None
+    sold_to_user_id: int | None = None
+    images: list[ImageOut] = Field(default_factory=list)
+    owner: UserPublic | None = None
+    is_favorited: bool = False
+    condition: ItemCondition | None = None
+    size: str | None = None
+    course_code: str | None = None
+    isbn: str | None = None
+    brand: str | None = None
+    pickup_area: str | None = None
+    negotiable: bool = False
+
+
+# ---- wanted posts ----
+class WantedIn(BaseModel):
+    title: str = Field(min_length=3, max_length=140)
+    description: str = Field("", max_length=2000)
+    category: Category
+
+
+class WantedOut(ORM):
+    id: int
+    user_id: int
+    title: str
+    description: str
+    category: Category
+    active: bool
+    created_at: datetime
+    user: UserPublic | None = None
+    match_count: int = 0
+    matches: list[ListingOut] = Field(default_factory=list)
+
+
+# ---- messaging ----
+class MessageIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class MessageOut(ORM):
+    id: int
+    conversation_id: int
+    sender_id: int
+    body: str
+    created_at: datetime
+    read: bool
+
+
+class ConversationOut(ORM):
+    id: int
+    listing: ListingOut
+    buyer: UserPublic
+    seller: UserPublic
+    last_message: MessageOut | None = None
+    unread_count: int = 0
+
+
+class StartConversationIn(BaseModel):
+    listing_id: int
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class ReportIn(BaseModel):
+    target_type: str = Field(pattern="^(listing|user|message)$")
+    target_id: int = Field(gt=0)
+    reason: str = Field(min_length=2, max_length=80)
+    details: str = Field("", max_length=2000)
+
+
+class ReportOut(ORM):
+    id: int
+    reporter_id: int
+    target_type: str
+    target_id: int
+    reason: str
+    details: str
+    status: ReportStatus
+    created_at: datetime
+
+
+class ReportUpdate(BaseModel):
+    status: ReportStatus
+
+
+class SavedSearchIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    query: str = Field("", max_length=140)
+    category: Category | None = None
+    max_price: float | None = Field(None, ge=0)
+
+
+class SavedSearchOut(ORM):
+    id: int
+    name: str
+    query: str
+    category: Category | None
+    max_price: float | None
+    created_at: datetime
+
+
+class NotificationOut(ORM):
+    id: int
+    kind: str
+    title: str
+    body: str
+    url: str | None
+    read: bool
+    created_at: datetime
+
+
+class OfferIn(BaseModel):
+    listing_id: int
+    amount: float | None = Field(None, ge=0)
+    message: str = Field("", max_length=1000)
+
+
+class OfferOut(ORM):
+    id: int
+    listing_id: int
+    buyer_id: int
+    seller_id: int
+    amount: float | None
+    message: str
+    status: OfferStatus
+    buyer_confirmed: bool
+    seller_confirmed: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class EventIn(BaseModel):
+    name: str = Field(
+        pattern="^(visit|register|verify|create_listing|view_listing|message|transaction|rating|search_no_results)$"
+    )
+    properties: dict = Field(default_factory=dict)

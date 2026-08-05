@@ -1,0 +1,254 @@
+import os
+from io import BytesIO
+from pathlib import Path
+
+os.environ["DATABASE_URL"] = "sqlite:///./test_zzu_thrift.db"
+os.environ["DEBUG"] = "true"
+os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes"
+os.environ["UPLOAD_DIR"] = "test_uploads"
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app import auth
+from app.database import Base, engine
+from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def clean_database():
+    auth._rate_buckets.clear()
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
+    yield
+    Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def register(client: TestClient, email: str = "new.coug@wsu.edu") -> str:
+    response = client.post(
+        "/auth/request-code",
+        json={"email": email, "name": "New Coug"},
+    )
+    assert response.status_code == 200
+    code = response.json()["debug_code"]
+
+    response = client.post(
+        "/auth/verify",
+        json={"email": email, "code": code},
+    )
+    assert response.status_code == 200
+    return response.json()["token"]
+
+
+def headers(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def create_listing(client: TestClient, token: str, **overrides):
+    payload = {
+        "title": "Modern Python textbook",
+        "description": "Clean copy, available at the CUB.",
+        "category": "textbooks",
+        "listing_type": "sell",
+        "price": 20,
+        "image_urls": [],
+    }
+    payload.update(overrides)
+    return client.post("/listings", headers=headers(token), json=payload)
+
+
+def test_health(client: TestClient):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_rejects_non_wsu_registration(client: TestClient):
+    response = client.post(
+        "/auth/request-code",
+        json={"email": "student@example.com", "name": "Not a Coug"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_authenticated_user_can_create_and_browse_listing(client: TestClient):
+    token = register(client)
+    response = client.post(
+        "/listings",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "title": "Modern Python textbook",
+            "description": "Clean copy, available at the CUB.",
+            "category": "textbooks",
+            "listing_type": "sell",
+            "price": 20,
+            "image_urls": [],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["title"] == "Modern Python textbook"
+
+    response = client.get("/listings", params={"q": "Python"})
+    assert response.status_code == 200
+    assert [listing["title"] for listing in response.json()] == ["Modern Python textbook"]
+
+
+def test_login_does_not_reveal_unknown_account(client: TestClient):
+    response = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
+    assert response.status_code == 200
+    assert "exists" in response.json()["message"]
+
+
+def test_login_code_locks_after_five_wrong_attempts(client: TestClient):
+    response = client.post(
+        "/auth/request-code", json={"email": "lockout@wsu.edu", "name": "Lock Out"}
+    )
+    code = response.json()["debug_code"]
+    for _ in range(5):
+        assert (
+            client.post(
+                "/auth/verify", json={"email": "lockout@wsu.edu", "code": "000000"}
+            ).status_code
+            == 401
+        )
+    assert (
+        client.post("/auth/verify", json={"email": "lockout@wsu.edu", "code": code}).status_code
+        == 401
+    )
+
+
+def test_structured_filters_and_soft_delete(client: TestClient):
+    token = register(client, "seller@wsu.edu")
+    response = create_listing(
+        client,
+        token,
+        condition="like_new",
+        course_code="CPTS 121",
+        brand="Pearson",
+        negotiable=True,
+    )
+    listing_id = response.json()["id"]
+    filtered = client.get("/listings", params={"condition": "like_new", "course_code": "CPTS"})
+    assert [item["id"] for item in filtered.json()] == [listing_id]
+    assert client.delete(f"/listings/{listing_id}", headers=headers(token)).status_code == 204
+    assert client.get(f"/listings/{listing_id}").status_code == 404
+
+
+def test_rejects_fake_image_with_image_extension(client: TestClient):
+    token = register(client, "photos@wsu.edu")
+    response = client.post(
+        "/listings/upload",
+        headers=headers(token),
+        files={"file": ("fake.jpg", b"not an image", "image/jpeg")},
+    )
+    assert response.status_code == 400
+
+
+def test_block_prevents_starting_conversation(client: TestClient):
+    seller = register(client, "blocked.seller@wsu.edu")
+    buyer = register(client, "blocking.buyer@wsu.edu")
+    listing_id = create_listing(client, seller).json()["id"]
+    seller_id = client.get("/auth/me", headers=headers(seller)).json()["id"]
+    assert client.post(f"/users/{seller_id}/block", headers=headers(buyer)).status_code == 201
+    response = client.post(
+        "/conversations",
+        headers=headers(buyer),
+        json={"listing_id": listing_id, "body": "Hello"},
+    )
+    assert response.status_code == 403
+
+
+def test_report_saved_search_notification_and_offer_permissions(client: TestClient):
+    buyer = register(client, "alert.buyer@wsu.edu")
+    seller = register(client, "alert.seller@wsu.edu")
+    assert (
+        client.post(
+            "/saved-searches",
+            headers=headers(buyer),
+            json={"name": "Python books", "query": "python", "category": "textbooks"},
+        ).status_code
+        == 201
+    )
+    listing_id = create_listing(client, seller).json()["id"]
+    alerts = client.get("/notifications", headers=headers(buyer)).json()
+    assert any(item["kind"] == "saved_search_match" for item in alerts)
+
+    report = client.post(
+        "/reports",
+        headers=headers(buyer),
+        json={"target_type": "listing", "target_id": listing_id, "reason": "misleading"},
+    )
+    assert report.status_code == 201
+
+    offer = client.post(
+        "/offers",
+        headers=headers(buyer),
+        json={"listing_id": listing_id, "amount": 15, "message": "Can meet today"},
+    )
+    assert offer.status_code == 201
+    offer_id = offer.json()["id"]
+    assert client.post(f"/offers/{offer_id}/accept", headers=headers(buyer)).status_code == 400
+    assert client.post(f"/offers/{offer_id}/accept", headers=headers(seller)).status_code == 200
+
+
+def test_refresh_rotation_and_logout_revocation(client: TestClient):
+    response = client.post(
+        "/auth/request-code", json={"email": "session@wsu.edu", "name": "Session Coug"}
+    )
+    client.post(
+        "/auth/verify",
+        json={"email": "session@wsu.edu", "code": response.json()["debug_code"]},
+    )
+    old_refresh = client.cookies.get("zzu_refresh")
+    refreshed = client.post("/auth/refresh")
+    assert refreshed.status_code == 200
+    assert client.cookies.get("zzu_refresh") != old_refresh
+    client.cookies.clear()
+    client.cookies.set("zzu_refresh", old_refresh, path="/auth")
+    assert client.post("/auth/refresh").status_code == 401
+    new_token = refreshed.json()["token"]
+    assert client.post("/auth/logout", headers=headers(new_token)).status_code == 204
+    assert client.get("/auth/me", headers=headers(new_token)).status_code == 401
+
+
+def test_basic_text_moderation(client: TestClient):
+    token = register(client, "moderation@wsu.edu")
+    response = create_listing(client, token, title="Vape for sale")
+    assert response.status_code == 422
+
+
+def test_uploaded_images_are_decoded_and_owned(client: TestClient):
+    owner = register(client, "image.owner@wsu.edu")
+    other = register(client, "image.other@wsu.edu")
+    image = BytesIO()
+    Image.new("RGB", (2, 2), "crimson").save(image, format="PNG")
+    uploaded = client.post(
+        "/listings/upload",
+        headers=headers(owner),
+        files={"file": ("item.png", image.getvalue(), "image/png")},
+    )
+    assert uploaded.status_code == 200
+    url = uploaded.json()["url"]
+    assert url.endswith(".webp")
+    assert create_listing(client, other, image_urls=[url]).status_code == 400
+    assert create_listing(client, owner, image_urls=[url]).status_code == 201
+
+
+def teardown_module():
+    engine.dispose()
+    Path("test_zzu_thrift.db").unlink(missing_ok=True)
+    upload_dir = Path("test_uploads")
+    if upload_dir.exists():
+        for upload in upload_dir.iterdir():
+            upload.unlink()
+        upload_dir.rmdir()

@@ -1,0 +1,112 @@
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api } from '../api'
+import { useAuth } from '../auth'
+import { track } from '../telemetry'
+
+export function CodeFlow({ register }) {
+  const { signIn } = useAuth()
+  const navigate = useNavigate()
+  const [step, setStep] = useState('email')
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const requestCode = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const body = { email }
+      if (register) body.name = name
+      const res = await api('/auth/request-code', { method: 'POST', body })
+      setNotice(res.debug_code
+        ? `Dev mode: your code is ${res.debug_code} (also printed in the API console).`
+        : `We emailed a 6-digit code to ${email}. It expires in 10 minutes.`)
+      setStep('code')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const verify = async (e) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const res = await api('/auth/verify', { method: 'POST', body: { email, code } })
+      signIn(res.token, res.user)
+      track(register ? 'register' : 'verify', {})
+      navigate('/')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="container page">
+      <div className="panel panel-narrow">
+        <h1 className="page-title">{register ? 'Join the Cougs' : 'Welcome back, Coug'}</h1>
+        <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
+          {register
+            ? 'ZZU Thrift is exclusive to WSU students. Sign up with your @wsu.edu email — no password needed, ever.'
+            : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
+        </p>
+        {error && <div className="error-msg" style={{ marginBottom: 14 }}>{error}</div>}
+        {step === 'email' ? (
+          <form className="form" onSubmit={requestCode}>
+            {register && (
+              <div className="field">
+                <label htmlFor="name">Name</label>
+                <input id="name" value={name} onChange={e => setName(e.target.value)}
+                  required placeholder="How other Cougs will see you" />
+              </div>
+            )}
+            <div className="field">
+              <label htmlFor="email">WSU email</label>
+              <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                required placeholder="butch.cougar@wsu.edu" />
+            </div>
+            <button className="btn btn-crimson btn-block" disabled={busy}>
+              {busy ? 'Sending…' : 'Email me a code'}
+            </button>
+          </form>
+        ) : (
+          <form className="form" onSubmit={verify}>
+            {notice && <p className="hint">{notice}</p>}
+            <div className="field">
+              <label htmlFor="code">6-digit code</label>
+              <input id="code" value={code} onChange={e => setCode(e.target.value)}
+                required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+                placeholder="000000" autoFocus
+                style={{ fontSize: 24, letterSpacing: '0.4em', textAlign: 'center' }} />
+            </div>
+            <button className="btn btn-crimson btn-block" disabled={busy}>
+              {busy ? 'Checking…' : 'Sign in'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-block"
+              onClick={() => { setStep('email'); setCode('') }}>
+              Use a different email
+            </button>
+          </form>
+        )}
+        <p className="hint" style={{ marginTop: 18, textAlign: 'center' }}>
+          {register
+            ? <>Already on ZZU Thrift? <Link to="/login">Log in</Link></>
+            : <>First time here? <Link to="/register">Join with your WSU email</Link></>}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+export default function Login() {
+  return <CodeFlow register={false} />
+}

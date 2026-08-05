@@ -1,0 +1,266 @@
+import { Component, useEffect, useRef, useState } from 'react'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { api } from './api'
+import { AuthProvider, useAuth } from './auth'
+import { ThemeProvider, useTheme } from './theme'
+import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
+import {
+  BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
+  PlusCircleIcon, SearchIcon, SunIcon, UserIcon,
+} from './icons'
+import Home from './pages/Home'
+import ListingDetail from './pages/ListingDetail'
+import CreateListing from './pages/CreateListing'
+import EditListing from './pages/EditListing'
+import Login from './pages/Login'
+import Register from './pages/Register'
+import Profile from './pages/Profile'
+import Saved from './pages/Saved'
+import Inbox from './pages/Inbox'
+import Conversation from './pages/Conversation'
+import Wanted from './pages/Wanted'
+import Legal from './pages/Legal'
+import Activity from './pages/Activity'
+import Admin from './pages/Admin'
+
+function useUnread() {
+  const { user } = useAuth()
+  const [unread, setUnread] = useState(0)
+  const location = useLocation()
+
+  useEffect(() => {
+    if (!user) { setUnread(0); disconnectRealtime(); return }
+    connectRealtime(localStorage.getItem('zzu_token'))
+  }, [user])
+
+  useEffect(() => onRealtime(evt => {
+    if (typeof evt.unread === 'number') setUnread(evt.unread)
+  }), [])
+
+  useEffect(() => {
+    const refreshSocket = (event) => connectRealtime(event.detail)
+    window.addEventListener('zzu:token-refreshed', refreshSocket)
+    return () => window.removeEventListener('zzu:token-refreshed', refreshSocket)
+  }, [])
+
+  useEffect(() => {
+    if (!user) return
+    const load = () => api('/conversations/unread-count').then(d => setUnread(d.unread)).catch(() => {})
+    load()
+    const timer = setInterval(load, 60000)
+    return () => clearInterval(timer)
+  }, [user, location])
+
+  return unread
+}
+
+function ProfileMenu({ unread }) {
+  const { user, signOut } = useAuth()
+  const { theme, toggle } = useTheme()
+  const [open, setOpen] = useState(false)
+  const ref = useRef()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const onEsc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onEsc)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onEsc) }
+  }, [open])
+
+  if (!user) {
+    return (
+      <div className="nav-actions">
+        <button className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
+          {theme === 'dark' ? <SunIcon size={19} /> : <MoonIcon size={19} />}
+        </button>
+        <NavLink to="/login" className="nav-link nav-link-desktop">Log in</NavLink>
+        <Link to="/register" className="nav-cta">Join with your WSU email</Link>
+      </div>
+    )
+  }
+
+  return (
+    <div className="nav-actions" ref={ref}>
+      <button className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
+        {theme === 'dark' ? <SunIcon size={19} /> : <MoonIcon size={19} />}
+      </button>
+      <Link to="/inbox" className="icon-btn nav-link-desktop" aria-label="Inbox" style={{ position: 'relative' }}>
+        <MessageIcon size={20} />
+        {unread > 0 && <span className="unread-dot">{unread}</span>}
+      </Link>
+      <Link to="/sell" className="nav-cta nav-link-desktop">List an item</Link>
+      <div style={{ position: 'relative' }}>
+        <button className="avatar-btn" onClick={() => setOpen(o => !o)}
+          aria-haspopup="menu" aria-expanded={open} aria-label="Account menu">
+          <span className="avatar avatar-sm">{user.name?.[0] || 'U'}</span>
+        </button>
+        {open && (
+          <div className="menu-pop" role="menu">
+            <div className="menu-header">
+              <strong>{user.name}</strong>
+              <span className="hint">{user.email}</span>
+            </div>
+            <Link role="menuitem" to={`/profile/${user.id}`} onClick={() => setOpen(false)}>Profile</Link>
+            <Link role="menuitem" to="/saved" onClick={() => setOpen(false)}>Saved</Link>
+            <Link role="menuitem" to="/inbox" onClick={() => setOpen(false)}>
+              Inbox {unread > 0 && <span className="menu-badge">{unread}</span>}
+            </Link>
+            <Link role="menuitem" to="/wanted" onClick={() => setOpen(false)}>Wanted board</Link>
+            <Link role="menuitem" to="/activity" onClick={() => setOpen(false)}>Activity &amp; offers</Link>
+            {user.is_admin && <Link role="menuitem" to="/admin" onClick={() => setOpen(false)}>Operations</Link>}
+            <div className="menu-divider" />
+            <Link role="menuitem" to="/legal" onClick={() => setOpen(false)}>Terms &amp; Privacy</Link>
+            <button role="menuitem" onClick={() => { setOpen(false); signOut(); navigate('/') }}>Sign out</button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function TopNav() {
+  const unread = useUnread()
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(params.get('q') || '')
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  useEffect(() => { setQ(location.pathname === '/' ? (params.get('q') || '') : '') }, [location.pathname])
+
+  const submitSearch = (e) => {
+    e.preventDefault()
+    navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
+  }
+
+  return (
+    <header className="masthead">
+      <div className="masthead-inner">
+        <Link to="/" className="wordmark">
+          <img src="/brand/wsu-mark.svg" alt="" aria-hidden="true" />
+          <span className="nav-link-desktop"><span className="zzu">ZZU</span> Thrift</span>
+        </Link>
+
+        <form className="nav-search" onSubmit={submitSearch} role="search">
+          <SearchIcon size={17} className="nav-search-icon" />
+          <input
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder="Search ZZU Thrift"
+            aria-label="Search listings"
+          />
+        </form>
+
+        <ProfileMenu unread={unread} />
+      </div>
+    </header>
+  )
+}
+
+function BottomNav() {
+  const { user } = useAuth()
+  const location = useLocation()
+  const is = (p) => location.pathname === p
+
+  const item = (to, label, Icon, needsAuth = false) => (
+    <Link
+      to={needsAuth && !user ? '/login' : to}
+      className={'bottom-nav-item' + (is(to) ? ' on' : '')}
+      aria-current={is(to) ? 'page' : undefined}
+    >
+      <Icon size={23} />
+      <span>{label}</span>
+    </Link>
+  )
+
+  return (
+    <nav className="bottom-nav" aria-label="Primary">
+      {item('/', 'Home', HomeIcon)}
+      {item('/wanted', 'Explore', CompassIcon)}
+      {item('/sell', 'Create', PlusCircleIcon, true)}
+      {item('/saved', 'Saved', BookmarkIcon, true)}
+      {item(user ? `/profile/${user.id}` : '/login', 'Profile', UserIcon)}
+    </nav>
+  )
+}
+
+function RequireAuth({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) return null
+  if (!user) return <Navigate to="/login" replace />
+  return children
+}
+
+function ToastHost() {
+  const [toast, setToast] = useState(null)
+  useEffect(() => {
+    let timer
+    const show = (event) => {
+      setToast(event.detail)
+      clearTimeout(timer)
+      timer = setTimeout(() => setToast(null), 3000)
+    }
+    window.addEventListener('zzu:toast', show)
+    return () => { window.removeEventListener('zzu:toast', show); clearTimeout(timer) }
+  }, [])
+  return toast ? <div className={`app-toast ${toast.kind}`} role="status">{toast.message}</div> : null
+}
+
+class ErrorBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (this.state.failed) return <div className="container page"><div className="empty">
+      <div className="big">Something went wrong</div><p>Your data is safe. Reload the page to try again.</p>
+      <button className="btn btn-crimson" onClick={() => window.location.reload()}>Reload</button>
+    </div></div>
+    return this.props.children
+  }
+}
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <ErrorBoundary>
+          <a href="#main" className="skip-link">Skip to content</a>
+          <TopNav />
+          <main id="main">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/wanted" element={<Wanted />} />
+              <Route path="/legal" element={<Legal />} />
+              <Route path="/listing/:id" element={<ListingDetail />} />
+              <Route path="/sell" element={<RequireAuth><CreateListing /></RequireAuth>} />
+              <Route path="/listing/:id/edit" element={<RequireAuth><EditListing /></RequireAuth>} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route path="/profile/:id" element={<Profile />} />
+              <Route path="/saved" element={<RequireAuth><Saved /></RequireAuth>} />
+              <Route path="/inbox" element={<RequireAuth><Inbox /></RequireAuth>} />
+              <Route path="/inbox/:id" element={<RequireAuth><Conversation /></RequireAuth>} />
+              <Route path="/activity" element={<RequireAuth><Activity /></RequireAuth>} />
+              <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
+              <Route path="*" element={<div className="container page"><div className="empty"><div className="big">Page not found</div><p><Link to="/">Back to the marketplace</Link></p></div></div>} />
+            </Routes>
+          </main>
+          <footer className="footer">
+            <div className="container">
+              <span><strong>ZZU Thrift</strong> — Coug to Coug, closet to closet.</span>
+              <span className="footer-links">
+                <Link to="/legal">Terms &amp; Privacy</Link>
+                <span>Made on the Palouse. Go Cougs.</span>
+              </span>
+            </div>
+          </footer>
+          <BottomNav />
+          <ToastHost />
+          </ErrorBoundary>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
+  )
+}

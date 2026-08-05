@@ -1,0 +1,468 @@
+import os
+from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
+from PIL import Image, UnidentifiedImageError
+from sqlalchemy import func
+from sqlalchemy.orm import Session, joinedload
+
+from .. import schemas
+from ..auth import get_current_user, get_optional_user, send_notification_email
+from ..database import get_db
+from ..models import (
+    Block,
+    Category,
+    Conversation,
+    Favorite,
+    ItemCondition,
+    Listing,
+    ListingImage,
+    ListingStatus,
+    ListingType,
+    MediaAsset,
+    Notification,
+    Rating,
+    SavedSearch,
+    User,
+    WantedPost,
+    utcnow,
+)
+from ..moderation import ensure_allowed_text
+from ..search import search
+from ..storage import storage
+
+router = APIRouter(prefix="/listings", tags=["listings"])
+
+ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
+# Listings live one semester by default, then lazy-archive. Renewable.
+EXPIRY_DAYS = int(os.getenv("LISTING_EXPIRY_DAYS", "120"))
+
+
+def _archive_expired(db: Session):
+    """Lazy auto-archive: runs on browse, no cron needed. Cheap because
+    the filter hits the expires_at index and usually matches nothing."""
+    now = utcnow()
+    stale = (
+        db.query(Listing)
+        .filter(
+            Listing.status == ListingStatus.available,
+            Listing.expires_at.isnot(None),
+            Listing.expires_at < now,
+        )
+        .all()
+    )
+    if stale:
+        for listing in stale:
+            listing.status = ListingStatus.archived
+        db.commit()
+
+
+def _decorate(listing: Listing, db: Session, viewer: User | None) -> schemas.ListingOut:
+    out = schemas.ListingOut.model_validate(listing)
+    if listing.owner:
+        pub = schemas.UserPublic.model_validate(listing.owner)
+        avg, count = (
+            db.query(func.avg(Rating.stars), func.count(Rating.id))
+            .filter(Rating.ratee_id == listing.owner_id)
+            .one()
+        )
+        pub.rating_avg = round(avg, 1) if avg else None
+        pub.rating_count = count
+        out.owner = pub
+    if viewer:
+        out.is_favorited = (
+            db.query(Favorite).filter_by(user_id=viewer.id, listing_id=listing.id).first()
+            is not None
+        )
+    return out
+
+
+def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
+    """Decorate a result page using two aggregate queries instead of two per card."""
+    if not listings:
+        return []
+    owner_ids = {item.owner_id for item in listings}
+    ratings = {
+        owner_id: (avg, count)
+        for owner_id, avg, count in (
+            db.query(Rating.ratee_id, func.avg(Rating.stars), func.count(Rating.id))
+            .filter(Rating.ratee_id.in_(owner_ids))
+            .group_by(Rating.ratee_id)
+            .all()
+        )
+    }
+    favorite_ids: set[int] = set()
+    if viewer:
+        listing_ids = [item.id for item in listings]
+        favorite_ids = {
+            listing_id
+            for (listing_id,) in db.query(Favorite.listing_id)
+            .filter(Favorite.user_id == viewer.id, Favorite.listing_id.in_(listing_ids))
+            .all()
+        }
+    result = []
+    for listing in listings:
+        out = schemas.ListingOut.model_validate(listing)
+        if listing.owner:
+            pub = schemas.UserPublic.model_validate(listing.owner)
+            avg, count = ratings.get(listing.owner_id, (None, 0))
+            pub.rating_avg = round(avg, 1) if avg else None
+            pub.rating_count = count
+            out.owner = pub
+        out.is_favorited = listing.id in favorite_ids
+        result.append(out)
+    return result
+
+
+def _notify_matches(listing: Listing, db: Session) -> list[str]:
+    haystack = f"{listing.title} {listing.description}".lower()
+    recipients: set[tuple[int, str]] = set()
+    wanted = db.query(WantedPost).filter_by(active=True, category=listing.category).all()
+    for post in wanted:
+        if post.user_id != listing.owner_id and any(
+            term in haystack for term in search().expand(post.title)
+        ):
+            recipients.add((post.user_id, "wanted_match"))
+    saved = (
+        db.query(SavedSearch)
+        .filter((SavedSearch.category.is_(None)) | (SavedSearch.category == listing.category))
+        .all()
+    )
+    for item in saved:
+        terms_match = not item.query or any(
+            term in haystack for term in search().expand(item.query)
+        )
+        price_match = item.max_price is None or listing.price <= item.max_price
+        if item.user_id != listing.owner_id and terms_match and price_match:
+            recipients.add((item.user_id, "saved_search_match"))
+    for user_id, kind in recipients:
+        db.add(
+            Notification(
+                user_id=user_id,
+                kind=kind,
+                title=f"New match: {listing.title}",
+                body="A new marketplace listing matches something you are looking for.",
+                url=f"/listing/{listing.id}",
+            )
+        )
+    users = db.query(User).filter(User.id.in_({user_id for user_id, _ in recipients})).all()
+    return [user.email for user in users]
+
+
+def _claim_images(
+    urls: list[str],
+    listing: Listing,
+    user: User,
+    db: Session,
+    existing_urls: set[str] | None = None,
+):
+    existing_urls = existing_urls or set()
+    assets = db.query(MediaAsset).filter(MediaAsset.url.in_(urls)).all() if urls else []
+    by_url = {asset.url: asset for asset in assets}
+    for url in urls:
+        if url in existing_urls:
+            continue
+        asset = by_url.get(url)
+        if not asset or asset.owner_id != user.id or asset.listing_id is not None:
+            raise HTTPException(400, "Every image must be uploaded through your ZZU Thrift account")
+        asset.listing_id = listing.id
+
+
+@router.get("", response_model=list[schemas.ListingOut])
+def browse(
+    q: str | None = None,
+    category: Category | None = None,
+    listing_type: ListingType | None = Query(None, alias="type"),
+    status: ListingStatus | None = ListingStatus.available,
+    sort: str = Query("newest", pattern="^(newest|price_asc|price_desc)$"),
+    owner_id: int | None = None,
+    condition: ItemCondition | None = None,
+    max_price: float | None = Query(None, ge=0),
+    course_code: str | None = None,
+    brand: str | None = None,
+    limit: int = Query(60, le=100),
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    viewer: User | None = Depends(get_optional_user),
+):
+    _archive_expired(db)
+    query = db.query(Listing).options(joinedload(Listing.images), joinedload(Listing.owner))
+    query = query.filter(Listing.deleted_at.is_(None))
+    if viewer:
+        blocked_ids = db.query(Block.blocked_id).filter(Block.blocker_id == viewer.id)
+        blocked_by_ids = db.query(Block.blocker_id).filter(Block.blocked_id == viewer.id)
+        query = query.filter(
+            ~Listing.owner_id.in_(blocked_ids), ~Listing.owner_id.in_(blocked_by_ids)
+        )
+    if status:
+        query = query.filter(Listing.status == status)
+    if category:
+        query = query.filter(Listing.category == category)
+    if listing_type:
+        query = query.filter(Listing.listing_type == listing_type)
+    if owner_id:
+        query = query.filter(Listing.owner_id == owner_id)
+    if condition:
+        query = query.filter(Listing.condition == condition)
+    if max_price is not None:
+        query = query.filter(Listing.price <= max_price)
+    if course_code:
+        query = query.filter(Listing.course_code.ilike(f"%{course_code.strip()}%"))
+    if brand:
+        query = query.filter(Listing.brand.ilike(f"%{brand.strip()}%"))
+    if q:
+        query = search().apply(query, q)
+
+    if sort == "price_asc":
+        query = query.order_by(Listing.price.asc(), Listing.created_at.desc())
+    elif sort == "price_desc":
+        query = query.order_by(Listing.price.desc(), Listing.created_at.desc())
+    else:
+        query = query.order_by(Listing.created_at.desc())
+
+    listings = query.offset(offset).limit(limit).all()
+    return _decorate_many(listings, db, viewer)
+
+
+@router.get("/{listing_id}", response_model=schemas.ListingOut)
+def get_listing(
+    listing_id: int, db: Session = Depends(get_db), viewer: User | None = Depends(get_optional_user)
+):
+    listing = (
+        db.query(Listing)
+        .options(joinedload(Listing.images), joinedload(Listing.owner))
+        .filter(Listing.id == listing_id, Listing.deleted_at.is_(None))
+        .first()
+    )
+    if not listing:
+        raise HTTPException(404, "Listing not found")
+    return _decorate(listing, db, viewer)
+
+
+@router.post("", response_model=schemas.ListingOut, status_code=201)
+def create_listing(
+    data: schemas.ListingIn,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    ensure_allowed_text(data.title, data.description)
+    price = data.price if data.listing_type == ListingType.sell else 0.0
+    listing = Listing(
+        owner_id=user.id,
+        title=data.title,
+        description=data.description,
+        category=data.category,
+        listing_type=data.listing_type,
+        price=price,
+        expires_at=utcnow() + timedelta(days=EXPIRY_DAYS),
+        condition=data.condition,
+        size=data.size,
+        course_code=data.course_code,
+        isbn=data.isbn,
+        brand=data.brand,
+        pickup_area=data.pickup_area,
+        negotiable=data.negotiable,
+    )
+    db.add(listing)
+    db.flush()
+    _claim_images(data.image_urls, listing, user, db)
+    for i, url in enumerate(data.image_urls[:8]):
+        db.add(ListingImage(listing_id=listing.id, url=url, position=i))
+    match_emails = _notify_matches(listing, db)
+    db.commit()
+    db.refresh(listing)
+    for email in match_emails:
+        background_tasks.add_task(
+            send_notification_email,
+            email,
+            f"New match: {listing.title}",
+            "A new listing matches a Wanted post or saved search.",
+        )
+    return _decorate(listing, db, user)
+
+
+@router.patch("/{listing_id}", response_model=schemas.ListingOut)
+def update_listing(
+    listing_id: int,
+    data: schemas.ListingUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(404, "Listing not found")
+    if listing.owner_id != user.id:
+        raise HTTPException(403, "You can only edit your own listings")
+    ensure_allowed_text(data.title, data.description)
+
+    old_price = listing.price
+
+    for field in (
+        "title",
+        "description",
+        "category",
+        "listing_type",
+        "price",
+        "status",
+        "condition",
+        "size",
+        "course_code",
+        "isbn",
+        "brand",
+        "pickup_area",
+        "negotiable",
+    ):
+        val = getattr(data, field)
+        if val is not None:
+            setattr(listing, field, val)
+    if listing.listing_type != ListingType.sell:
+        listing.price = 0.0
+
+    # Sold-to linking: when closing out a listing, the owner can name the
+    # buyer — but only someone who actually messaged about this listing.
+    if data.sold_to_user_id is not None:
+        talked = (
+            db.query(Conversation)
+            .filter_by(listing_id=listing.id, buyer_id=data.sold_to_user_id)
+            .first()
+        )
+        if not talked:
+            raise HTTPException(
+                400, "Buyer must be someone you have a conversation with on this listing"
+            )
+        listing.sold_to_user_id = data.sold_to_user_id
+    if data.status == ListingStatus.available:
+        # Relisting clears the buyer link and refreshes expiry.
+        listing.sold_to_user_id = None
+        listing.expires_at = utcnow() + timedelta(days=EXPIRY_DAYS)
+    if data.price is not None and listing.price < old_price:
+        for (user_id,) in db.query(Favorite.user_id).filter_by(listing_id=listing.id).all():
+            db.add(
+                Notification(
+                    user_id=user_id,
+                    kind="price_drop",
+                    title=f"Price dropped: {listing.title}",
+                    body=f"The new price is ${listing.price:g}.",
+                    url=f"/listing/{listing.id}",
+                )
+            )
+
+    if data.image_urls is not None:
+        existing_urls = {image.url for image in listing.images}
+        _claim_images(data.image_urls, listing, user, db, existing_urls)
+        removed_urls = existing_urls - set(data.image_urls)
+        if removed_urls:
+            db.query(MediaAsset).filter(
+                MediaAsset.listing_id == listing.id, MediaAsset.url.in_(removed_urls)
+            ).update({MediaAsset.listing_id: None}, synchronize_session=False)
+        db.query(ListingImage).filter_by(listing_id=listing.id).delete()
+        for i, url in enumerate(data.image_urls[:8]):
+            db.add(ListingImage(listing_id=listing.id, url=url, position=i))
+    db.commit()
+    db.refresh(listing)
+    return _decorate(listing, db, user)
+
+
+@router.post("/{listing_id}/renew", response_model=schemas.ListingOut)
+def renew_listing(
+    listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Bring an archived (or soon-to-expire) listing back for another term."""
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(404, "Listing not found")
+    if listing.owner_id != user.id:
+        raise HTTPException(403, "You can only renew your own listings")
+    if listing.status in (ListingStatus.sold, ListingStatus.traded):
+        raise HTTPException(400, "This listing already found a home")
+    listing.status = ListingStatus.available
+    listing.expires_at = utcnow() + timedelta(days=EXPIRY_DAYS)
+    db.commit()
+    db.refresh(listing)
+    return _decorate(listing, db, user)
+
+
+@router.get("/{listing_id}/buyers", response_model=list[schemas.UserPublic])
+def potential_buyers(
+    listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """People who messaged about this listing — the mark-sold picker."""
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(404, "Listing not found")
+    if listing.owner_id != user.id:
+        raise HTTPException(403, "Sellers only")
+    convos = db.query(Conversation).filter_by(listing_id=listing_id).all()
+    buyers = [db.get(User, c.buyer_id) for c in convos]
+    return [schemas.UserPublic.model_validate(b) for b in buyers if b]
+
+
+@router.delete("/{listing_id}", status_code=204)
+def delete_listing(
+    listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(404, "Listing not found")
+    if listing.owner_id != user.id:
+        raise HTTPException(403, "You can only delete your own listings")
+    listing.deleted_at = utcnow()
+    listing.status = ListingStatus.archived
+    db.commit()
+
+
+@router.post("/upload")
+def upload_image(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    ext = Path(file.filename or "img.jpg").suffix.lower()
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(400, "Images only (jpg, png, webp)")
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(400, "Image too large (8 MB max)")
+    try:
+        with Image.open(BytesIO(data)) as source:
+            source.verify()
+        with Image.open(BytesIO(data)) as source:
+            if source.width * source.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(400, "Image dimensions are too large")
+            image = source.convert("RGB")
+            image.thumbnail((2400, 2400))
+            output = BytesIO()
+            image.save(output, format="WEBP", quality=86, method=4)
+    except (UnidentifiedImageError, OSError, SyntaxError):
+        raise HTTPException(400, "The uploaded file is not a valid image") from None
+    url = storage().save(output.getvalue(), ".webp")
+    db.add(MediaAsset(owner_id=user.id, url=url))
+    db.commit()
+    return {"url": url}
+
+
+# ---- favorites ----
+@router.post("/{listing_id}/favorite")
+def favorite(
+    listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    if not db.get(Listing, listing_id):
+        raise HTTPException(404, "Listing not found")
+    if not db.query(Favorite).filter_by(user_id=user.id, listing_id=listing_id).first():
+        db.add(Favorite(user_id=user.id, listing_id=listing_id))
+        db.commit()
+    return {"favorited": True}
+
+
+@router.delete("/{listing_id}/favorite")
+def unfavorite(
+    listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    db.query(Favorite).filter_by(user_id=user.id, listing_id=listing_id).delete()
+    db.commit()
+    return {"favorited": False}

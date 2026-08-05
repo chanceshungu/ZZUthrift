@@ -1,0 +1,290 @@
+import { useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, imgUrl, notify } from '../api'
+import { useAuth } from '../auth'
+import { EyeIcon, HeartIcon, ShareIcon } from '../icons'
+
+export const CATEGORIES = [
+  { value: 'clothes', label: 'Clothes' },
+  { value: 'textbooks', label: 'Textbooks' },
+  { value: 'tech', label: 'Tech' },
+  { value: 'dorm', label: 'Dorm essentials' },
+  { value: 'other', label: 'Other' },
+]
+
+export const TYPE_LABEL = { sell: 'Sell', trade: 'Trade', free: 'Free' }
+export const STATUS_LABEL = { available: 'Available', sold: 'Sold', traded: 'Traded', archived: 'Archived' }
+export const CONDITION_LABEL = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair' }
+
+export function Pennant({ type }) {
+  return <span className={`pennant ${type}`}>{TYPE_LABEL[type]}</span>
+}
+
+export function Price({ listing, className = 'card-price' }) {
+  if (listing.listing_type === 'free') return <span className={className}>Free</span>
+  if (listing.listing_type === 'trade') return <span className={className}>Trade</span>
+  return <span className={className}>${Number(listing.price).toFixed(listing.price % 1 ? 2 : 0)}</span>
+}
+
+export function Stars({ avg, count }) {
+  if (!count) return <span className="hint">No ratings yet</span>
+  const full = Math.round(avg)
+  return (
+    <span>
+      <span className="stars" aria-hidden="true">{'★'.repeat(full)}{'☆'.repeat(5 - full)}</span>
+      {' '}<span className="hint">{avg} · {count} rating{count === 1 ? '' : 's'}</span>
+    </span>
+  )
+}
+
+export function ListingCard({ listing, onFavoriteChange }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [fav, setFav] = useState(listing.is_favorited)
+  const [shared, setShared] = useState(false)
+  const cover = listing.images?.[0]
+
+  const toggleFav = async (e) => {
+    e.preventDefault()
+    if (!user) return navigate('/login')
+    try {
+      if (fav) await api(`/listings/${listing.id}/favorite`, { method: 'DELETE' })
+      else await api(`/listings/${listing.id}/favorite`, { method: 'POST' })
+      setFav(!fav)
+      onFavoriteChange?.(listing.id, !fav)
+    } catch (err) { notify(err.message, 'error') }
+  }
+
+  const share = async (e) => {
+    e.preventDefault()
+    const url = `${window.location.origin}/listing/${listing.id}`
+    try {
+      if (navigator.share) await navigator.share({ title: listing.title, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setShared(true)
+        setTimeout(() => setShared(false), 1600)
+      }
+    } catch { /* share cancelled — fine */ }
+  }
+
+  return (
+    <div className="card">
+      <Link to={`/listing/${listing.id}`} className="card-media">
+        <div className="card-img">
+          {cover ? <img src={imgUrl(cover.url)} alt={listing.title} loading="lazy" />
+                 : <span className="noimg">Cougs</span>}
+        </div>
+
+        <div className="pennant-row">
+          <Pennant type={listing.listing_type} />
+          {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
+        </div>
+
+        <div className="card-hover-actions">
+          <button className="glass-pill" onClick={toggleFav}>
+            <HeartIcon size={15} filled={fav} /> Save
+          </button>
+          <button className="glass-pill" onClick={share}>
+            <ShareIcon size={15} /> {shared ? 'Copied' : 'Share'}
+          </button>
+          <span className="glass-pill glass-pill-view">
+            <EyeIcon size={15} /> View
+          </span>
+        </div>
+      </Link>
+
+      <button className="fav-btn" onClick={toggleFav}
+        aria-label={fav ? 'Remove from saved' : 'Save listing'} aria-pressed={fav}>
+        <HeartIcon size={16} filled={fav} />
+      </button>
+
+      <Link to={`/listing/${listing.id}`} className="card-body">
+        <Price listing={listing} />
+        <span className="card-title">{listing.title}</span>
+        <span className="card-meta">
+          {CATEGORIES.find(c => c.value === listing.category)?.label}
+          {listing.condition ? ` · ${CONDITION_LABEL[listing.condition]}` : ''}
+          {listing.owner ? ` · ${listing.owner.name}` : ''}
+        </span>
+      </Link>
+    </div>
+  )
+}
+
+export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
+  const [form, setForm] = useState({
+    title: initial?.title || '',
+    description: initial?.description || '',
+    category: initial?.category || 'clothes',
+    listing_type: initial?.listing_type || 'sell',
+    price: initial?.price ?? '',
+    status: initial?.status || 'available',
+    condition: initial?.condition || '',
+    size: initial?.size || '',
+    course_code: initial?.course_code || '',
+    isbn: initial?.isbn || '',
+    brand: initial?.brand || '',
+    pickup_area: initial?.pickup_area || '',
+    negotiable: initial?.negotiable || false,
+  })
+  const [images, setImages] = useState(initial?.images?.map(i => i.url) || [])
+  const [error, setError] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const fileRef = useRef()
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }))
+  const setCheck = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.checked }))
+
+  const upload = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploading(true)
+    setError('')
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await api('/listings/upload', { method: 'POST', form: fd })
+      setImages(imgs => [...imgs, res.url])
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setUploading(false)
+      e.target.value = ''
+    }
+  }
+
+  const submit = async (e) => {
+    e.preventDefault()
+    setError('')
+    if (form.listing_type === 'sell' && (form.price === '' || Number(form.price) < 0)) {
+      setError('Add a price, or switch the type to Trade or Free.')
+      return
+    }
+    try {
+      await onSubmit({
+        ...form,
+        condition: form.condition || null,
+        size: form.size || null,
+        course_code: form.course_code || null,
+        isbn: form.isbn || null,
+        brand: form.brand || null,
+        pickup_area: form.pickup_area || null,
+        price: form.listing_type === 'sell' ? Number(form.price) : 0,
+        image_urls: images,
+      })
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <form className="form" onSubmit={submit}>
+      {error && <div className="error-msg">{error}</div>}
+      <div className="field">
+        <label htmlFor="lf-title">Title</label>
+        <input id="lf-title" value={form.title} onChange={set('title')} required
+          maxLength={140} placeholder="e.g. WSU crimson hoodie, size M" />
+      </div>
+      <div className="field">
+        <label htmlFor="lf-desc">Description</label>
+        <textarea id="lf-desc" value={form.description} onChange={set('description')}
+          placeholder="Condition, pickup spot (CUB? Chinook? Your dorm lobby?), anything a fellow Coug should know." />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+        <div className="field">
+          <label htmlFor="lf-cat">Category</label>
+          <select id="lf-cat" value={form.category} onChange={set('category')}>
+            {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="lf-type">Listing type</label>
+          <select id="lf-type" value={form.listing_type} onChange={set('listing_type')}>
+            <option value="sell">Sell</option>
+            <option value="trade">Trade</option>
+            <option value="free">Free</option>
+          </select>
+        </div>
+      </div>
+      {form.listing_type === 'sell' && (
+        <div className="field-grid">
+          <div className="field">
+            <label htmlFor="lf-price">Price (USD)</label>
+            <input id="lf-price" type="number" min="0" step="0.01" value={form.price}
+              onChange={set('price')} placeholder="0.00" />
+          </div>
+          <label className="check-field">
+            <input type="checkbox" checked={form.negotiable} onChange={setCheck('negotiable')} />
+            Open to offers
+          </label>
+        </div>
+      )}
+      <div className="field-grid">
+        <div className="field">
+          <label htmlFor="lf-condition">Condition</label>
+          <select id="lf-condition" value={form.condition} onChange={set('condition')}>
+            <option value="">Not specified</option>
+            {Object.entries(CONDITION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="lf-pickup">Preferred meetup area</label>
+          <input id="lf-pickup" value={form.pickup_area} onChange={set('pickup_area')}
+            placeholder="CUB, Chinook, dorm lobby…" maxLength={120} />
+        </div>
+        <div className="field">
+          <label htmlFor="lf-brand">Brand or model</label>
+          <input id="lf-brand" value={form.brand} onChange={set('brand')} maxLength={80} />
+        </div>
+        <div className="field">
+          <label htmlFor="lf-size">Size</label>
+          <input id="lf-size" value={form.size} onChange={set('size')} maxLength={40} />
+        </div>
+      </div>
+      {form.category === 'textbooks' && (
+        <div className="field-grid">
+          <div className="field">
+            <label htmlFor="lf-course">Course code</label>
+            <input id="lf-course" value={form.course_code} onChange={set('course_code')}
+              placeholder="CHEM 105" maxLength={40} />
+          </div>
+          <div className="field">
+            <label htmlFor="lf-isbn">ISBN</label>
+            <input id="lf-isbn" value={form.isbn} onChange={set('isbn')} inputMode="numeric" maxLength={20} />
+          </div>
+        </div>
+      )}
+      {initial?.id && (
+        <div className="field">
+          <label htmlFor="lf-status">Status</label>
+          <select id="lf-status" value={form.status} onChange={set('status')}>
+            <option value="available">Available</option>
+            <option value="sold">Sold</option>
+            <option value="traded">Traded</option>
+          </select>
+        </div>
+      )}
+      <div className="field">
+        <label>Photos</label>
+        <div className="upload-row">
+          {images.map((url, i) => (
+            <div className="upload-thumb" key={url + i}>
+              <img src={imgUrl(url)} alt={`Photo ${i + 1}`} />
+              <button type="button" aria-label="Remove photo"
+                onClick={() => setImages(imgs => imgs.filter((_, j) => j !== i))}>×</button>
+            </div>
+          ))}
+          {images.length < 8 && (
+            <button type="button" className="upload-add" onClick={() => fileRef.current?.click()}
+              disabled={uploading} aria-label="Add photo">
+              {uploading ? '…' : '+'}
+            </button>
+          )}
+        </div>
+        <p className="hint">Up to 8 photos, 8 MB each. The first one is the cover.</p>
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={upload} />
+      </div>
+      <button className="btn btn-crimson" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
+    </form>
+  )
+}
