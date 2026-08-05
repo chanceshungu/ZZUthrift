@@ -66,7 +66,7 @@ npm run test:e2e
 With no SMTP server configured, the 6-digit login code is **printed in the API
 console** and shown in the UI (`DEBUG=true` is the default). Try registering
 with any `@wsu.edu` address, or log in as a seeded user like
-`maya.chen@wsu.edu`.
+`avery.chen@wsu.edu`.
 
 To send real email, set env vars: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASSWORD`, `SMTP_FROM`, and set `DEBUG=false`.

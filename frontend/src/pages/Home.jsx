@@ -29,6 +29,7 @@ export default function Home() {
   const [error, setError] = useState('')
   const [hasMore, setHasMore] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
 
   useEffect(() => {
     api('/listings?limit=7')
@@ -90,24 +91,57 @@ export default function Home() {
 
   return (
     <>
-      <section className="hero">
-        <div className="container">
-          <h1>Coug to Coug,<br /><em>closet to closet.</em></h1>
-          <p>Buy, sell, trade, and give away with fellow WSU students. No shipping, no strangers — just a meetup on campus.</p>
-          {collage.length > 2 && (
-            <div className="hero-collage" aria-hidden="true">
-              {collage.map((listing, index) => (
-                <Link key={listing.id} to={`/listing/${listing.id}`} className="collage-tile"
-                  style={{ '--i': index }} tabIndex={-1}>
-                  <img src={imgUrl(listing.images[0].url)} alt="" loading="lazy" />
-                </Link>
-              ))}
+      <section className="market-hero">
+        <div className="container hero-layout">
+          <div className="hero-copy">
+            <span className="eyebrow"><span aria-hidden="true">●</span> The student market for WSU</span>
+            <h1>Good finds.<br /><em>Right on campus.</em></h1>
+            <p>Buy, sell, trade, and give things a second life with verified Cougs. No shipping. Just simple campus meetups.</p>
+            <div className="hero-actions">
+              <a className="btn btn-dark" href="#marketplace">Browse the market</a>
+              <Link className="hero-sell-link" to={user ? '/sell' : '/register'}>List something <span aria-hidden="true">→</span></Link>
             </div>
-          )}
+            <div className="hero-trust" aria-label="Marketplace benefits">
+              <span>WSU email community</span>
+              <span>Campus pickup</span>
+              <span>No seller fees</span>
+            </div>
+          </div>
+
+          <div className="market-preview" aria-label="Recently listed items">
+            <div className="preview-topline">
+              <span>Just dropped</span>
+              <span className="live-label"><i /> Live on the Palouse</span>
+            </div>
+            {collage.length > 2 ? (
+              <div className="preview-grid">
+                {collage.slice(0, 4).map((listing, index) => (
+                  <Link key={listing.id} to={`/listing/${listing.id}`} className={`preview-tile preview-tile-${index + 1}`}>
+                    <img src={imgUrl(listing.images[0].url)} alt={listing.title} />
+                    <span>{listing.title}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : <div className="preview-placeholder">Fresh finds are loading…</div>}
+          </div>
         </div>
       </section>
 
-      <div className="container">
+      <div className="container marketplace" id="marketplace">
+        <div className="market-heading">
+          <div>
+            <span className="eyebrow">Explore the marketplace</span>
+            <h2>{activeQ ? `Results for “${activeQ}”` : 'Fresh on the Palouse'}</h2>
+          </div>
+          <div className="market-heading-tools">
+            {!loading && !error && <span className="listing-count">{listings.length}{hasMore ? '+' : ''} listings</span>}
+            <button className="mobile-filter-toggle" onClick={() => setShowFilters(value => !value)}
+              aria-expanded={showFilters} aria-controls="market-filters">
+              {showFilters ? 'Close filters' : 'Filters'}
+            </button>
+          </div>
+        </div>
+
         <div className="pill-scroller" role="group" aria-label="Browse by category">
           <button className={'pill-cat' + (!category ? ' on' : '')} onClick={() => patch({ category: '' })}>All</button>
           {CATEGORIES.map(item => (
@@ -118,29 +152,35 @@ export default function Home() {
           ))}
         </div>
 
-        <div className="filters">
-          {TYPES.map(item => (
-            <button key={item.value} className={'chip' + (type === item.value ? ' on' : '')}
-              aria-pressed={type === item.value} onClick={() => patch({ type: type === item.value ? '' : item.value })}>
-              {item.label}
-            </button>
-          ))}
-          <select value={sort} onChange={event => patch({ sort: event.target.value })} aria-label="Sort listings">
-            <option value="newest">Newest first</option>
-            <option value="price_asc">Price: low to high</option>
-            <option value="price_desc">Price: high to low</option>
-          </select>
-          <select value={condition} onChange={event => patch({ condition: event.target.value })} aria-label="Condition">
-            <option value="">Any condition</option>
-            {Object.entries(CONDITION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <input className="filter-input" type="number" min="0" inputMode="decimal" value={maxPrice}
-            onChange={event => patch({ max_price: event.target.value })} placeholder="Max price" aria-label="Maximum price" />
-          {category === 'textbooks' && <input className="filter-input" value={courseCode}
-            onChange={event => patch({ course_code: event.target.value })} placeholder="Course code" aria-label="Course code" />}
+        <div className={'filters-shell' + (showFilters ? ' open' : '')} id="market-filters">
+          <div className="filters">
+            <div className="type-filters">
+              {TYPES.map(item => (
+                <button key={item.value} className={'chip' + (type === item.value ? ' on' : '')}
+                  aria-pressed={type === item.value} onClick={() => patch({ type: type === item.value ? '' : item.value })}>
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="select-filters">
+              <select value={sort} onChange={event => patch({ sort: event.target.value })} aria-label="Sort listings">
+                <option value="newest">Newest first</option>
+                <option value="price_asc">Price: low to high</option>
+                <option value="price_desc">Price: high to low</option>
+              </select>
+              <select value={condition} onChange={event => patch({ condition: event.target.value })} aria-label="Condition">
+                <option value="">Any condition</option>
+                {Object.entries(CONDITION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <input className="filter-input" type="number" min="0" inputMode="decimal" value={maxPrice}
+                onChange={event => patch({ max_price: event.target.value })} placeholder="Max price" aria-label="Maximum price" />
+              {category === 'textbooks' && <input className="filter-input" value={courseCode}
+                onChange={event => patch({ course_code: event.target.value })} placeholder="Course code" aria-label="Course code" />}
+            </div>
+          </div>
         </div>
 
-        {activeQ && <p className="hint search-summary">Results for “{activeQ}” — <button className="link-button" onClick={() => patch({ q: '' })}>clear</button></p>}
+        {activeQ && <p className="hint search-summary"><button className="link-button" onClick={() => patch({ q: '' })}>Clear search</button></p>}
         {user && (activeQ || category || condition || maxPrice) && (
           <button className="btn btn-ghost save-search-btn" onClick={saveSearch} disabled={saved}>
             {saved ? 'Search saved — alerts are on' : 'Save this search & get alerts'}

@@ -31,9 +31,9 @@ def run():
         print("Database already has data — skipping seed.")
         return
 
-    maya = User(
-        email="maya.chen@wsu.edu",
-        name="Maya Chen",
+    avery = User(
+        email="avery.chen@wsu.edu",
+        name="Avery Chen",
         bio="Junior, comms major. Selling out my closet before study abroad. Meet at the CUB.",
     )
     jordan = User(
@@ -46,12 +46,12 @@ def run():
         name="Sam Okafor",
         bio="Grad student in CS. Tech I've outgrown, priced to move.",
     )
-    db.add_all([maya, jordan, sam])
+    db.add_all([avery, jordan, sam])
     db.flush()
 
     listings = [
         Listing(
-            owner_id=maya.id,
+            owner_id=avery.id,
             title="WSU crimson hoodie (M)",
             category=Category.clothes,
             listing_type=ListingType.sell,
@@ -59,7 +59,7 @@ def run():
             description="Classic crimson Cougars hoodie, size M. Worn one season, no stains. Perfect for game days at Martin Stadium.",
         ),
         Listing(
-            owner_id=maya.id,
+            owner_id=avery.id,
             title="Winter parka — Pullman-proof",
             category=Category.clothes,
             listing_type=ListingType.sell,
@@ -144,14 +144,14 @@ def run():
         )
     )
 
-    convo = Conversation(listing_id=listings[2].id, buyer_id=maya.id, seller_id=jordan.id)
+    convo = Conversation(listing_id=listings[2].id, buyer_id=avery.id, seller_id=jordan.id)
     db.add(convo)
     db.flush()
     db.add_all(
         [
             Message(
                 conversation_id=convo.id,
-                sender_id=maya.id,
+                sender_id=avery.id,
                 body="Hey! Is the Calc 3 book still available? Could meet at the CUB tomorrow.",
             ),
             Message(
@@ -164,14 +164,14 @@ def run():
     db.add(
         Rating(
             ratee_id=jordan.id,
-            rater_id=maya.id,
+            rater_id=avery.id,
             listing_id=listings[2].id,
             stars=5,
             comment="Quick reply, fair price, book exactly as described. Go Cougs!",
         )
     )
     db.commit()
-    print("Seeded 3 users, 8 listings, 1 conversation. Try logging in as maya.chen@wsu.edu")
+    print("Seeded 3 users, 8 listings, 1 conversation. Try logging in as avery.chen@wsu.edu")
 
 
 if __name__ == "__main__":
