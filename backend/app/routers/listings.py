@@ -22,6 +22,7 @@ from ..models import (
     ListingStatus,
     ListingType,
     MediaAsset,
+    Message,
     Notification,
     Rating,
     SavedSearch,
@@ -62,23 +63,7 @@ def _archive_expired(db: Session):
 
 
 def _decorate(listing: Listing, db: Session, viewer: User | None) -> schemas.ListingOut:
-    out = schemas.ListingOut.model_validate(listing)
-    if listing.owner:
-        pub = schemas.UserPublic.model_validate(listing.owner)
-        avg, count = (
-            db.query(func.avg(Rating.stars), func.count(Rating.id))
-            .filter(Rating.ratee_id == listing.owner_id)
-            .one()
-        )
-        pub.rating_avg = round(avg, 1) if avg else None
-        pub.rating_count = count
-        out.owner = pub
-    if viewer:
-        out.is_favorited = (
-            db.query(Favorite).filter_by(user_id=viewer.id, listing_id=listing.id).first()
-            is not None
-        )
-    return out
+    return _decorate_many([listing], db, viewer)[0]
 
 
 def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
@@ -95,6 +80,51 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
             .all()
         )
     }
+    completed = dict(
+        db.query(Listing.owner_id, func.count(Listing.id))
+        .filter(
+            Listing.owner_id.in_(owner_ids),
+            Listing.status.in_([ListingStatus.sold, ListingStatus.traded]),
+        )
+        .group_by(Listing.owner_id)
+        .all()
+    )
+    response_rows = (
+        db.query(Conversation.seller_id, Message.conversation_id, Message.sender_id, Message.created_at)
+        .join(Message, Message.conversation_id == Conversation.id)
+        .filter(Conversation.seller_id.in_(owner_ids))
+        .order_by(Message.conversation_id, Message.created_at)
+        .all()
+    )
+    first_buyer_message: dict[int, object] = {}
+    response_seconds: dict[int, list[float]] = {owner_id: [] for owner_id in owner_ids}
+    for seller_id, convo_id, sender_id, created_at in response_rows:
+        if sender_id != seller_id and convo_id not in first_buyer_message:
+            first_buyer_message[convo_id] = created_at
+        elif sender_id == seller_id and convo_id in first_buyer_message:
+            start = first_buyer_message.pop(convo_id)
+            response_seconds[seller_id].append(max(0, (created_at - start).total_seconds()))
+
+    def response_label(owner_id: int) -> str:
+        values = sorted(response_seconds.get(owner_id, []))
+        if not values:
+            return "New seller"
+        seconds = values[len(values) // 2]
+        if seconds < 3600:
+            return "Responds in under an hour"
+        if seconds < 21600:
+            return "Responds within a few hours"
+        if seconds < 86400:
+            return "Responds within a day"
+        return "Responds in a few days"
+
+    listing_ids = [item.id for item in listings]
+    favorite_counts = dict(
+        db.query(Favorite.listing_id, func.count(Favorite.id))
+        .filter(Favorite.listing_id.in_(listing_ids))
+        .group_by(Favorite.listing_id)
+        .all()
+    )
     favorite_ids: set[int] = set()
     if viewer:
         listing_ids = [item.id for item in listings]
@@ -112,8 +142,12 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
             avg, count = ratings.get(listing.owner_id, (None, 0))
             pub.rating_avg = round(avg, 1) if avg else None
             pub.rating_count = count
+            pub.verified_wsu = listing.owner.email.lower().endswith("@wsu.edu")
+            pub.completed_sales = completed.get(listing.owner_id, 0)
+            pub.response_time_label = response_label(listing.owner_id)
             out.owner = pub
         out.is_favorited = listing.id in favorite_ids
+        out.favorite_count = favorite_counts.get(listing.id, 0)
         result.append(out)
     return result
 
@@ -184,6 +218,7 @@ def browse(
     max_price: float | None = Query(None, ge=0),
     course_code: str | None = None,
     brand: str | None = None,
+    pickup_area: str | None = None,
     limit: int = Query(60, le=100),
     offset: int = 0,
     db: Session = Depends(get_db),
@@ -214,6 +249,8 @@ def browse(
         query = query.filter(Listing.course_code.ilike(f"%{course_code.strip()}%"))
     if brand:
         query = query.filter(Listing.brand.ilike(f"%{brand.strip()}%"))
+    if pickup_area:
+        query = query.filter(Listing.pickup_area.ilike(f"%{pickup_area.strip()}%"))
     if q:
         query = search().apply(query, q)
 
@@ -251,6 +288,18 @@ def create_listing(
     user: User = Depends(get_current_user),
 ):
     ensure_allowed_text(data.title, data.description)
+    duplicate = (
+        db.query(Listing)
+        .filter(
+            Listing.owner_id == user.id,
+            func.lower(Listing.title) == data.title.strip().lower(),
+            Listing.status == ListingStatus.available,
+            Listing.deleted_at.is_(None),
+        )
+        .first()
+    )
+    if duplicate:
+        raise HTTPException(409, "You already have an active listing with this title")
     price = data.price if data.listing_type == ListingType.sell else 0.0
     listing = Listing(
         owner_id=user.id,

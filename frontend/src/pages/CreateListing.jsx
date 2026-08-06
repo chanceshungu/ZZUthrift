@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { ListingForm } from '../components/shared'
+import GuidedListingForm from '../components/GuidedListingForm'
 import { track } from '../telemetry'
 
 export default function CreateListing() {
@@ -26,7 +26,7 @@ export default function CreateListing() {
         <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
           Selling, trading, or giving it away — every listing goes straight to fellow Cougs.
         </p>
-        <ListingForm onSubmit={submit} submitLabel="Publish listing" busy={busy} />
+        <GuidedListingForm onSubmit={submit} busy={busy} />
       </div>
     </div>
   )

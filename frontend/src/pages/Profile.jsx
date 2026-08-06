@@ -128,7 +128,9 @@ export default function Profile() {
           ) : (
             <>
               <h1 style={{ margin: '4px 0 4px', fontSize: 26 }}>{profile.name}</h1>
+              {profile.verified_wsu && <span className="verified-badge">✓ Verified WSU email</span>}
               <Stars avg={profile.rating_avg} count={profile.rating_count} />
+              <p className="seller-stats">{profile.response_time_label || 'New seller'} · {profile.completed_sales || 0} completed transactions</p>
               <p style={{ marginBottom: 0 }}>{profile.bio || <span className="hint">No bio yet.</span>}</p>
               <p className="hint">Coug since {new Date(profile.created_at).toLocaleDateString()}</p>
               {isMe && <button className="btn btn-ghost" onClick={() => setEditing(true)}>Edit profile</button>}

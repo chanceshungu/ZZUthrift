@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
-import { EyeIcon, HeartIcon, ShareIcon } from '../icons'
+import { CheckIcon, EyeIcon, HeartIcon, ShareIcon } from '../icons'
 
 export const CATEGORIES = [
   { value: 'clothes', label: 'Clothes' },
@@ -35,6 +35,15 @@ export function Stars({ avg, count }) {
       {' '}<span className="hint">{avg} · {count} rating{count === 1 ? '' : 's'}</span>
     </span>
   )
+}
+
+function postedAgo(value) {
+  const days = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000))
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return `${days}d ago`
+  if (days < 35) return `${Math.floor(days / 7)}w ago`
+  return `${Math.floor(days / 30)}mo ago`
 }
 
 export function ListingCard({ listing, onFavoriteChange }) {
@@ -78,6 +87,8 @@ export function ListingCard({ listing, onFavoriteChange }) {
 
         <div className="pennant-row">
           <Pennant type={listing.listing_type} />
+          {listing.negotiable && <span className="pennant feature">Offers</span>}
+          {listing.favorite_count >= 3 && <span className="pennant feature">Popular</span>}
           {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
         </div>
 
@@ -105,8 +116,10 @@ export function ListingCard({ listing, onFavoriteChange }) {
         <span className="card-meta">
           {CATEGORIES.find(c => c.value === listing.category)?.label}
           {listing.condition ? ` · ${CONDITION_LABEL[listing.condition]}` : ''}
-          {listing.owner ? ` · ${listing.owner.name}` : ''}
+          {listing.size ? ` · ${listing.size}` : ''}
         </span>
+        <span className="card-pickup">{listing.pickup_area || 'Campus meetup'} · {postedAgo(listing.created_at)}</span>
+        {listing.owner?.verified_wsu && <span className="card-verified"><CheckIcon size={12} /> Verified Coug</span>}
       </Link>
     </div>
   )

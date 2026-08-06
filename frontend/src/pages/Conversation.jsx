@@ -2,18 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
-import { onRealtime } from '../realtime'
+import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
 
-// Busy, well-lit campus spots for handoffs. Tapping one drops it into the
-// composer so arranging a safe meetup is one click, not a negotiation.
-const MEETUP_SPOTS = [
-  'the CUB (main floor)',
-  'Holland Library lobby',
-  'Chinook Student Center',
-  'Terrell Mall',
-  'the Stadium Way Starbucks',
-]
+const MEETUP_SPOTS = ['the CUB (main floor)', 'Holland Library lobby', 'Chinook Student Center', 'Terrell Mall', 'the Stadium Way Starbucks']
 const MESSAGE_PAGE_SIZE = 100
 
 export default function Conversation() {
@@ -21,11 +13,18 @@ export default function Conversation() {
   const { user } = useAuth()
   const [convo, setConvo] = useState(null)
   const [messages, setMessages] = useState([])
+  const [offers, setOffers] = useState([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [hasOlder, setHasOlder] = useState(false)
+  const [otherTyping, setOtherTyping] = useState(false)
+  const [meetupOpen, setMeetupOpen] = useState(false)
+  const [meetupDate, setMeetupDate] = useState('')
+  const [meetupTime, setMeetupTime] = useState('')
+  const [meetupSpot, setMeetupSpot] = useState(MEETUP_SPOTS[0])
   const endRef = useRef()
+  const typingTimer = useRef()
 
   const loadMessages = () => api(`/conversations/${id}/messages?limit=${MESSAGE_PAGE_SIZE}`)
     .then(items => { setMessages(items); setHasOlder(items.length === MESSAGE_PAGE_SIZE) })
@@ -34,100 +33,112 @@ export default function Conversation() {
   const loadOlder = async () => {
     try {
       const items = await api(`/conversations/${id}/messages?limit=${MESSAGE_PAGE_SIZE}&offset=${messages.length}`)
-      setMessages(current => [...items, ...current])
-      setHasOlder(items.length === MESSAGE_PAGE_SIZE)
+      setMessages(current => [...items, ...current]); setHasOlder(items.length === MESSAGE_PAGE_SIZE)
     } catch (err) { setError(err.message) }
   }
 
   useEffect(() => {
     api(`/conversations/${id}`).then(setConvo).catch(err => setError(err.message))
-    loadMessages()
-    const t = setInterval(loadMessages, 20000) // fallback only; live path is the socket
-    return () => clearInterval(t)
+    loadMessages(); api('/offers').then(setOffers).catch(() => {})
+    const timer = setInterval(loadMessages, 20000)
+    return () => { clearInterval(timer); clearTimeout(typingTimer.current); sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false }) }
   }, [id])
 
-  // Live messages: reload on push so the server also marks them read.
-  useEffect(() => onRealtime(evt => {
-    if (evt.type === 'message' && evt.conversation_id === Number(id)) loadMessages()
+  useEffect(() => onRealtime(event => {
+    if (event.type === 'message' && event.conversation_id === Number(id)) loadMessages()
+    if (event.type === 'typing' && event.conversation_id === Number(id)) {
+      setOtherTyping(event.typing)
+      if (event.typing) setTimeout(() => setOtherTyping(false), 3500)
+    }
   }), [id])
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [messages.length])
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [messages.length])
 
   if (!convo) return <div className="container page"><div className="empty">Loading…</div></div>
 
   const other = convo.buyer.id === user.id ? convo.seller : convo.buyer
   const cover = convo.listing.images?.[0]
+  const conversationOffers = offers.filter(offer => offer.listing_id === convo.listing.id && offer.buyer_id === convo.buyer.id)
 
-  const send = async (e) => {
-    e.preventDefault()
+  const send = async event => {
+    event.preventDefault()
     if (!draft.trim()) return
-    setSending(true)
-    setError('')
+    setSending(true); setError('')
     try {
-      const msg = await api(`/conversations/${id}/messages`, {
-        method: 'POST',
-        body: { body: draft.trim() },
-      })
-      setMessages(ms => [...ms, msg])
-      setDraft('')
+      const message = await api(`/conversations/${id}/messages`, { method: 'POST', body: { body: draft.trim() } })
+      setMessages(current => [...current, message]); setDraft('')
+      sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false })
     } catch (err) { setError(err.message) }
-    finally {
-      setSending(false)
-    }
+    finally { setSending(false) }
   }
 
-  const reportMessage = async (messageId) => {
+  const changeDraft = event => {
+    setDraft(event.target.value)
+    sendRealtime({ type: 'typing', conversation_id: Number(id), typing: true })
+    clearTimeout(typingTimer.current)
+    typingTimer.current = setTimeout(() => sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false }), 1400)
+  }
+
+  const offerAction = async (offer, action) => {
     try {
-      await api('/reports', { method: 'POST', body: {
-        target_type: 'message', target_id: messageId, reason: 'unsafe message', details: '',
-      } })
+      const updated = await api(`/offers/${offer.id}/${action}`, { method: 'POST' })
+      setOffers(current => current.map(item => item.id === offer.id ? updated : item))
+    } catch (err) { setError(err.message) }
+  }
+
+  const reportMessage = async messageId => {
+    try {
+      await api('/reports', { method: 'POST', body: { target_type: 'message', target_id: messageId, reason: 'unsafe message', details: '' } })
       setError('Report received. Thank you for helping keep ZZU Thrift safe.')
     } catch (err) { setError(err.message) }
   }
 
+  const scheduleMeetup = () => {
+    const when = meetupDate ? new Date(`${meetupDate}T${meetupTime || '12:00'}`).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'a time that works for you'
+    setDraft(`Meetup proposal: ${meetupSpot} on ${when}. Does that work?`); setMeetupOpen(false)
+  }
+
+  const markSold = async () => {
+    try {
+      const status = convo.listing.listing_type === 'trade' ? 'traded' : 'sold'
+      const listing = await api(`/listings/${convo.listing.id}`, { method: 'PATCH', body: { status, sold_to_user_id: convo.buyer.id } })
+      setConvo(current => ({ ...current, listing }))
+    } catch (err) { setError(err.message) }
+  }
+
   return (
-    <div className="container page" style={{ maxWidth: 720, paddingBottom: 0 }}>
-      <Link to={`/listing/${convo.listing.id}`} className="convo-row" style={{ marginBottom: 6 }}>
-        <span className="convo-thumb">{cover && <img src={imgUrl(cover.url)} alt="" />}</span>
-        <span>
-          <strong>{convo.listing.title}</strong>
-          <div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div>
-        </span>
-      </Link>
+    <div className="container page conversation-page">
+      <div className="conversation-pinned">
+        <Link to={`/listing/${convo.listing.id}`} className="convo-row">
+          <span className="convo-thumb">{cover && <img src={imgUrl(cover.url)} alt="" />}</span>
+          <span><strong>{convo.listing.title}</strong><div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div></span>
+          <span className="verified-badge">✓ WSU</span>
+        </Link>
+        {user.id === convo.seller.id && convo.listing.status === 'available' && <button className="btn btn-ghost convo-sold" onClick={markSold}>Mark sold to {convo.buyer.name.split(' ')[0]}</button>}
+      </div>
       {error && <div className={error.startsWith('Report received') ? 'success-msg' : 'error-msg'} role="status">{error}</div>}
+
+      {conversationOffers.length > 0 && <div className="offer-stack">{conversationOffers.map(offer => (
+        <div className="offer-card" key={offer.id}><span className="eyebrow">Offer · {offer.status}</span><strong>{offer.amount == null ? 'Trade offer' : `$${offer.amount}`}</strong>{offer.message && <p>{offer.message}</p>}<div className="offer-actions">
+          {offer.status === 'pending' && user.id === offer.seller_id && <><button className="btn btn-crimson" onClick={() => offerAction(offer, 'accept')}>Accept</button><button className="btn btn-ghost" onClick={() => setDraft(`Thanks for the offer. Would you meet me at $${Math.max(0, Number(offer.amount || 0) + 5)}?`)}>Counter in chat</button><button className="btn btn-ghost" onClick={() => offerAction(offer, 'decline')}>Decline</button></>}
+          {offer.status === 'pending' && user.id === offer.buyer_id && <button className="btn btn-ghost" onClick={() => offerAction(offer, 'withdraw')}>Withdraw</button>}
+          {offer.status === 'accepted' && <button className="btn btn-crimson" onClick={() => offerAction(offer, 'confirm')}>Confirm handoff</button>}
+        </div></div>
+      ))}</div>}
 
       <div className="thread">
         {hasOlder && <button className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}
-        {messages.map(m => (
-          <div key={m.id} className={'bubble ' + (m.sender_id === user.id ? 'mine' : 'theirs')}>
-            {m.body}
-            <div className="bubble-time">
-              {new Date(m.created_at + 'Z').toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-              {m.sender_id === user.id && m.read && ' · Read'}
-            </div>
-            {m.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(m.id)}>Report</button>}
-          </div>
-        ))}
+        {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs')}>
+          {message.body}<div className="bubble-time">{new Date(message.created_at + 'Z').toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
+          {message.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(message.id)}>Report</button>}
+        </div>)}
+        {otherTyping && <div className="typing-indicator" role="status"><i /><i /><i /> {other.name.split(' ')[0]} is typing</div>}
         <div ref={endRef} />
       </div>
 
-      <div className="meetup-row" aria-label="Suggest a meetup spot">
-        <span className="hint" style={{ whiteSpace: 'nowrap' }}>Meet at:</span>
-        {MEETUP_SPOTS.map(spot => (
-          <button key={spot} type="button" className="chip"
-            onClick={() => setDraft(d => (d ? d + ' ' : '') + `Want to meet at ${spot}?`)}>
-            {spot}
-          </button>
-        ))}
-      </div>
-
-      <form className="composer" onSubmit={send}>
-        <input value={draft} onChange={e => setDraft(e.target.value)}
-          placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" />
-        <button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button>
-      </form>
+      <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint">Meet at:</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
+      {meetupOpen && <div className="meetup-planner panel"><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><select id="meet-spot" value={meetupSpot} onChange={event => setMeetupSpot(event.target.value)}>{MEETUP_SPOTS.map(spot => <option key={spot}>{spot}</option>)}</select></div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
+      <form className="composer" onSubmit={send}><input value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
     </div>
   )
 }

@@ -7,6 +7,7 @@ time. Pure-python, no deps, idempotent.
 """
 
 import os
+import shutil
 from pathlib import Path
 
 W = 800  # per-item heights vary below so cards genuinely stagger in the masonry grid
@@ -170,11 +171,15 @@ ART = {
 
 
 def write_demo_images() -> dict[str, str]:
-    """Write all illustrations; return {filename: served_url}."""
+    """Install realistic demo photos plus SVG fallbacks; return served URLs."""
     out_dir = Path(os.getenv("UPLOAD_DIR", "uploads"))
     out_dir.mkdir(exist_ok=True)
     urls = {}
     for name, svg in ART.items():
         (out_dir / name).write_text(svg)
         urls[name] = f"/uploads/{name}"
+    asset_dir = Path(__file__).parent / "demo_assets"
+    for source in asset_dir.glob("*.webp"):
+        shutil.copyfile(source, out_dir / source.name)
+        urls[source.name] = f"/uploads/{source.name}"
     return urls

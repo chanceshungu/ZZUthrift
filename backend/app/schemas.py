@@ -44,6 +44,9 @@ class UserPublic(ORM):
     created_at: datetime
     rating_avg: float | None = None
     rating_count: int = 0
+    verified_wsu: bool = True
+    completed_sales: int = 0
+    response_time_label: str = "New seller"
 
 
 class UserUpdate(BaseModel):
@@ -125,6 +128,7 @@ class ListingOut(ORM):
     images: list[ImageOut] = Field(default_factory=list)
     owner: UserPublic | None = None
     is_favorited: bool = False
+    favorite_count: int = 0
     condition: ItemCondition | None = None
     size: str | None = None
     course_code: str | None = None

@@ -16,6 +16,7 @@ Design notes:
 """
 
 import asyncio
+import json
 from collections import defaultdict
 from datetime import UTC, datetime
 
@@ -23,7 +24,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from .auth import decode_token_details
 from .database import SessionLocal
-from .models import AuthSession
+from .models import AuthSession, Conversation
 
 router = APIRouter(tags=["realtime"])
 
@@ -84,7 +85,20 @@ async def websocket_endpoint(ws: WebSocket, token: str = ""):
             if seconds_left <= 0:
                 await ws.close(code=4401)
                 break
-            await asyncio.wait_for(ws.receive_text(), timeout=seconds_left)
+            raw = await asyncio.wait_for(ws.receive_text(), timeout=seconds_left)
+            try:
+                payload = json.loads(raw)
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if payload.get("type") == "typing":
+                with SessionLocal() as db:
+                    convo = db.get(Conversation, payload.get("conversation_id"))
+                    if convo and user_id in (convo.buyer_id, convo.seller_id):
+                        recipient = convo.seller_id if user_id == convo.buyer_id else convo.buyer_id
+                        await manager._send(recipient, {
+                            "type": "typing", "conversation_id": convo.id,
+                            "user_id": user_id, "typing": bool(payload.get("typing")),
+                        })
     except TimeoutError:
         await ws.close(code=4401)
     except WebSocketDisconnect:
