@@ -56,6 +56,7 @@ def run():
             category=Category.clothes,
             listing_type=ListingType.sell,
             price=18,
+            pickup_area="CUB",
             description="Classic crimson Cougars hoodie, size M. Worn one season, no stains. Perfect for game days at Martin Stadium.",
         ),
         Listing(
@@ -64,6 +65,7 @@ def run():
             category=Category.clothes,
             listing_type=ListingType.sell,
             price=45,
+            pickup_area="Northside residence halls",
             description="Survived two Palouse winters, will survive more. Women's S, dark gray, hood with faux fur trim.",
         ),
         Listing(
@@ -72,6 +74,7 @@ def run():
             category=Category.textbooks,
             listing_type=ListingType.sell,
             price=35,
+            pickup_area="Terrell Library",
             description="Stewart Multivariable Calculus for MATH 273. Light highlighting in ch. 12–14. Half the Bookie price.",
         ),
         Listing(
@@ -80,6 +83,7 @@ def run():
             category=Category.dorm,
             listing_type=ListingType.free,
             price=0,
+            pickup_area="Southside residence halls",
             description="Black metal-frame futon. A little creaky, extremely nap-worthy. You haul from Stephenson East, ground floor.",
         ),
         Listing(
@@ -88,6 +92,7 @@ def run():
             category=Category.tech,
             listing_type=ListingType.trade,
             price=0,
+            pickup_area="CUB",
             description="Works perfectly, comes with charger. Looking to trade for a socket set or decent multimeter.",
         ),
         Listing(
@@ -96,6 +101,7 @@ def run():
             category=Category.tech,
             listing_type=ListingType.sell,
             price=110,
+            pickup_area="Chinook Student Center",
             description="Dell S2721DS, 75Hz, great for coding and Netflix. Includes HDMI cable. Pickup near Chinook.",
         ),
         Listing(
@@ -104,6 +110,7 @@ def run():
             category=Category.dorm,
             listing_type=ListingType.sell,
             price=40,
+            pickup_area="Northside residence halls",
             description="3.2 cu ft, cold and quiet. Cleaned and defrosted. Fits under a lofted bed.",
         ),
         Listing(
@@ -112,6 +119,7 @@ def run():
             category=Category.textbooks,
             listing_type=ListingType.free,
             price=0,
+            pickup_area="Terrell Library",
             description="Intro programming + data structures references. Free to any Coug starting the CS sequence.",
         ),
     ]
@@ -120,17 +128,17 @@ def run():
     for listing in listings:
         listing.expires_at = utcnow() + timedelta(days=120)
 
-    # Illustrated demo photos so the marketplace looks alive on first boot.
+    # Realistic, locally bundled demo photography so first boot feels trustworthy.
     art = write_demo_images()
     photo_for = [
-        "demo-hoodie.svg",
-        "demo-parka.svg",
-        "demo-calc-book.svg",
-        "demo-futon.svg",
-        "demo-ti84.svg",
-        "demo-monitor.svg",
-        "demo-fridge.svg",
-        "demo-books.svg",
+        "demo-hoodie-photo.webp",
+        "demo-parka-photo.webp",
+        "demo-calc-photo.webp",
+        "demo-futon-photo.webp",
+        "demo-ti84-photo.webp",
+        "demo-monitor-photo.webp",
+        "demo-fridge-photo.webp",
+        "demo-books-photo.webp",
     ]
     for listing, fname in zip(listings, photo_for, strict=True):
         db.add(ListingImage(listing_id=listing.id, url=art[fname], position=0))

@@ -7,6 +7,8 @@ Run (from backend/):
 Interactive API docs at http://localhost:8000/docs
 """
 
+
+
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,6 +37,7 @@ async def lifespan(_: FastAPI):
     if _enabled("AUTO_CREATE_SCHEMA"):
         Base.metadata.create_all(bind=engine)
     yield
+
 
 
 app = FastAPI(title="ZZU Thrift API", version="1.2.0", lifespan=lifespan)

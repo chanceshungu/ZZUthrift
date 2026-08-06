@@ -58,3 +58,7 @@ export function onRealtime(fn) {
   subscribers.add(fn)
   return () => subscribers.delete(fn)
 }
+
+export function sendRealtime(payload) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload))
+}

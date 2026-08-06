@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 from .. import schemas
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Conversation, Favorite, Listing, ProductEvent, Rating, User
+from ..models import Conversation, Favorite, Listing, ListingStatus, Message, ProductEvent, Rating, User
 
 router = APIRouter(tags=["users"])
 
@@ -19,6 +19,20 @@ def _public(user: User, db: Session) -> schemas.UserPublic:
     )
     pub.rating_avg = round(avg, 1) if avg else None
     pub.rating_count = count
+    pub.verified_wsu = user.email.lower().endswith("@wsu.edu")
+    pub.completed_sales = (
+        db.query(func.count(Listing.id))
+        .filter(Listing.owner_id == user.id, Listing.status.in_([ListingStatus.sold, ListingStatus.traded]))
+        .scalar()
+        or 0
+    )
+    has_reply = (
+        db.query(Message.id)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .filter(Conversation.seller_id == user.id, Message.sender_id == user.id)
+        .first()
+    )
+    pub.response_time_label = "Active responder" if has_reply else "New seller"
     return pub
 
 

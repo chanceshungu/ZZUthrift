@@ -102,6 +102,20 @@ def test_authenticated_user_can_create_and_browse_listing(client: TestClient):
     assert response.status_code == 200
     assert [listing["title"] for listing in response.json()] == ["Modern Python textbook"]
 
+    duplicate = client.post(
+        "/listings",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "title": "Modern Python textbook",
+            "description": "Duplicate copy",
+            "category": "textbooks",
+            "listing_type": "sell",
+            "price": 20,
+            "image_urls": [],
+        },
+    )
+    assert duplicate.status_code == 409
+
 
 def test_login_does_not_reveal_unknown_account(client: TestClient):
     response = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
@@ -135,11 +149,14 @@ def test_structured_filters_and_soft_delete(client: TestClient):
         condition="like_new",
         course_code="CPTS 121",
         brand="Pearson",
+        pickup_area="Chinook Student Center",
         negotiable=True,
     )
     listing_id = response.json()["id"]
     filtered = client.get("/listings", params={"condition": "like_new", "course_code": "CPTS"})
     assert [item["id"] for item in filtered.json()] == [listing_id]
+    pickup_filtered = client.get("/listings", params={"pickup_area": "Chinook"})
+    assert [item["id"] for item in pickup_filtered.json()] == [listing_id]
     assert client.delete(f"/listings/{listing_id}", headers=headers(token)).status_code == 204
     assert client.get(f"/listings/{listing_id}").status_code == 404
 
