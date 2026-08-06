@@ -231,10 +231,10 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     try:
         payload = jwt.decode(auth[7:], JWT_SECRET, algorithms=[JWT_ALG])
     except jwt.PyJWTError:
-        raise HTTPException(401, "Session expired — sign in again") from None
+        raise HTTPException(401, "Session expired. Sign in again.") from None
     session = db.get(AuthSession, int(payload.get("sid", 0)))
     if not session or session.revoked or session.user_id != int(payload["sub"]):
-        raise HTTPException(401, "Session expired — sign in again")
+        raise HTTPException(401, "Session expired. Sign in again.")
     user = db.get(User, int(payload["sub"]))
     if not user:
         raise HTTPException(401, "Account not found")

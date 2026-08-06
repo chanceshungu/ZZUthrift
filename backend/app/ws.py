@@ -10,7 +10,7 @@ Design notes:
 - Connections are held in-process. That's correct for a single backend
   instance (Railway/Render/Fly starter tiers). If you scale to multiple
   instances later, swap ConnectionManager's internals for a Redis pub/sub
-  fan-out — the send_* call sites don't change.
+  fan-out. The send_* call sites don't change.
 - The frontend still keeps a slow polling fallback, so a dropped socket
   degrades gracefully instead of silently losing messages.
 """

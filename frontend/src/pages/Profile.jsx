@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
-import { ListingCard, Stars } from '../components/shared'
+import { EmptyState, ListingCard, Stars } from '../components/shared'
+import SelectMenu from '../components/SelectMenu'
 
 function RateForm({ userId, listings, onRated }) {
   const [listingId, setListingId] = useState('')
@@ -11,7 +12,7 @@ function RateForm({ userId, listings, onRated }) {
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
 
-  if (done) return <p className="hint">Thanks — your rating is posted.</p>
+  if (done) return <p className="hint">Thanks. Your rating is posted.</p>
   if (!listings.length) return null
 
   const submit = async (e) => {
@@ -34,17 +35,14 @@ function RateForm({ userId, listings, onRated }) {
       {error && <div className="error-msg">{error}</div>}
       <div className="field">
         <label htmlFor="rl">Which listing was this about?</label>
-        <select id="rl" value={listingId} onChange={e => setListingId(e.target.value)} required>
-          <option value="">Choose a listing…</option>
-          {listings.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
-        </select>
+        <SelectMenu id="rl" ariaLabel="Which listing was this about?" value={listingId} onChange={setListingId} required
+          options={[{ value: '', label: 'Choose a listing…' }, ...listings.map(listing => ({ value: listing.id, label: listing.title }))]} />
         <p className="hint">You can rate a seller after messaging them about a listing.</p>
       </div>
       <div className="field">
         <label htmlFor="rs">Stars</label>
-        <select id="rs" value={stars} onChange={e => setStars(Number(e.target.value))}>
-          {[5, 4, 3, 2, 1].map(n => <option key={n} value={n}>{'★'.repeat(n)}</option>)}
-        </select>
+        <SelectMenu id="rs" ariaLabel="Stars" value={stars} onChange={value => setStars(Number(value))}
+          options={[5, 4, 3, 2, 1].map(value => ({ value, label: `${value} star${value === 1 ? '' : 's'}` }))} />
       </div>
       <div className="field">
         <label htmlFor="rc">Comment (optional)</label>
@@ -146,14 +144,16 @@ export default function Profile() {
 
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
       {listings.length === 0 ? (
-        <div className="empty"><p>No active listings right now.</p></div>
+        <EmptyState compact eyebrow="Nothing listed" title={isMe ? 'Your storefront is ready' : 'No active listings'}
+          description={isMe ? 'Post an item when you are ready to sell, trade, or give it away.' : 'Check back later for new items.'}
+          actionLabel={isMe ? 'List an item' : undefined} actionTo={isMe ? '/sell' : undefined} />
       ) : (
         <div className="grid">{listings.map(l => <ListingCard key={l.id} listing={l} />)}</div>
       )}
 
       <h2 className="section-label">Ratings</h2>
       <div className="panel">
-        {ratings.length === 0 && <p className="hint">No ratings yet.</p>}
+        {ratings.length === 0 && <EmptyState compact eyebrow="New seller" title="No ratings yet" description="Ratings appear after completed exchanges." />}
         {ratings.map(r => (
           <div className="rating-row" key={r.id}>
             <span className="stars">{'★'.repeat(r.stars)}{'☆'.repeat(5 - r.stars)}</span>

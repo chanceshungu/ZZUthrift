@@ -2,14 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
-import { CATEGORIES, CONDITION_LABEL, ListingCard } from '../components/shared'
+import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard } from '../components/shared'
+import SelectMenu from '../components/SelectMenu'
 import { getBrowseFilters, getRecentListings, saveBrowseFilters } from '../discovery'
+import { ArrowRightIcon, CheckIcon, GiftIcon, MapPinIcon, MessageIcon, SearchIcon, ShieldCheckIcon, SlidersIcon, SwapIcon, TagIcon } from '../icons'
 import { track } from '../telemetry'
 
 const TYPES = [
-  { value: 'sell', label: 'For sale' },
-  { value: 'trade', label: 'Trades' },
-  { value: 'free', label: 'Free' },
+  { value: 'sell', label: 'For sale', icon: TagIcon },
+  { value: 'trade', label: 'Trades', icon: SwapIcon },
+  { value: 'free', label: 'Free', icon: GiftIcon },
 ]
 const PICKUP_AREAS = [
   { value: 'CUB', label: 'CUB' },
@@ -47,7 +49,6 @@ export default function Home() {
   const type = params.get('type') || ''
   const sort = params.get('sort') || 'newest'
   const condition = params.get('condition') || ''
-  const maxPrice = params.get('max_price') || ''
   const courseCode = params.get('course_code') || ''
   const pickupArea = params.get('pickup_area') || ''
   const categoryLabel = CATEGORIES.find(item => item.value === category)?.label
@@ -59,11 +60,19 @@ export default function Home() {
   const [hasMore, setHasMore] = useState(false)
   const [saved, setSaved] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
+  const [showMoreFilters, setShowMoreFilters] = useState(false)
+  const [heroQuery, setHeroQuery] = useState('')
   const [recent, setRecent] = useState([])
   const [recommendations, setRecommendations] = useState([])
   const filtersReady = useRef(false)
 
   useEffect(() => {
+    if (params.has('max_price')) {
+      const cleaned = new URLSearchParams(params)
+      cleaned.delete('max_price')
+      setParams(cleaned, { replace: true })
+      return
+    }
     if (!validRouteCategory && !params.toString()) {
       const remembered = getBrowseFilters()
       if (Object.keys(remembered).length) {
@@ -77,7 +86,7 @@ export default function Home() {
   useEffect(() => {
     if (!filtersReady.current) { filtersReady.current = true; return }
     saveBrowseFilters(params)
-  }, [type, sort, condition, maxPrice, courseCode, pickupArea])
+  }, [type, sort, condition, courseCode, pickupArea])
 
   useEffect(() => {
     api('/listings?limit=7')
@@ -103,6 +112,7 @@ export default function Home() {
     setError('')
     setSaved(false)
     const query = new URLSearchParams(params)
+    query.delete('max_price')
     if (validRouteCategory) query.set('category', validRouteCategory)
     query.set('limit', String(PAGE_SIZE))
     query.delete('refresh')
@@ -114,7 +124,7 @@ export default function Home() {
       })
       .catch(err => { setListings([]); setError(err.message) })
       .finally(() => setLoading(false))
-  }, [activeQ, category, type, sort, condition, maxPrice, courseCode, pickupArea, params.get('refresh')])
+  }, [activeQ, category, type, sort, condition, courseCode, pickupArea, params.get('refresh')])
 
   useEffect(() => {
     if (!showFilters) return
@@ -141,6 +151,7 @@ export default function Home() {
     setLoading(true)
     setError('')
     const query = new URLSearchParams(params)
+    query.delete('max_price')
     if (validRouteCategory) query.set('category', validRouteCategory)
     query.set('limit', String(PAGE_SIZE))
     query.set('offset', String(listings.length))
@@ -159,29 +170,54 @@ export default function Home() {
         name: activeQ || categoryLabel || 'Marketplace search',
         query: activeQ,
         category: category || null,
-        max_price: maxPrice ? Number(maxPrice) : null,
       } })
       setSaved(true)
     } catch (err) { setError(err.message) }
   }
 
-  const hasDiscoveryFilters = activeQ || category || type || condition || maxPrice || courseCode || pickupArea
+  const hasDiscoveryFilters = activeQ || category || type || condition || courseCode || pickupArea
+  const advancedFilterCount = [condition, pickupArea, courseCode].filter(Boolean).length
+  const showAdvancedFilters = showMoreFilters || advancedFilterCount > 0
+  const isLanding = !validRouteCategory && !activeQ
+  const appliedFilters = [
+    type && { key: 'type', label: TYPES.find(item => item.value === type)?.label },
+    condition && { key: 'condition', label: CONDITION_LABEL[condition] },
+    pickupArea && { key: 'pickup_area', label: pickupArea === 'Terrell' ? 'Terrell Library' : pickupArea },
+    courseCode && { key: 'course_code', label: courseCode },
+  ].filter(Boolean)
+
+  const submitHeroSearch = (event) => {
+    event.preventDefault()
+    const query = heroQuery.trim()
+    if (query) patch({ q: query })
+  }
 
   return (
     <>
-      {!validRouteCategory && !activeQ && (
+      {isLanding && (
         <section className="market-hero">
           <div className="container hero-layout">
             <div className="hero-copy">
-              <span className="eyebrow"><span aria-hidden="true">●</span> The student market for WSU</span>
-              <h1>Good finds.<br /><em>Right on campus.</em></h1>
-              <p>Buy, sell, trade, and give things a second life with verified Cougs. No shipping. Just simple campus meetups.</p>
+              <span className="eyebrow"><span aria-hidden="true">●</span> Made for the WSU community</span>
+              <h1 aria-label="Find textbooks, trade dorm gear, and give things away on campus">
+                Find it on campus.<br />
+                <span className="rotating-lines" aria-hidden="true">
+                  <span>Find textbooks.</span><span>Trade dorm gear.</span><span>Give things away.</span>
+                </span>
+              </h1>
+              <p>Buy, sell, and trade with WSU students.</p>
+              <form className="hero-search" onSubmit={submitHeroSearch} role="search">
+                <SearchIcon size={21} />
+                <label className="sr-only" htmlFor="hero-market-search">Search the marketplace</label>
+                <input id="hero-market-search" value={heroQuery} onChange={event => setHeroQuery(event.target.value)} placeholder="Search textbooks, furniture, tech..." />
+                <button type="submit" aria-label="Search"><ArrowRightIcon size={19} /></button>
+              </form>
               <div className="hero-actions">
-                <a className="btn btn-dark" href="#marketplace">Browse the market</a>
-                <Link className="hero-sell-link" to={user ? '/sell' : '/register'}>List something <span aria-hidden="true">→</span></Link>
+                <a className="btn btn-dark" href="#marketplace">Browse listings <ArrowRightIcon size={16} /></a>
+                <Link className="hero-sell-link" to={user ? '/sell' : '/register'}>List an item</Link>
               </div>
               <div className="hero-trust" aria-label="Marketplace benefits">
-                <span>WSU email community</span><span>Campus pickup</span><span>No seller fees</span>
+                <span><CheckIcon size={14} /> WSU email access</span><span><CheckIcon size={14} /> Campus pickup</span><span><CheckIcon size={14} /> Zero seller fees</span>
               </div>
             </div>
 
@@ -192,7 +228,7 @@ export default function Home() {
               {collage.length > 2 ? (
                 <div className="preview-grid">
                   {collage.slice(0, 4).map((listing, index) => (
-                    <Link key={listing.id} to={`/listing/${listing.id}`} className={`preview-tile preview-tile-${index + 1}`}>
+                    <Link key={listing.id} to={`/listing/${listing.id}`} className={`preview-tile preview-tile-${index + 1}`} style={{ '--tile-index': index }}>
                       <img src={imgUrl(listing.images[0].url)} alt={listing.title} />
                       <span>{listing.title}</span>
                     </Link>
@@ -200,6 +236,17 @@ export default function Home() {
                 </div>
               ) : <div className="preview-placeholder">Fresh finds are loading…</div>}
             </div>
+          </div>
+        </section>
+      )}
+
+      {isLanding && (
+        <section className="how-it-works container" aria-labelledby="how-title">
+          <div className="section-intro"><span className="eyebrow">Simple by design</span><h2 id="how-title">From discovery to meetup.</h2></div>
+          <div className="how-grid">
+            <article><span className="step-number">01</span><SearchIcon /><h3>Discover</h3><p>Browse useful finds from students right here at WSU.</p></article>
+            <article><span className="step-number">02</span><MessageIcon /><h3>Message</h3><p>Ask questions, make an offer, or arrange a trade directly.</p></article>
+            <article><span className="step-number">03</span><MapPinIcon /><h3>Meet</h3><p>Choose a familiar campus spot and complete the exchange.</p></article>
           </div>
         </section>
       )}
@@ -222,7 +269,7 @@ export default function Home() {
           {CATEGORIES.map(item => (
             <button key={item.value} className={'pill-cat' + (category === item.value ? ' on' : '')}
               aria-pressed={category === item.value} onClick={() => chooseCategory(item.value)}>
-              <img src={`/cats/${item.value}.svg`} alt="" />{item.label}
+              {item.label}
             </button>
           ))}
         </div>
@@ -234,39 +281,45 @@ export default function Home() {
             <button onClick={() => setShowFilters(false)} aria-label="Close filters">×</button>
           </div>
           <div className="filters">
-            <div className="type-filters">
+            <div className="filter-primary-row">
+              <div className={`type-filters selected-${type || 'none'}`} aria-label="Listing type">
+              <span className="type-filter-indicator" aria-hidden="true" />
               {TYPES.map(item => (
                 <button key={item.value} className={'chip' + (type === item.value ? ' on' : '')}
                   aria-pressed={type === item.value} onClick={() => patch({ type: type === item.value ? '' : item.value })}>
-                  {item.label}
+                  <item.icon size={17} />{item.label}
                 </button>
               ))}
+              </div>
+              <div className="filter-utilities">
+                <div className="sort-control"><span>Sort</span><SelectMenu id="market-sort" ariaLabel="Sort" value={sort} onChange={value => patch({ sort: value })}
+                  options={[{ value: 'newest', label: 'Newest first' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }]} /></div>
+                <button className={'more-filters-btn' + (showAdvancedFilters ? ' on' : '')} onClick={() => setShowMoreFilters(value => !value)} aria-expanded={showAdvancedFilters}>
+                  <SlidersIcon size={17} /> More filters {advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}
+                </button>
+              </div>
             </div>
-            <div className="select-filters">
-              <label><span>Sort</span><select value={sort} onChange={event => patch({ sort: event.target.value })}>
-                <option value="newest">Newest first</option><option value="price_asc">Price: low to high</option><option value="price_desc">Price: high to low</option>
-              </select></label>
-              <label><span>Condition</span><select value={condition} onChange={event => patch({ condition: event.target.value })}>
-                <option value="">Any condition</option>
-                {Object.entries(CONDITION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select></label>
-              <label><span>Campus pickup</span><select value={pickupArea} onChange={event => patch({ pickup_area: event.target.value })}>
-                <option value="">Anywhere on campus</option>
-                {PICKUP_AREAS.map(area => <option key={area.value} value={area.value}>{area.label}</option>)}
-              </select></label>
-              <label><span>Max price</span><input className="filter-input" type="number" min="0" inputMode="decimal" value={maxPrice}
-                onChange={event => patch({ max_price: event.target.value })} placeholder="No maximum" /></label>
+            <div className={'select-filters advanced-filters' + (showAdvancedFilters ? ' visible' : '')}>
+              <div className="filter-field"><span>Condition</span><SelectMenu id="market-condition" ariaLabel="Condition" value={condition} onChange={value => patch({ condition: value })}
+                options={[{ value: '', label: 'Any condition' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
+              <div className="filter-field"><span>Campus pickup</span><SelectMenu id="market-pickup" ariaLabel="Campus pickup" value={pickupArea} onChange={value => patch({ pickup_area: value })}
+                options={[{ value: '', label: 'Anywhere on campus' }, ...PICKUP_AREAS]} /></div>
               {category === 'textbooks' && <label><span>Course code</span><input className="filter-input" value={courseCode}
                 onChange={event => patch({ course_code: event.target.value })} placeholder="CHEM 105" /></label>}
             </div>
           </div>
+          {appliedFilters.length > 0 && <div className="applied-filters" aria-label="Applied filters">
+            <span>Active</span>
+            {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<span aria-hidden="true">×</span></button>)}
+            <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', pickup_area: '', course_code: '' })}>Clear all</button>
+          </div>}
           <button className="btn btn-crimson mobile-apply-filters" onClick={() => setShowFilters(false)}>Show {listings.length || ''} listings</button>
         </div>
 
         {activeQ && <p className="hint search-summary"><button className="link-button" onClick={() => patch({ q: '' })}>Clear search</button></p>}
         {user && hasDiscoveryFilters && (
           <button className="btn btn-ghost save-search-btn" onClick={saveSearch} disabled={saved}>
-            {saved ? 'Search saved — alerts are on' : 'Save this search & get alerts'}
+            {saved ? 'Search saved. Alerts are on.' : 'Save this search & get alerts'}
           </button>
         )}
 
@@ -281,7 +334,14 @@ export default function Home() {
         ) : loading && listings.length === 0 ? (
           <div className="skeleton-grid" aria-label="Loading listings">{Array.from({ length: 8 }, (_, i) => <div className="skeleton-card" key={i} />)}</div>
         ) : listings.length === 0 ? (
-          <div className="empty"><div className="big">Nothing here yet</div><p>Try a broader search, or be the first Coug to list one.</p></div>
+          <EmptyState eyebrow={activeQ ? 'No search results' : 'Open spot'}
+            title={activeQ ? `Nothing matched “${activeQ}”` : 'No listings here yet'}
+            description={hasDiscoveryFilters ? 'Try clearing your filters or browse everything currently available.' : 'This category is ready for its first listing.'}
+            actionLabel={hasDiscoveryFilters ? 'Clear filters' : 'List the first item'}
+            actionTo={hasDiscoveryFilters ? undefined : (user ? '/sell' : '/register')}
+            onAction={hasDiscoveryFilters ? () => navigate('/') : undefined}
+            secondaryLabel={hasDiscoveryFilters ? 'List an item' : undefined}
+            secondaryTo={user ? '/sell' : '/register'} />
         ) : (
           <div className="grid">{listings.map(listing => <ListingCard key={listing.id} listing={listing} />)}</div>
         )}
@@ -289,6 +349,20 @@ export default function Home() {
           <div className="load-more"><button className="btn btn-ghost" onClick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button></div>
         )}
       </div>
+
+      {isLanding && (
+        <section className="seller-callout container">
+          <div>
+            <span className="eyebrow">Make space. Make a connection.</span>
+            <h2>Your next listing could be someone else’s best find.</h2>
+            <p>Post in a few minutes, choose your meetup spot, and keep useful things moving around campus.</p>
+          </div>
+          <div className="seller-callout-actions">
+            <Link className="btn btn-crimson" to={user ? '/sell' : '/register'}>List an item <ArrowRightIcon size={17} /></Link>
+            <span><ShieldCheckIcon size={18} /> WSU community access</span>
+          </div>
+        </section>
+      )}
     </>
   )
 }

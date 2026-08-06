@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { ListingCard } from '../components/shared'
+import { EmptyState, ListingCard } from '../components/shared'
 
 export default function Saved() {
   const [listings, setListings] = useState(null)
@@ -20,10 +19,8 @@ export default function Saved() {
     <div className="container page">
       <h1 className="page-title">Saved listings</h1>
       {listings.length === 0 ? (
-        <div className="empty">
-          <div className="big">Nothing saved yet</div>
-          <p>Tap the heart on any listing to keep it here. <Link to="/">Start browsing</Link></p>
-        </div>
+        <EmptyState eyebrow="Your shortlist" title="Save something worth coming back to"
+          description="Save any listing and it will stay organized here." actionLabel="Browse listings" actionTo="/" />
       ) : (
         <div className="grid">
           {listings.map(l => (
