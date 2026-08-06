@@ -117,6 +117,42 @@ def test_authenticated_user_can_create_and_browse_listing(client: TestClient):
     assert duplicate.status_code == 409
 
 
+def test_student_can_customize_profile_and_upload_photo(client: TestClient):
+    token = register(client, "profile.coug@wsu.edu")
+    response = client.patch(
+        "/users/me",
+        headers=headers(token),
+        json={
+            "name": "Profile Coug",
+            "bio": "Usually listing textbooks and dorm gear.",
+            "major": "Computer Science",
+            "school_year": "Junior",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["major"] == "Computer Science"
+    assert response.json()["school_year"] == "Junior"
+
+    image = Image.new("RGB", (1200, 800), color=(152, 30, 50))
+    payload = BytesIO()
+    image.save(payload, format="PNG")
+    response = client.post(
+        "/users/me/avatar",
+        headers=headers(token),
+        files={"file": ("profile.png", payload.getvalue(), "image/png")},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["avatar_url"].endswith(".webp")
+
+    public = client.get(f"/users/{response.json()['id']}")
+    assert public.status_code == 200
+    assert public.json()["major"] == "Computer Science"
+    assert public.json()["school_year"] == "Junior"
+    assert public.json()["avatar_url"] == response.json()["avatar_url"]
+
+
 def test_login_does_not_reveal_unknown_account(client: TestClient):
     response = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
     assert response.status_code == 200

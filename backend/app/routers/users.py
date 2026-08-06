@@ -1,13 +1,38 @@
-from fastapi import APIRouter, Depends, HTTPException
+from io import BytesIO
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
 from ..auth import get_current_user
 from ..database import get_db
-from ..models import Conversation, Favorite, Listing, ListingStatus, Message, ProductEvent, Rating, User
+from ..models import (
+    Conversation,
+    Favorite,
+    Listing,
+    ListingStatus,
+    Message,
+    ProductEvent,
+    Rating,
+    User,
+)
+from ..storage import storage
 
 router = APIRouter(tags=["users"])
+
+ALLOWED_AVATAR_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_AVATAR_BYTES = 5 * 1024 * 1024
+SCHOOL_YEARS = {
+    "First year",
+    "Sophomore",
+    "Junior",
+    "Senior",
+    "Graduate student",
+    "Professional student",
+}
 
 
 def _public(user: User, db: Session) -> schemas.UserPublic:
@@ -54,8 +79,48 @@ def update_me(
         user.bio = data.bio
     if data.avatar_url is not None:
         user.avatar_url = data.avatar_url
+    if data.major is not None:
+        user.major = data.major.strip() or None
+    if data.school_year is not None:
+        school_year = data.school_year.strip()
+        if school_year and school_year not in SCHOOL_YEARS:
+            raise HTTPException(400, "Choose a valid school year")
+        user.school_year = school_year or None
     db.commit()
     db.refresh(user)
+    return user
+
+
+@router.post("/users/me/avatar", response_model=schemas.UserOut)
+def upload_avatar(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    ext = Path(file.filename or "profile.jpg").suffix.lower()
+    if ext not in ALLOWED_AVATAR_EXT:
+        raise HTTPException(400, "Profile photos must be jpg, png, or webp")
+    data = file.file.read(MAX_AVATAR_BYTES + 1)
+    if len(data) > MAX_AVATAR_BYTES:
+        raise HTTPException(400, "Profile photo is too large (5 MB max)")
+    try:
+        with Image.open(BytesIO(data)) as source:
+            source.verify()
+        with Image.open(BytesIO(data)) as source:
+            if source.width * source.height > 25_000_000:
+                raise HTTPException(400, "Profile photo dimensions are too large")
+            image = ImageOps.fit(source.convert("RGB"), (800, 800), method=Image.Resampling.LANCZOS)
+            output = BytesIO()
+            image.save(output, format="WEBP", quality=86, method=4)
+    except (UnidentifiedImageError, OSError, SyntaxError):
+        raise HTTPException(400, "The uploaded file is not a valid image") from None
+
+    old_avatar = user.avatar_url
+    user.avatar_url = storage().save(output.getvalue(), ".webp")
+    db.commit()
+    db.refresh(user)
+    if old_avatar:
+        storage().delete(old_avatar)
     return user
 
 

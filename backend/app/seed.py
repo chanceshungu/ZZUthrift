@@ -35,16 +35,22 @@ def run():
         email="avery.chen@wsu.edu",
         name="Avery Chen",
         bio="Junior, comms major. Selling out my closet before study abroad. Meet at the CUB.",
+        major="Strategic Communication",
+        school_year="Junior",
     )
     jordan = User(
         email="jordan.reyes@wsu.edu",
         name="Jordan Reyes",
         bio="MechE senior. Textbooks, tools, and a very loved futon.",
+        major="Mechanical Engineering",
+        school_year="Senior",
     )
     sam = User(
         email="sam.okafor@wsu.edu",
         name="Sam Okafor",
         bio="Grad student in CS. Tech I've outgrown, priced to move.",
+        major="Computer Science",
+        school_year="Graduate student",
     )
     db.add_all([avery, jordan, sam])
     db.flush()

@@ -1,6 +1,6 @@
 import { Component, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api } from './api'
+import { api, imgUrl } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { ThemeProvider, useTheme } from './theme'
 import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
@@ -37,7 +37,7 @@ function useUnread() {
   useEffect(() => onRealtime(evt => {
     if (typeof evt.unread === 'number') setUnread(evt.unread)
     if (evt.type === 'message' && window.Notification?.permission === 'granted' && document.visibilityState !== 'visible') {
-      new window.Notification('New ZZU Thrift message', { body: 'A Coug replied about a listing.', icon: '/brand/wsu-mark.svg' })
+      new window.Notification('New ZZU Thrift message', { body: 'A Coug replied about a listing.', icon: '/brand/zzu-thrift-mark.png' })
     }
   }), [])
 
@@ -105,7 +105,7 @@ function ProfileMenu({ unread }) {
       <div style={{ position: 'relative' }}>
         <button className="avatar-btn" onClick={() => setOpen(o => !o)}
           aria-haspopup="dialog" aria-expanded={open} aria-label="Account menu">
-          <span className="avatar avatar-sm">{user.name?.[0] || 'U'}</span>
+          <span className="avatar avatar-sm">{user.avatar_url ? <img src={imgUrl(user.avatar_url)} alt="" /> : (user.name?.[0] || 'U')}</span>
         </button>
         {open && (
           <>
@@ -173,8 +173,7 @@ function TopNav() {
     <header className="masthead">
       <div className="masthead-inner">
         <Link to="/" className="wordmark">
-          <img src="/brand/wsu-mark.svg" alt="" aria-hidden="true" />
-          <span className="nav-link-desktop"><span className="zzu">ZZU</span> Thrift</span>
+          <img src="/brand/zzu-thrift-wordmark.png" alt="ZZU Thrift" />
         </Link>
 
         <form className="nav-search" onSubmit={submitSearch} role="search"
