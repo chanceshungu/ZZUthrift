@@ -52,7 +52,7 @@ test('student can register and publish a structured listing', async ({ page }) =
   await expect(page.locator('.listing-facts')).toContainText('CPTS 121')
 })
 
-test('mobile browsing supports suggestions, category routes, and campus filters', async ({ page }) => {
+test('mobile browsing supports suggestions, category routes, and marketplace filters', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const listing = {
     id: 11, owner_id: 2, title: 'Crimson game day hoodie', description: 'Like new',
@@ -77,14 +77,14 @@ test('mobile browsing supports suggestions, category routes, and campus filters'
   await expect(page).toHaveURL(/\/category\/clothes/)
   await page.getByRole('button', { name: 'Filters' }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
-  await page.getByLabel('Campus pickup').click()
-  await page.getByRole('option', { name: 'Chinook', exact: true }).click()
-  await expect(page).toHaveURL(/pickup_area=Chinook/)
+  await page.getByLabel('Condition').click()
+  await page.getByRole('option', { name: 'Like new', exact: true }).click()
+  await expect(page).toHaveURL(/condition=like_new/)
   await page.getByRole('button', { name: /Show 1 listings/ }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).not.toBeVisible()
   await expect(page.locator('.floating-sell')).toBeVisible()
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Filters' }).click()
-  await expect(page.getByLabel('Campus pickup')).toHaveText('Chinook')
+  await expect(page.getByLabel('Condition')).toHaveText('Like new')
 })
