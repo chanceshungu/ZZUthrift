@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { CATEGORIES, ListingCard, Stars } from '../components/shared'
+import { CATEGORIES, EmptyState, ListingCard, Stars } from '../components/shared'
+import SelectMenu from '../components/SelectMenu'
 
 export default function Wanted() {
   const { user } = useAuth()
@@ -65,9 +66,7 @@ export default function Wanted() {
           </div>
           <div className="field">
             <label htmlFor="w-cat">Category</label>
-            <select id="w-cat" value={category} onChange={e => setCategory(e.target.value)}>
-              {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-            </select>
+            <SelectMenu id="w-cat" ariaLabel="Category" value={category} onChange={setCategory} options={CATEGORIES} />
           </div>
           <div className="field">
             <label htmlFor="w-desc">Details <span className="hint">(budget, condition, timing)</span></label>
@@ -80,10 +79,9 @@ export default function Wanted() {
 
       {!posts && <div className="empty" style={{ marginTop: 24 }}>Loading…</div>}
       {posts && posts.length === 0 && (
-        <div className="empty" style={{ marginTop: 24 }}>
-          <div className="big">Nothing on the board yet</div>
-          <p>Be the first Coug to post what you're after.</p>
-        </div>
+        <EmptyState eyebrow="The board is open" title="What are you looking for?"
+          description="Post what you need and let other students come to you." actionLabel="Post a wanted ad"
+          onAction={() => user ? setShowForm(true) : navigate('/login')} />
       )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 20 }}>
@@ -103,7 +101,7 @@ export default function Wanted() {
                 </div>
                 {mine
                   ? <button className="btn btn-ghost" onClick={() => close(p.id)}>Close post</button>
-                  : <Link to="/sell" className="btn btn-ghost">I've got one — list it</Link>}
+                  : <Link to="/sell" className="btn btn-ghost">I've got one. List it</Link>}
               </div>
               {p.description && <p style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap' }}>{p.description}</p>}
 
@@ -119,7 +117,7 @@ export default function Wanted() {
               )}
               {mine && p.matches.length === 0 && (
                 <p className="hint" style={{ margin: '12px 0 0' }}>
-                  No matches yet — we check every new listing against this automatically.
+                  No matches yet. We check every new listing automatically.
                 </p>
               )}
               {!mine && p.match_count > 0 && (

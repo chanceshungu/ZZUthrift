@@ -4,6 +4,7 @@ import { api } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { ThemeProvider, useTheme } from './theme'
 import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
+import { EmptyState } from './components/shared'
 import {
   BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
   PlusCircleIcon, SearchIcon, SunIcon, UserIcon,
@@ -66,11 +67,17 @@ function ProfileMenu({ unread }) {
 
   useEffect(() => {
     if (!open) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onDoc = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
     const onEsc = (e) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onEsc)
-    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onEsc) }
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onEsc)
+    }
   }, [open])
 
   if (!user) {
@@ -97,27 +104,31 @@ function ProfileMenu({ unread }) {
       <Link to="/sell" className="nav-cta nav-link-desktop">List an item</Link>
       <div style={{ position: 'relative' }}>
         <button className="avatar-btn" onClick={() => setOpen(o => !o)}
-          aria-haspopup="menu" aria-expanded={open} aria-label="Account menu">
+          aria-haspopup="dialog" aria-expanded={open} aria-label="Account menu">
           <span className="avatar avatar-sm">{user.name?.[0] || 'U'}</span>
         </button>
         {open && (
-          <div className="menu-pop" role="menu">
+          <>
+          <button className="menu-backdrop" aria-label="Close account menu" onClick={() => setOpen(false)} />
+          <aside className="menu-pop" role="dialog" aria-modal="true" aria-label="Account navigation">
             <div className="menu-header">
-              <strong>{user.name}</strong>
-              <span className="hint">{user.email}</span>
+              <div><span className="menu-kicker">Your account</span><strong>{user.name}</strong><span className="hint">{user.email}</span></div>
+              <button className="menu-close" onClick={() => setOpen(false)}>Close</button>
             </div>
-            <Link role="menuitem" to={`/profile/${user.id}`} onClick={() => setOpen(false)}>Profile</Link>
-            <Link role="menuitem" to="/saved" onClick={() => setOpen(false)}>Saved</Link>
-            <Link role="menuitem" to="/inbox" onClick={() => setOpen(false)}>
-              Inbox {unread > 0 && <span className="menu-badge">{unread}</span>}
-            </Link>
-            <Link role="menuitem" to="/wanted" onClick={() => setOpen(false)}>Wanted board</Link>
-            <Link role="menuitem" to="/activity" onClick={() => setOpen(false)}>Activity &amp; offers</Link>
-            {user.is_admin && <Link role="menuitem" to="/admin" onClick={() => setOpen(false)}>Operations</Link>}
-            <div className="menu-divider" />
-            <Link role="menuitem" to="/legal" onClick={() => setOpen(false)}>Terms &amp; Privacy</Link>
-            <button role="menuitem" onClick={() => { setOpen(false); signOut(); navigate('/') }}>Sign out</button>
-          </div>
+            <nav className="menu-links" aria-label="Account pages">
+              <Link to={`/profile/${user.id}`} onClick={() => setOpen(false)}><span>01</span>Profile</Link>
+              <Link to="/saved" onClick={() => setOpen(false)}><span>02</span>Saved items</Link>
+              <Link to="/inbox" onClick={() => setOpen(false)}><span>03</span>Inbox {unread > 0 && <b className="menu-badge">{unread}</b>}</Link>
+              <Link to="/wanted" onClick={() => setOpen(false)}><span>04</span>Wanted board</Link>
+              <Link to="/activity" onClick={() => setOpen(false)}><span>05</span>Activity &amp; offers</Link>
+              {user.is_admin && <Link to="/admin" onClick={() => setOpen(false)}><span>06</span>Operations</Link>}
+            </nav>
+            <div className="menu-footer">
+              <Link to="/legal" onClick={() => setOpen(false)}>Terms &amp; Privacy</Link>
+              <button onClick={() => { setOpen(false); signOut(); navigate('/') }}>Sign out</button>
+            </div>
+          </aside>
+          </>
         )}
       </div>
     </div>
@@ -259,6 +270,50 @@ function ToastHost() {
   return toast ? <div className={`app-toast ${toast.kind}`} role="status">{toast.message}</div> : null
 }
 
+function AnimatedRoutes() {
+  const location = useLocation()
+  const [displayLocation, setDisplayLocation] = useState(location)
+  const [phase, setPhase] = useState('route-in')
+
+  useEffect(() => {
+    if (location.pathname === displayLocation.pathname) {
+      setDisplayLocation(location)
+      return
+    }
+    setPhase('route-out')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const timer = setTimeout(() => {
+      setDisplayLocation(location)
+      setPhase('route-in')
+      window.scrollTo(0, 0)
+    }, reducedMotion ? 0 : 140)
+    return () => clearTimeout(timer)
+  }, [location, displayLocation.pathname])
+
+  return (
+    <div className={`route-stage ${phase}`}>
+      <Routes location={displayLocation}>
+        <Route path="/" element={<Home />} />
+        <Route path="/category/:category" element={<Home />} />
+        <Route path="/wanted" element={<Wanted />} />
+        <Route path="/legal" element={<Legal />} />
+        <Route path="/listing/:id" element={<ListingDetail />} />
+        <Route path="/sell" element={<RequireAuth><CreateListing /></RequireAuth>} />
+        <Route path="/listing/:id/edit" element={<RequireAuth><EditListing /></RequireAuth>} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/profile/:id" element={<Profile />} />
+        <Route path="/saved" element={<RequireAuth><Saved /></RequireAuth>} />
+        <Route path="/inbox" element={<RequireAuth><Inbox /></RequireAuth>} />
+        <Route path="/inbox/:id" element={<RequireAuth><Conversation /></RequireAuth>} />
+        <Route path="/activity" element={<RequireAuth><Activity /></RequireAuth>} />
+        <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
+        <Route path="*" element={<div className="container page"><EmptyState eyebrow="Wrong turn" title="This page does not exist" description="The listing may have moved or the address may be incorrect." actionLabel="Back to the marketplace" actionTo="/" /></div>} />
+      </Routes>
+    </div>
+  )
+}
+
 class ErrorBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
@@ -280,28 +335,11 @@ export default function App() {
           <a href="#main" className="skip-link">Skip to content</a>
           <TopNav />
           <main id="main">
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/category/:category" element={<Home />} />
-              <Route path="/wanted" element={<Wanted />} />
-              <Route path="/legal" element={<Legal />} />
-              <Route path="/listing/:id" element={<ListingDetail />} />
-              <Route path="/sell" element={<RequireAuth><CreateListing /></RequireAuth>} />
-              <Route path="/listing/:id/edit" element={<RequireAuth><EditListing /></RequireAuth>} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/profile/:id" element={<Profile />} />
-              <Route path="/saved" element={<RequireAuth><Saved /></RequireAuth>} />
-              <Route path="/inbox" element={<RequireAuth><Inbox /></RequireAuth>} />
-              <Route path="/inbox/:id" element={<RequireAuth><Conversation /></RequireAuth>} />
-              <Route path="/activity" element={<RequireAuth><Activity /></RequireAuth>} />
-              <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
-              <Route path="*" element={<div className="container page"><div className="empty"><div className="big">Page not found</div><p><Link to="/">Back to the marketplace</Link></p></div></div>} />
-            </Routes>
+            <AnimatedRoutes />
           </main>
           <footer className="footer">
             <div className="container">
-              <span><strong>ZZU Thrift</strong> — Coug to Coug, closet to closet.</span>
+              <span><strong>ZZU Thrift.</strong> Coug to Coug, closet to closet.</span>
               <span className="footer-links">
                 <Link to="/legal">Terms &amp; Privacy</Link>
                 <span>Made on the Palouse. Go Cougs.</span>

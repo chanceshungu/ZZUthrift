@@ -1,5 +1,5 @@
 // Hand-drawn line icons matching the SF Symbols weight (1.75 stroke, round
-// caps) instead of pulling an icon library — keeps the bundle small and the
+// caps) instead of pulling an icon library. This keeps the bundle small and the
 // style perfectly consistent with the rest of the system.
 const base = {
   viewBox: '0 0 24 24',
@@ -32,3 +32,10 @@ export const ChevronLeftIcon = (p) => <Icon {...p}><path d="m15 5-7 7 7 7" /></I
 export const ChevronDownIcon = (p) => <Icon {...p}><path d="m5 8.5 7 7 7-7" /></Icon>
 export const XIcon = (p) => <Icon {...p}><path d="m6 6 12 12M18 6 6 18" /></Icon>
 export const CheckIcon = (p) => <Icon {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>
+export const TagIcon = (p) => <Icon {...p}><path d="M20 13 13 20l-9-9V4h7Z" /><circle cx="8" cy="8" r="1" /></Icon>
+export const SwapIcon = (p) => <Icon {...p}><path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3" /></Icon>
+export const GiftIcon = (p) => <Icon {...p}><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13" /><path d="M12 7H8.5A2.5 2.5 0 1 1 11 4.5ZM12 7h3.5A2.5 2.5 0 1 0 13 4.5Z" /></Icon>
+export const SlidersIcon = (p) => <Icon {...p}><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></Icon>
+export const ArrowRightIcon = (p) => <Icon {...p}><path d="M5 12h14M14 7l5 5-5 5" /></Icon>
+export const ShieldCheckIcon = (p) => <Icon {...p}><path d="M12 3 5 6v5c0 4.4 2.8 8 7 10 4.2-2 7-5.6 7-10V6Z" /><path d="m8.8 12 2.1 2.1 4.5-4.5" /></Icon>
+export const MapPinIcon = (p) => <Icon {...p}><path d="M12 21s6-5.5 6-11a6 6 0 1 0-12 0c0 5.5 6 11 6 11Z" /><circle cx="12" cy="10" r="2" /></Icon>

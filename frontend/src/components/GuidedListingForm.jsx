@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, imgUrl } from '../api'
 import { CATEGORIES, CONDITION_LABEL, Price } from './shared'
+import SelectMenu from './SelectMenu'
 
 const DRAFT_KEY = 'zzu_listing_draft'
 const STEPS = ['Item', 'Details', 'Photos', 'Preview']
-const PRICE_GUIDE = { clothes: '$12–35', textbooks: '$20–60', tech: '$40–150', dorm: '$15–75', other: '$10–50' }
+const PRICE_GUIDE = { clothes: '$12 to $35', textbooks: '$20 to $60', tech: '$40 to $150', dorm: '$15 to $75', other: '$10 to $50' }
 
 function savedDraft() {
   try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || null } catch { return null }
@@ -107,17 +108,17 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       {step === 0 && <section className="wizard-step">
         <span className="eyebrow">Step 1 · The item</span><h2>What are you listing?</h2>
         <div className="field"><label htmlFor="gl-title">Title</label><input id="gl-title" value={form.title} onChange={set('title')} maxLength={140} placeholder="Crimson hoodie, size M" autoFocus /></div>
-        {suggestion && suggestion !== form.category && <button type="button" className="smart-suggestion" onClick={() => setForm(value => ({ ...value, category: suggestion }))}>Looks like {CATEGORIES.find(item => item.value === suggestion)?.label} — use that category?</button>}
+        {suggestion && suggestion !== form.category && <button type="button" className="smart-suggestion" onClick={() => setForm(value => ({ ...value, category: suggestion }))}>Looks like {CATEGORIES.find(item => item.value === suggestion)?.label}. Use that category?</button>}
         <div className="field"><label htmlFor="gl-desc">Description</label><textarea id="gl-desc" value={form.description} onChange={set('description')} placeholder="Condition, what’s included, and anything another Coug should know." /></div>
-        <div className="field-grid"><div className="field"><label htmlFor="gl-cat">Category</label><select id="gl-cat" value={form.category} onChange={set('category')}>{CATEGORIES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></div>
-          <div className="field"><label htmlFor="gl-type">Listing type</label><select id="gl-type" value={form.listing_type} onChange={set('listing_type')}><option value="sell">Sell</option><option value="trade">Trade</option><option value="free">Free</option></select></div></div>
+        <div className="field-grid"><div className="field"><label htmlFor="gl-cat">Category</label><SelectMenu id="gl-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} /></div>
+          <div className="field"><label htmlFor="gl-type">Listing type</label><SelectMenu id="gl-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => setForm(current => ({ ...current, listing_type: value }))} options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} /></div></div>
         {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" type="number" min="0" step=".01" value={form.price} onChange={set('price')} placeholder="0.00" /><p className="hint">Typical campus range: {PRICE_GUIDE[form.category]}</p></div>
           <label className="check-field"><input type="checkbox" checked={form.negotiable} onChange={event => setForm(value => ({ ...value, negotiable: event.target.checked }))} />Open to offers</label></div>}
       </section>}
 
       {step === 1 && <section className="wizard-step">
         <span className="eyebrow">Step 2 · Helpful details</span><h2>Help buyers decide quickly</h2>
-        <div className="field-grid"><div className="field"><label htmlFor="gl-condition">Condition</label><select id="gl-condition" value={form.condition} onChange={set('condition')}><option value="">Not specified</option>{Object.entries(CONDITION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+        <div className="field-grid"><div className="field"><label htmlFor="gl-condition">Condition</label><SelectMenu id="gl-condition" ariaLabel="Condition" value={form.condition} onChange={value => setForm(current => ({ ...current, condition: value }))} options={[{ value: '', label: 'Not specified' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
           <div className="field"><label htmlFor="gl-pickup">Campus meetup area</label><input id="gl-pickup" value={form.pickup_area} onChange={set('pickup_area')} placeholder="CUB, Chinook, Northside…" /></div>
           <div className="field"><label htmlFor="gl-brand">Brand or model</label><input id="gl-brand" value={form.brand} onChange={set('brand')} /></div>
           <div className="field"><label htmlFor="gl-size">Size</label><input id="gl-size" value={form.size} onChange={set('size')} /></div></div>

@@ -207,7 +207,7 @@ class WantedPost(Base):
     """Reverse listings: "looking for a Chem 105 textbook".
 
     Matches against live listings via the same keyword/synonym engine.
-    (When semantic search lands, wanted-post matching upgrades for free —
+    (When semantic search lands, wanted-post matching upgrades for free.
     both call the same Searcher.)
     """
 

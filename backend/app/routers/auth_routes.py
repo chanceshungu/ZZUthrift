@@ -72,7 +72,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
     auth.enforce_trusted_origin(request)
     session = auth.session_from_refresh(request.cookies.get("zzu_refresh", ""), db)
     if not session:
-        raise HTTPException(401, "Session expired — sign in again")
+        raise HTTPException(401, "Session expired. Sign in again.")
     user = db.get(User, session.user_id)
     if not user:
         raise HTTPException(401, "Account not found")

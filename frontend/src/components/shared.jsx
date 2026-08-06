@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
 import { CheckIcon, EyeIcon, HeartIcon, ShareIcon } from '../icons'
+import SelectMenu from './SelectMenu'
 
 export const CATEGORIES = [
   { value: 'clothes', label: 'Clothes' },
@@ -15,6 +16,22 @@ export const CATEGORIES = [
 export const TYPE_LABEL = { sell: 'Sell', trade: 'Trade', free: 'Free' }
 export const STATUS_LABEL = { available: 'Available', sold: 'Sold', traded: 'Traded', archived: 'Archived' }
 export const CONDITION_LABEL = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair' }
+
+export function EmptyState({ eyebrow, title, description, actionLabel, actionTo, onAction, secondaryLabel, secondaryTo, compact = false }) {
+  return (
+    <section className={`empty-state${compact ? ' compact' : ''}`}>
+      {eyebrow && <span className="empty-state-kicker">{eyebrow}</span>}
+      <h2>{title}</h2>
+      {description && <p>{description}</p>}
+      {(actionLabel || secondaryLabel) && <div className="empty-state-actions">
+        {actionLabel && (actionTo
+          ? <Link className="btn btn-dark" to={actionTo}>{actionLabel}</Link>
+          : <button className="btn btn-dark" type="button" onClick={onAction}>{actionLabel}</button>)}
+        {secondaryLabel && <Link className="btn btn-ghost" to={secondaryTo}>{secondaryLabel}</Link>}
+      </div>}
+    </section>
+  )
+}
 
 export function Pennant({ type }) {
   return <span className={`pennant ${type}`}>{TYPE_LABEL[type]}</span>
@@ -74,7 +91,7 @@ export function ListingCard({ listing, onFavoriteChange }) {
         setShared(true)
         setTimeout(() => setShared(false), 1600)
       }
-    } catch { /* share cancelled — fine */ }
+    } catch { /* Share cancelled. */ }
   }
 
   return (
@@ -206,17 +223,12 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
         <div className="field">
           <label htmlFor="lf-cat">Category</label>
-          <select id="lf-cat" value={form.category} onChange={set('category')}>
-            {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-          </select>
+          <SelectMenu id="lf-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} />
         </div>
         <div className="field">
           <label htmlFor="lf-type">Listing type</label>
-          <select id="lf-type" value={form.listing_type} onChange={set('listing_type')}>
-            <option value="sell">Sell</option>
-            <option value="trade">Trade</option>
-            <option value="free">Free</option>
-          </select>
+          <SelectMenu id="lf-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => setForm(current => ({ ...current, listing_type: value }))}
+            options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} />
         </div>
       </div>
       {form.listing_type === 'sell' && (
@@ -235,10 +247,8 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
       <div className="field-grid">
         <div className="field">
           <label htmlFor="lf-condition">Condition</label>
-          <select id="lf-condition" value={form.condition} onChange={set('condition')}>
-            <option value="">Not specified</option>
-            {Object.entries(CONDITION_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
+          <SelectMenu id="lf-condition" ariaLabel="Condition" value={form.condition} onChange={value => setForm(current => ({ ...current, condition: value }))}
+            options={[{ value: '', label: 'Not specified' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} />
         </div>
         <div className="field">
           <label htmlFor="lf-pickup">Preferred meetup area</label>
@@ -270,11 +280,8 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
       {initial?.id && (
         <div className="field">
           <label htmlFor="lf-status">Status</label>
-          <select id="lf-status" value={form.status} onChange={set('status')}>
-            <option value="available">Available</option>
-            <option value="sold">Sold</option>
-            <option value="traded">Traded</option>
-          </select>
+          <SelectMenu id="lf-status" ariaLabel="Status" value={form.status} onChange={value => setForm(current => ({ ...current, status: value }))}
+            options={[{ value: 'available', label: 'Available' }, { value: 'sold', label: 'Sold' }, { value: 'traded', label: 'Traded' }]} />
         </div>
       )}
       <div className="field">

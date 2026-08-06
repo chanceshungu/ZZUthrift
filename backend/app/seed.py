@@ -28,7 +28,7 @@ def run():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     if db.query(User).first():
-        print("Database already has data — skipping seed.")
+        print("Database already has data. Skipping seed.")
         return
 
     avery = User(
@@ -61,7 +61,7 @@ def run():
         ),
         Listing(
             owner_id=avery.id,
-            title="Winter parka — Pullman-proof",
+            title="Winter parka for Pullman weather",
             category=Category.clothes,
             listing_type=ListingType.sell,
             price=45,
@@ -75,11 +75,11 @@ def run():
             listing_type=ListingType.sell,
             price=35,
             pickup_area="Terrell Library",
-            description="Stewart Multivariable Calculus for MATH 273. Light highlighting in ch. 12–14. Half the Bookie price.",
+            description="Stewart Multivariable Calculus for MATH 273. Light highlighting in chapters 12 to 14. Half the Bookie price.",
         ),
         Listing(
             owner_id=jordan.id,
-            title="Futon — free to a good dorm",
+            title="Free futon for a good dorm",
             category=Category.dorm,
             listing_type=ListingType.free,
             price=0,
@@ -165,7 +165,7 @@ def run():
             Message(
                 conversation_id=convo.id,
                 sender_id=jordan.id,
-                body="Yep, still got it. CUB at noon works — I'll be by the Starbucks.",
+                body="Yep, still got it. CUB at noon works. I'll be by the Starbucks.",
             ),
         ]
     )

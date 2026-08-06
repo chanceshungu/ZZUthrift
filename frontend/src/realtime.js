@@ -53,7 +53,7 @@ export function disconnectRealtime() {
   if (socket) { try { socket.close() } catch {} socket = null }
 }
 
-// Returns an unsubscribe function — use inside useEffect.
+// Returns an unsubscribe function for use inside useEffect.
 export function onRealtime(fn) {
   subscribers.add(fn)
   return () => subscribers.delete(fn)

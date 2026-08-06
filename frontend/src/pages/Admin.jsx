@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { EmptyState } from '../components/shared'
 
 export default function Admin() {
   const [reports, setReports] = useState(null)
@@ -30,7 +31,7 @@ export default function Admin() {
     </div>
     <h2 className="section-label">Moderation queue</h2>
     <div className="panel activity-list">
-      {reports.length === 0 && <p className="hint">No reports.</p>}
+      {reports.length === 0 && <EmptyState compact eyebrow="Queue clear" title="No reports to review" description="New safety reports will appear here." />}
       {reports.map(item => <div className="activity-row" key={item.id}>
         <span><strong>{item.reason}</strong><small>{item.target_type} #{item.target_id} · {item.details || 'No additional details'}</small></span>
         <span className="activity-actions">
