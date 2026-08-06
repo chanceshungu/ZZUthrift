@@ -1344,6 +1344,11 @@ body {
 .preference-switch input { width: 38px; height: 21px; flex: 0 0 auto; accent-color: var(--crimson); }
 .section-label-row { display: flex; align-items: center; justify-content: space-between; }
 .notification-kind { display: block; margin-bottom: 4px; color: var(--accent-text); font-size: 9px; font-style: normal; font-weight: 850; letter-spacing: .08em; text-transform: uppercase; }
+.dev-login-code { margin: 4px 0 17px; padding: 17px; border: 1px solid rgba(166,15,45,.28); border-radius: 14px; background: var(--crimson-tint); text-align: center; }
+.dev-login-code span, .dev-login-code small { display: block; color: var(--gray); }
+.dev-login-code span { font-size: 10px; font-weight: 850; letter-spacing: .1em; text-transform: uppercase; }
+.dev-login-code strong { display: block; margin: 9px 0 6px; color: var(--accent-text); font-family: var(--font-display); font-size: 34px; letter-spacing: .18em; line-height: 1; }
+.dev-login-code small { font-size: 10.5px; }
 
 .draft-recovery { display: flex; align-items: center; gap: 12px; margin: 8px 0 19px; padding: 12px 14px; border: 1px solid rgba(166,15,45,.22); border-radius: 13px; background: var(--crimson-tint); }
 .draft-recovery > div { min-width: 0; margin-right: auto; }
