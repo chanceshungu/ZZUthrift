@@ -11,6 +11,9 @@ import { SCHOOL_YEARS, WSU_MAJORS } from '../profile-options'
 function RateForm({ userId, listings, onRated }) {
   const [listingId, setListingId] = useState('')
   const [stars, setStars] = useState(5)
+  const [communication, setCommunication] = useState(5)
+  const [accuracy, setAccuracy] = useState(5)
+  const [reliability, setReliability] = useState(5)
   const [comment, setComment] = useState('')
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
@@ -24,7 +27,7 @@ function RateForm({ userId, listings, onRated }) {
     try {
       await api(`/users/${userId}/ratings`, {
         method: 'POST',
-        body: { listing_id: Number(listingId), stars, comment },
+        body: { listing_id: Number(listingId), stars, communication, accuracy, reliability, comment },
       })
       setDone(true)
       onRated()
@@ -40,12 +43,10 @@ function RateForm({ userId, listings, onRated }) {
         <label htmlFor="rl">Which listing was this about?</label>
         <SelectMenu id="rl" ariaLabel="Which listing was this about?" value={listingId} onChange={setListingId} required
           options={[{ value: '', label: 'Choose a listing...' }, ...listings.map(listing => ({ value: listing.id, label: listing.title }))]} />
-        <p className="hint">You can rate a seller after messaging them about a listing.</p>
+        <p className="hint">Reviews open after the seller confirms your completed exchange.</p>
       </div>
-      <div className="field">
-        <label htmlFor="rs">Stars</label>
-        <SelectMenu id="rs" ariaLabel="Stars" value={stars} onChange={value => setStars(Number(value))}
-          options={[5, 4, 3, 2, 1].map(value => ({ value, label: `${value} star${value === 1 ? '' : 's'}` }))} />
+      <div className="review-score-grid">
+        {[['Overall', stars, setStars], ['Communication', communication, setCommunication], ['Accuracy', accuracy, setAccuracy], ['Reliability', reliability, setReliability]].map(([label, value, setter]) => <div className="field" key={label}><label>{label}</label><SelectMenu ariaLabel={`${label} score`} value={value} onChange={next => setter(Number(next))} options={[5, 4, 3, 2, 1].map(score => ({ value: score, label: `${score} / 5` }))} /></div>)}
       </div>
       <div className="field">
         <label htmlFor="rc">Comment (optional)</label>
@@ -66,7 +67,7 @@ export default function Profile() {
   const [allListings, setAllListings] = useState([])
   const [ratings, setRatings] = useState([])
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ name: '', bio: '', major: '', school_year: '' })
+  const [form, setForm] = useState({ name: '', bio: '', major: '', school_year: '', avatar_visibility: 'public', bio_visibility: 'public', major_visibility: 'public', school_year_visibility: 'public' })
   const [avatarFile, setAvatarFile] = useState(null)
   const [avatarPreview, setAvatarPreview] = useState('')
   const [removeAvatar, setRemoveAvatar] = useState(false)
@@ -83,10 +84,17 @@ export default function Profile() {
         bio: item.bio || '',
         major: item.major || '',
         school_year: item.school_year || '',
+        avatar_visibility: item.avatar_visibility || 'public',
+        bio_visibility: item.bio_visibility || 'public',
+        major_visibility: item.major_visibility || 'public',
+        school_year_visibility: item.school_year_visibility || 'public',
       })
     })
     api(`/listings?owner_id=${id}&status=available`).then(setListings)
-    api(`/listings?owner_id=${id}&status=`).then(setAllListings).catch(() => {})
+    Promise.all([
+      api(`/listings?owner_id=${id}&status=sold`),
+      api(`/listings?owner_id=${id}&status=traded`),
+    ]).then(([sold, traded]) => setAllListings([...sold, ...traded])).catch(() => {})
     api(`/users/${id}/ratings`).then(setRatings)
   }
 
@@ -143,7 +151,7 @@ export default function Profile() {
   }
 
   const startEditing = () => {
-    setForm({ name: profile.name, bio: profile.bio || '', major: profile.major || '', school_year: profile.school_year || '' })
+    setForm({ name: profile.name, bio: profile.bio || '', major: profile.major || '', school_year: profile.school_year || '', avatar_visibility: profile.avatar_visibility || 'public', bio_visibility: profile.bio_visibility || 'public', major_visibility: profile.major_visibility || 'public', school_year_visibility: profile.school_year_visibility || 'public' })
     setSaveError('')
     setRemoveAvatar(false)
     setEditing(true)
@@ -172,6 +180,16 @@ export default function Profile() {
   }
 
   const shownAvatar = avatarPreview || (!removeAvatar && profile.avatar_url ? imgUrl(profile.avatar_url) : '')
+  const visibilityOptions = [{ value: 'public', label: 'Public' }, { value: 'wsu', label: 'WSU students only' }, { value: 'hidden', label: 'Hidden' }]
+  const completionItems = [
+    ['Profile photo', Boolean(profile.avatar_url)],
+    ['Bio', Boolean(profile.bio?.trim())],
+    ['Major', Boolean(profile.major)],
+    ['School year', Boolean(profile.school_year)],
+  ]
+  const completion = Math.round(completionItems.filter(([, complete]) => complete).length / completionItems.length * 100)
+  const reviewableListings = allListings.filter(listing => ['sold', 'traded'].includes(listing.status) && listing.sold_to_user_id === user?.id)
+  const reviewAverage = key => ratings.length ? (ratings.reduce((sum, rating) => sum + Number(rating[key] || rating.stars), 0) / ratings.length).toFixed(1) : null
 
   return (
     <div className="container page profile-page">
@@ -200,6 +218,7 @@ export default function Profile() {
                   setRemoveAvatar(true)
                 }}>Remove photo</button>}
                 <p>Optional. Square photos work best. 5 MB maximum.</p>
+                <div className="field privacy-field"><label>Photo visibility</label><SelectMenu ariaLabel="Photo visibility" value={form.avatar_visibility} onChange={value => setForm(current => ({ ...current, avatar_visibility: value }))} options={visibilityOptions} /></div>
               </div>
 
               <div className="profile-fields">
@@ -213,17 +232,20 @@ export default function Profile() {
                     <label htmlFor="pm">Major</label>
                     <MajorPicker id="pm" value={form.major} options={WSU_MAJORS}
                       onChange={major => setForm(current => ({ ...current, major }))} />
+                    <SelectMenu ariaLabel="Major visibility" value={form.major_visibility} onChange={value => setForm(current => ({ ...current, major_visibility: value }))} options={visibilityOptions} />
                   </div>
                   <div className="field">
                     <label htmlFor="py">School year</label>
                     <SelectMenu id="py" ariaLabel="School year" value={form.school_year} onChange={value => setForm(current => ({ ...current, school_year: value }))}
                       options={[{ value: '', label: 'Not listed' }, ...SCHOOL_YEARS.map(year => ({ value: year, label: year }))]} />
+                    <SelectMenu ariaLabel="School year visibility" value={form.school_year_visibility} onChange={value => setForm(current => ({ ...current, school_year_visibility: value }))} options={visibilityOptions} />
                   </div>
                 </div>
                 <div className="field">
                   <div className="field-label-row"><label htmlFor="pb">Bio</label><span>{form.bio.length}/300</span></div>
                   <textarea id="pb" value={form.bio} maxLength={300} onChange={event => setForm(current => ({ ...current, bio: event.target.value }))}
                     placeholder="Share what you study, what you usually list, or where you like to meet." />
+                  <SelectMenu ariaLabel="Bio visibility" value={form.bio_visibility} onChange={value => setForm(current => ({ ...current, bio_visibility: value }))} options={visibilityOptions} />
                 </div>
                 <div className="profile-editor-actions">
                   <button className="btn btn-crimson" disabled={saving}>{saving ? 'Saving...' : 'Save profile'}</button>
@@ -273,6 +295,13 @@ export default function Profile() {
         )}
       </section>
 
+      {isMe && <section className="profile-completion panel">
+        <div className="completion-copy"><span className="eyebrow">Profile setup</span><h2>{completion === 100 ? 'Your profile is complete' : `${completion}% complete`}</h2><p>{completion === 100 ? 'Other Cougs have the details they need before meeting.' : `Add ${completionItems.find(([, complete]) => !complete)?.[0].toLowerCase()} to build more trust.`}</p></div>
+        <div className="completion-progress" aria-label={`Profile ${completion}% complete`}><i style={{ width: `${completion}%` }} /></div>
+        <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
+        {completion < 100 && <button className="btn btn-ghost" onClick={startEditing}>Continue profile</button>}
+      </section>}
+
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
       {listings.length === 0 ? (
         <EmptyState compact eyebrow="Nothing listed" title={isMe ? 'Your storefront is ready' : 'No active listings'}
@@ -285,14 +314,16 @@ export default function Profile() {
       <h2 className="section-label">Ratings</h2>
       <div className="panel">
         {ratings.length === 0 && <EmptyState compact eyebrow="New seller" title="No ratings yet" description="Ratings appear after completed exchanges." />}
+        {ratings.length > 0 && <div className="review-summary"><div><strong>{reviewAverage('communication')}</strong><span>Communication</span></div><div><strong>{reviewAverage('accuracy')}</strong><span>Accuracy</span></div><div><strong>{reviewAverage('reliability')}</strong><span>Reliability</span></div></div>}
         {ratings.map(rating => (
           <div className="rating-row" key={rating.id}>
             <span className="stars">{'★'.repeat(rating.stars)}{'☆'.repeat(5 - rating.stars)}</span>
             {' '}<strong>{rating.rater_name}</strong>
-            {rating.comment && <p style={{ margin: '4px 0 0' }}>{rating.comment}</p>}
+            <div className="review-breakdown"><span>Communication {rating.communication || rating.stars}/5</span><span>Accuracy {rating.accuracy || rating.stars}/5</span><span>Reliability {rating.reliability || rating.stars}/5</span></div>
+            {rating.comment && <p>{rating.comment}</p>}
           </div>
         ))}
-        {user && !isMe && <RateForm userId={Number(id)} listings={allListings} onRated={load} />}
+        {user && !isMe && <RateForm userId={Number(id)} listings={reviewableListings} onRated={load} />}
       </div>
     </div>
   )

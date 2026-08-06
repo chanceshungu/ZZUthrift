@@ -192,14 +192,14 @@ export default function Home() {
         <section className="market-hero">
           <div className="container hero-layout">
             <div className="hero-copy">
-              <span className="eyebrow"><span aria-hidden="true">●</span> Made for the WSU community</span>
+              <span className="eyebrow"><span aria-hidden="true">●</span> Thrifting, exclusively for WSU</span>
               <h1 aria-label="Find textbooks, trade dorm gear, and give things away on campus">
                 Find it on campus.<br />
                 <span className="rotating-lines" aria-hidden="true">
                   <span>Find textbooks.</span><span>Trade dorm gear.</span><span>Give things away.</span>
                 </span>
               </h1>
-              <p>Buy, sell, and trade with WSU students.</p>
+              <p>Good finds from fellow Cougs.</p>
               <form className="hero-search" onSubmit={submitHeroSearch} role="search">
                 <SearchIcon size={21} />
                 <label className="sr-only" htmlFor="hero-market-search">Search the marketplace</label>
@@ -235,7 +235,7 @@ export default function Home() {
       )}
 
       {isLanding && (
-        <section className="how-it-works container" aria-labelledby="how-title">
+        <section className="how-it-works container" id="how-it-works" aria-labelledby="how-title">
           <div className="section-intro"><span className="eyebrow">Simple by design</span><h2 id="how-title">From discovery to meetup.</h2></div>
           <div className="how-grid">
             <article><span className="step-number">01</span><SearchIcon /><h3>Discover</h3><p>Browse useful finds from students right here at WSU.</p></article>

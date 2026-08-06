@@ -7,7 +7,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
-from ..auth import get_current_user
+from ..auth import get_current_user, get_optional_user
 from ..database import get_db
 from ..models import (
     Conversation,
@@ -15,10 +15,12 @@ from ..models import (
     Listing,
     ListingStatus,
     Message,
+    Notification,
     ProductEvent,
     Rating,
     User,
 )
+from ..profile_privacy import apply_profile_privacy
 from ..storage import storage
 
 router = APIRouter(tags=["users"])
@@ -35,7 +37,7 @@ SCHOOL_YEARS = {
 }
 
 
-def _public(user: User, db: Session) -> schemas.UserPublic:
+def _public(user: User, db: Session, viewer: User | None = None) -> schemas.UserPublic:
     pub = schemas.UserPublic.model_validate(user)
     avg, count = (
         db.query(func.avg(Rating.stars), func.count(Rating.id))
@@ -58,15 +60,19 @@ def _public(user: User, db: Session) -> schemas.UserPublic:
         .first()
     )
     pub.response_time_label = "Active responder" if has_reply else "New seller"
-    return pub
+    return apply_profile_privacy(pub, user, viewer)
 
 
 @router.get("/users/{user_id}", response_model=schemas.UserPublic)
-def get_user(user_id: int, db: Session = Depends(get_db)):
+def get_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    viewer: User | None = Depends(get_optional_user),
+):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(404, "User not found")
-    return _public(user, db)
+    return _public(user, db, viewer)
 
 
 @router.patch("/users/me", response_model=schemas.UserOut)
@@ -86,6 +92,20 @@ def update_me(
         if school_year and school_year not in SCHOOL_YEARS:
             raise HTTPException(400, "Choose a valid school year")
         user.school_year = school_year or None
+    for field in (
+        "avatar_visibility",
+        "bio_visibility",
+        "major_visibility",
+        "school_year_visibility",
+        "notify_messages",
+        "notify_offers",
+        "notify_reviews",
+        "notify_saved_searches",
+        "notify_browser",
+    ):
+        value = getattr(data, field)
+        if value is not None:
+            setattr(user, field, value)
     db.commit()
     db.refresh(user)
     return user
@@ -154,16 +174,10 @@ def rate_user(
     listing = db.get(Listing, data.listing_id)
     if not listing or listing.owner_id != user_id:
         raise HTTPException(400, "Rating must reference one of this user's listings")
-    # If the seller confirmed a buyer, only that buyer may rate. The
-    # strongest anti-brigading signal we have. Otherwise fall back to
-    # "you must have actually messaged about it".
-    if listing.sold_to_user_id is not None:
-        if listing.sold_to_user_id != user.id:
-            raise HTTPException(403, "Only the confirmed buyer can rate this transaction")
-    else:
-        talked = db.query(Conversation).filter_by(listing_id=listing.id, buyer_id=user.id).first()
-        if not talked:
-            raise HTTPException(403, "Message the seller about this listing before rating them")
+    if listing.status not in {ListingStatus.sold, ListingStatus.traded}:
+        raise HTTPException(403, "Reviews open after the seller completes the exchange")
+    if listing.sold_to_user_id != user.id:
+        raise HTTPException(403, "Only the confirmed buyer can review this transaction")
     if db.query(Rating).filter_by(rater_id=user.id, listing_id=listing.id).first():
         raise HTTPException(409, "You already rated this listing")
 
@@ -172,9 +186,22 @@ def rate_user(
         rater_id=user.id,
         listing_id=data.listing_id,
         stars=data.stars,
+        communication=data.communication,
+        accuracy=data.accuracy,
+        reliability=data.reliability,
         comment=data.comment,
     )
     db.add(rating)
+    if db.get(User, user_id).notify_reviews:
+        db.add(
+            Notification(
+                user_id=user_id,
+                kind="review",
+                title="You received a new review",
+                body=f"{user.name} left a {data.stars}-star review.",
+                url=f"/profile/{user_id}",
+            )
+        )
     db.add(
         ProductEvent(
             user_id=user.id,
@@ -207,7 +234,7 @@ def my_favorites(db: Session = Depends(get_db), user: User = Depends(get_current
         listing = by_id.get(lid)
         if listing:
             item = schemas.ListingOut.model_validate(listing)
-            item.owner = _public(listing.owner, db)
+            item.owner = _public(listing.owner, db, user)
             item.is_favorited = True
             out.append(item)
     return out

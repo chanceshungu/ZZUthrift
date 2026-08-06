@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -16,9 +18,32 @@ from ..models import (
     Report,
     SavedSearch,
     User,
+    utcnow,
 )
 
 router = APIRouter(tags=["trust and activity"])
+OFFER_EXPIRY_HOURS = 48
+
+
+def _expire_offers(db: Session, user_id: int | None = None):
+    scope = db.query(Offer).filter(Offer.status == OfferStatus.pending)
+    if user_id is not None:
+        scope = scope.filter((Offer.buyer_id == user_id) | (Offer.seller_id == user_id))
+    missing_expiry = scope.filter(Offer.expires_at.is_(None)).all()
+    if missing_expiry:
+        for offer in missing_expiry:
+            offer.expires_at = utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS)
+        db.commit()
+    query = scope.filter(
+        Offer.status == OfferStatus.pending,
+        Offer.expires_at.isnot(None),
+        Offer.expires_at < utcnow(),
+    )
+    expired = query.all()
+    if expired:
+        for offer in expired:
+            offer.status = OfferStatus.expired
+        db.commit()
 
 
 def _require_admin(user: User):
@@ -163,6 +188,17 @@ def read_notification(
     return {"read": True}
 
 
+@router.post("/notifications/read-all")
+def read_all_notifications(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    db.query(Notification).filter_by(user_id=user.id, read=False).update(
+        {Notification.read: True}, synchronize_session=False
+    )
+    db.commit()
+    return {"read": True}
+
+
 @router.post("/offers", response_model=schemas.OfferOut, status_code=201)
 def make_offer(
     data: schemas.OfferIn,
@@ -190,18 +226,22 @@ def make_offer(
         seller_id=listing.owner_id,
         amount=data.amount,
         message=data.message,
+        last_offered_by="buyer",
+        expires_at=utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS),
     )
     db.add(offer)
     db.flush()
-    db.add(
-        Notification(
-            user_id=listing.owner_id,
-            kind="offer",
-            title=f"New offer on {listing.title}",
-            body=data.message or "A buyer sent you an offer.",
-            url=f"/listing/{listing.id}",
+    seller = db.get(User, listing.owner_id)
+    if seller.notify_offers:
+        db.add(
+            Notification(
+                user_id=listing.owner_id,
+                kind="offer",
+                title=f"New offer on {listing.title}",
+                body=data.message or "A buyer sent you an offer.",
+                url=f"/listing/{listing.id}",
+            )
         )
-    )
     db.commit()
     db.refresh(offer)
     return offer
@@ -209,6 +249,7 @@ def make_offer(
 
 @router.get("/offers", response_model=list[schemas.OfferOut])
 def my_offers(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _expire_offers(db, user.id)
     return (
         db.query(Offer)
         .filter((Offer.buyer_id == user.id) | (Offer.seller_id == user.id))
@@ -222,20 +263,46 @@ def my_offers(db: Session = Depends(get_db), user: User = Depends(get_current_us
 def update_offer(
     offer_id: int,
     action: str,
+    data: schemas.CounterOfferIn | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    _expire_offers(db, user.id)
     offer = db.get(Offer, offer_id)
     if not offer or user.id not in (offer.buyer_id, offer.seller_id):
         raise HTTPException(404, "Offer not found")
+    last_offerer_id = offer.buyer_id if offer.last_offered_by == "buyer" else offer.seller_id
+    receiving_user_id = offer.seller_id if last_offerer_id == offer.buyer_id else offer.buyer_id
     if action in {"accept", "decline"}:
-        if user.id != offer.seller_id or offer.status != OfferStatus.pending:
+        if user.id != receiving_user_id or offer.status != OfferStatus.pending:
             raise HTTPException(400, "This offer cannot be updated")
         offer.status = OfferStatus.accepted if action == "accept" else OfferStatus.declined
     elif action == "withdraw":
-        if user.id != offer.buyer_id or offer.status != OfferStatus.pending:
+        if user.id != last_offerer_id or offer.status != OfferStatus.pending:
             raise HTTPException(400, "This offer cannot be withdrawn")
         offer.status = OfferStatus.withdrawn
+    elif action == "counter":
+        if user.id != receiving_user_id or offer.status != OfferStatus.pending or data is None:
+            raise HTTPException(400, "This offer cannot be countered")
+        if offer.amount is not None and data.amount == offer.amount:
+            raise HTTPException(400, "Choose a different amount for your counteroffer")
+        offer.amount = data.amount
+        offer.message = data.message
+        offer.last_offered_by = "buyer" if user.id == offer.buyer_id else "seller"
+        offer.counter_count += 1
+        offer.expires_at = utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS)
+        listing = db.get(Listing, offer.listing_id)
+        recipient = db.get(User, last_offerer_id)
+        if recipient.notify_offers:
+            db.add(
+                Notification(
+                    user_id=last_offerer_id,
+                    kind="counteroffer",
+                    title=f"New counteroffer on {listing.title if listing else 'a listing'}",
+                    body=data.message or f"The new offer is ${data.amount:g}.",
+                    url=f"/listing/{offer.listing_id}",
+                )
+            )
     elif action == "confirm":
         if offer.status not in {OfferStatus.accepted, OfferStatus.completed}:
             raise HTTPException(400, "Only accepted offers can be completed")

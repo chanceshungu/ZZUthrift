@@ -27,6 +27,22 @@ ALTERS = [
     "ALTER TABLE listings ADD COLUMN pickup_area VARCHAR(120)",
     "ALTER TABLE listings ADD COLUMN negotiable BOOLEAN NOT NULL DEFAULT 0",
     "ALTER TABLE listings ADD COLUMN deleted_at DATETIME",
+    "ALTER TABLE offers ADD COLUMN last_offered_by VARCHAR(10) NOT NULL DEFAULT 'buyer'",
+    "ALTER TABLE offers ADD COLUMN counter_count INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN avatar_visibility VARCHAR(10) NOT NULL DEFAULT 'public'",
+    "ALTER TABLE users ADD COLUMN bio_visibility VARCHAR(10) NOT NULL DEFAULT 'public'",
+    "ALTER TABLE users ADD COLUMN major_visibility VARCHAR(10) NOT NULL DEFAULT 'public'",
+    "ALTER TABLE users ADD COLUMN school_year_visibility VARCHAR(10) NOT NULL DEFAULT 'public'",
+    "ALTER TABLE users ADD COLUMN notify_messages BOOLEAN NOT NULL DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN notify_offers BOOLEAN NOT NULL DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN notify_reviews BOOLEAN NOT NULL DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN notify_saved_searches BOOLEAN NOT NULL DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN notify_browser BOOLEAN NOT NULL DEFAULT 1",
+    "ALTER TABLE ratings ADD COLUMN communication INTEGER",
+    "ALTER TABLE ratings ADD COLUMN accuracy INTEGER",
+    "ALTER TABLE ratings ADD COLUMN reliability INTEGER",
+    "ALTER TABLE offers ADD COLUMN expires_at DATETIME",
+    "CREATE INDEX IF NOT EXISTS ix_offers_expires_at ON offers (expires_at)",
 ]
 
 
@@ -39,7 +55,8 @@ def run():
                 conn.commit()
                 print(f"applied: {stmt}")
             except Exception:
-                print(f"skipped (exists): {stmt.split('ADD COLUMN')[1].split()[0]}")
+                label = stmt.split("ADD COLUMN", 1)[1].split()[0] if "ADD COLUMN" in stmt else stmt
+                print(f"skipped (exists): {label}")
     print("done")
 
 

@@ -71,6 +71,7 @@ class OfferStatus(StrEnum):
     accepted = "accepted"
     declined = "declined"
     withdrawn = "withdrawn"
+    expired = "expired"
     completed = "completed"
 
 
@@ -84,6 +85,15 @@ class User(Base):
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     major: Mapped[str | None] = mapped_column(String(120), nullable=True)
     school_year: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    avatar_visibility: Mapped[str] = mapped_column(String(10), default="public")
+    bio_visibility: Mapped[str] = mapped_column(String(10), default="public")
+    major_visibility: Mapped[str] = mapped_column(String(10), default="public")
+    school_year_visibility: Mapped[str] = mapped_column(String(10), default="public")
+    notify_messages: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_offers: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_reviews: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_saved_searches: Mapped[bool] = mapped_column(Boolean, default=True)
+    notify_browser: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     # Passwordless login: we store only a hash of the one-time code.
@@ -201,6 +211,9 @@ class Rating(Base):
     rater_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     listing_id: Mapped[int] = mapped_column(ForeignKey("listings.id"))
     stars: Mapped[int] = mapped_column(Integer)  # 1-5
+    communication: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    accuracy: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reliability: Mapped[int | None] = mapped_column(Integer, nullable=True)
     comment: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
@@ -283,7 +296,10 @@ class Offer(Base):
     seller_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     amount: Mapped[float | None] = mapped_column(Float, nullable=True)
     message: Mapped[str] = mapped_column(Text, default="")
+    last_offered_by: Mapped[str] = mapped_column(String(10), default="buyer")
+    counter_count: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[OfferStatus] = mapped_column(Enum(OfferStatus), default=OfferStatus.pending)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
     buyer_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     seller_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)

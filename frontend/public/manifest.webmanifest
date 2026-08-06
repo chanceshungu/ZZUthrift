@@ -1,0 +1,24 @@
+{
+  "name": "ZZU Thrift",
+  "short_name": "ZZU Thrift",
+  "description": "The student marketplace for Washington State University.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#a60f2d",
+  "icons": [
+    {
+      "src": "/brand/zzu-thrift-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/brand/zzu-thrift-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

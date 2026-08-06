@@ -153,6 +153,67 @@ def test_student_can_customize_profile_and_upload_photo(client: TestClient):
     assert public.json()["avatar_url"] == response.json()["avatar_url"]
 
 
+def test_profile_privacy_respects_public_wsu_and_hidden_fields(client: TestClient):
+    owner = register(client, "private.profile@wsu.edu")
+    viewer = register(client, "profile.viewer@wsu.edu")
+    owner_id = client.get("/auth/me", headers=headers(owner)).json()["id"]
+    updated = client.patch(
+        "/users/me",
+        headers=headers(owner),
+        json={
+            "bio": "Private bio",
+            "major": "Computer Science",
+            "school_year": "Senior",
+            "bio_visibility": "hidden",
+            "major_visibility": "wsu",
+            "school_year_visibility": "hidden",
+        },
+    )
+    assert updated.status_code == 200
+    anonymous = client.get(f"/users/{owner_id}").json()
+    assert anonymous["bio"] == ""
+    assert anonymous["major"] is None
+    assert anonymous["school_year"] is None
+    wsu_view = client.get(f"/users/{owner_id}", headers=headers(viewer)).json()
+    assert wsu_view["bio"] == ""
+    assert wsu_view["major"] == "Computer Science"
+    assert wsu_view["school_year"] is None
+
+
+def test_completed_buyer_can_leave_detailed_review(client: TestClient):
+    seller = register(client, "review.seller@wsu.edu")
+    buyer = register(client, "review.buyer@wsu.edu")
+    listing_id = create_listing(client, seller).json()["id"]
+    seller_id = client.get("/auth/me", headers=headers(seller)).json()["id"]
+    buyer_id = client.get("/auth/me", headers=headers(buyer)).json()["id"]
+    assert client.post(
+        "/conversations",
+        headers=headers(buyer),
+        json={"listing_id": listing_id, "body": "I can meet today"},
+    ).status_code == 201
+    assert client.patch(
+        f"/listings/{listing_id}",
+        headers=headers(seller),
+        json={"status": "sold", "sold_to_user_id": buyer_id},
+    ).status_code == 200
+    review = client.post(
+        f"/users/{seller_id}/ratings",
+        headers=headers(buyer),
+        json={
+            "listing_id": listing_id,
+            "stars": 5,
+            "communication": 5,
+            "accuracy": 4,
+            "reliability": 5,
+            "comment": "Clear and easy handoff.",
+        },
+    )
+    assert review.status_code == 201
+    assert review.json()["accuracy"] == 4
+    alerts = client.get("/notifications", headers=headers(seller)).json()
+    assert any(item["kind"] == "review" for item in alerts)
+
+
 def test_login_does_not_reveal_unknown_account(client: TestClient):
     response = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
     assert response.status_code == 200
@@ -249,9 +310,22 @@ def test_report_saved_search_notification_and_offer_permissions(client: TestClie
         json={"listing_id": listing_id, "amount": 15, "message": "Can meet today"},
     )
     assert offer.status_code == 201
+    assert offer.json()["expires_at"] is not None
     offer_id = offer.json()["id"]
     assert client.post(f"/offers/{offer_id}/accept", headers=headers(buyer)).status_code == 400
-    assert client.post(f"/offers/{offer_id}/accept", headers=headers(seller)).status_code == 200
+    counter = client.post(
+        f"/offers/{offer_id}/counter",
+        headers=headers(seller),
+        json={"amount": 20, "message": "I can do 20"},
+    )
+    assert counter.status_code == 200
+    assert counter.json()["amount"] == 20
+    assert counter.json()["last_offered_by"] == "seller"
+    assert counter.json()["counter_count"] == 1
+    assert client.post(f"/offers/{offer_id}/accept", headers=headers(seller)).status_code == 400
+    accepted = client.post(f"/offers/{offer_id}/accept", headers=headers(buyer))
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
 
 
 def test_refresh_rotation_and_logout_revocation(client: TestClient):

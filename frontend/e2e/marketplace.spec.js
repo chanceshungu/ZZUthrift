@@ -70,8 +70,10 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   })
 
   await page.goto('/')
-  await page.getByLabel('Search listings').fill('hoodie')
-  await expect(page.getByRole('option', { name: /Crimson game day hoodie/ })).toBeVisible()
+  await page.getByLabel('Search the marketplace').fill('hoodie')
+  await page.getByLabel('Search the marketplace').press('Enter')
+  await expect(page).toHaveURL(/q=hoodie/)
+  await expect(page.getByRole('heading', { name: /Results for/ })).toBeVisible()
 
   await page.getByRole('button', { name: 'Clothes' }).click()
   await expect(page).toHaveURL(/\/category\/clothes/)
