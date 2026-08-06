@@ -373,7 +373,7 @@ def update_listing(
         listing.price = 0.0
 
     # Sold-to linking: when closing out a listing, the owner can name the
-    # buyer — but only someone who actually messaged about this listing.
+    # buyer, but only someone who actually messaged about this listing.
     if data.sold_to_user_id is not None:
         talked = (
             db.query(Conversation)
@@ -440,7 +440,7 @@ def renew_listing(
 def potential_buyers(
     listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    """People who messaged about this listing — the mark-sold picker."""
+    """People who messaged about this listing for the mark-sold picker."""
     listing = db.get(Listing, listing_id)
     if not listing:
         raise HTTPException(404, "Listing not found")

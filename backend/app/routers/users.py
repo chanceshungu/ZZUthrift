@@ -89,7 +89,7 @@ def rate_user(
     listing = db.get(Listing, data.listing_id)
     if not listing or listing.owner_id != user_id:
         raise HTTPException(400, "Rating must reference one of this user's listings")
-    # If the seller confirmed a buyer, only that buyer may rate — the
+    # If the seller confirmed a buyer, only that buyer may rate. The
     # strongest anti-brigading signal we have. Otherwise fall back to
     # "you must have actually messaged about it".
     if listing.sold_to_user_id is not None:

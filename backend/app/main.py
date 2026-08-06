@@ -1,4 +1,4 @@
-"""ZZU Thrift API — student-to-student marketplace for WSU.
+"""ZZU Thrift API for the WSU student marketplace.
 
 Run (from backend/):
     pip install -r requirements.txt

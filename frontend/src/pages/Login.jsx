@@ -56,7 +56,7 @@ export function CodeFlow({ register }) {
         <h1 className="page-title">{register ? 'Join the Cougs' : 'Welcome back, Coug'}</h1>
         <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
           {register
-            ? 'ZZU Thrift is exclusive to WSU students. Sign up with your @wsu.edu email — no password needed, ever.'
+            ? 'ZZU Thrift is for WSU students. Sign up with your @wsu.edu email. No password needed.'
             : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
         </p>
         {error && <div className="error-msg" style={{ marginBottom: 14 }}>{error}</div>}

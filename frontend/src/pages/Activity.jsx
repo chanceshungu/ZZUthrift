@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import { EmptyState } from '../components/shared'
 
 export default function Activity() {
   const { user } = useAuth()
@@ -45,7 +46,7 @@ export default function Activity() {
 
       <h2 className="section-label">Alerts</h2>
       <div className="panel activity-list">
-        {notifications.length === 0 && <p className="hint">No alerts yet.</p>}
+        {notifications.length === 0 && <EmptyState compact eyebrow="All caught up" title="No new alerts" description="Updates about your listings and messages will appear here." />}
         {notifications.map(item => (
           <Link key={item.id} to={item.url || '#'} className={'activity-row' + (item.read ? '' : ' unread')}
             onClick={() => markRead(item)}>
@@ -57,7 +58,7 @@ export default function Activity() {
 
       <h2 className="section-label">Offers</h2>
       <div className="panel activity-list">
-        {offers.length === 0 && <p className="hint">No offers yet.</p>}
+        {offers.length === 0 && <EmptyState compact eyebrow="Nothing pending" title="No offers yet" description="Offers you send or receive will appear here." />}
         {offers.map(item => (
           <div className="activity-row" key={item.id}>
             <span><strong>{item.amount == null ? 'Trade / free offer' : `$${item.amount}`}</strong><small>{item.message || `Status: ${item.status}`}</small></span>
@@ -78,7 +79,7 @@ export default function Activity() {
 
       <h2 className="section-label">Saved searches</h2>
       <div className="panel activity-list">
-        {searches.length === 0 && <p className="hint">Save a marketplace search to get new-match alerts.</p>}
+        {searches.length === 0 && <EmptyState compact eyebrow="Stay in the loop" title="No saved searches" description="Save a marketplace search to hear about new matches." actionLabel="Browse listings" actionTo="/" />}
         {searches.map(item => (
           <div className="activity-row" key={item.id}>
             <Link to={`/?q=${encodeURIComponent(item.query)}${item.category ? `&category=${item.category}` : ''}`}>

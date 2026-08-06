@@ -4,7 +4,7 @@
 existing ones. For an existing dev SQLite DB, this adds the v1.1 columns
 in place so you don't have to delete your data. Safe to run twice.
 
-(For production Postgres, adopt Alembic before your first deploy — this
+(For production Postgres, adopt Alembic before your first deploy. This
 script is deliberately dumb and dev-only.)
 """
 

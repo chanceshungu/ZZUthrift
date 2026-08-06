@@ -1,8 +1,8 @@
-"""Wanted board — reverse listings.
+"""Wanted board for reverse listings.
 
 "Looking for a Chem 105 textbook" posts that match live listings using the
 same Searcher the browse page uses (synonym expansion included, so a wanted
-post for "couch" matches a "futon" listing). Matches are computed on read —
+post for "couch" matches a "futon" listing). Matches are computed on read.
 no notification queue to maintain, and when the semantic engine lands, this
 board upgrades automatically because it calls the same search() factory.
 """

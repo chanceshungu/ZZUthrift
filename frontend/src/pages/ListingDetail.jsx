@@ -4,6 +4,7 @@ import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
 import { ChevronLeftIcon, HeartIcon, ShareIcon } from '../icons'
 import { CATEGORIES, CONDITION_LABEL, ListingCard, Pennant, Price, STATUS_LABEL, Stars } from '../components/shared'
+import SelectMenu from '../components/SelectMenu'
 import { track } from '../telemetry'
 import { rememberListing } from '../discovery'
 
@@ -38,7 +39,7 @@ export default function ListingDetail() {
       .then(l => {
         setListing(l)
         rememberListing(l)
-        document.title = `${l.title} — ZZU Thrift`
+        document.title = `${l.title} | ZZU Thrift`
         const description = document.querySelector('meta[name="description"]')
         if (description) description.content = l.description?.slice(0, 155) || `${l.title} on ZZU Thrift`
         track('view_listing', { listing_id: l.id, category: l.category })
@@ -49,7 +50,7 @@ export default function ListingDetail() {
       })
       .catch(() => setNotFound(true))
     return () => {
-      document.title = 'ZZU Thrift — Coug-to-Coug Marketplace'
+      document.title = 'ZZU Thrift | Coug to Coug Marketplace'
       const description = document.querySelector('meta[name="description"]')
       if (description) description.content = 'Buy, sell, trade, and give away with fellow WSU students.'
     }
@@ -262,7 +263,7 @@ export default function ListingDetail() {
                   <div className="panel" style={{ padding: 14 }}>
                     <strong>Who {listing.listing_type === 'trade' ? 'traded for' : 'bought'} it?</strong>
                     <p className="hint" style={{ margin: '4px 0 10px' }}>
-                      Linking the buyer lets them rate the deal — and keeps ratings honest.
+                      Linking the buyer lets them rate the deal. This keeps ratings honest.
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                       {buyers.map(b => (
@@ -295,7 +296,7 @@ export default function ListingDetail() {
                 )}
                 {listing.expires_at && listing.status === 'available' && (
                   <p className="hint" style={{ margin: 0 }}>
-                    Listing expires {new Date(listing.expires_at + 'Z').toLocaleDateString([], { month: 'long', day: 'numeric' })} — renewable anytime.
+                    Listing expires {new Date(listing.expires_at + 'Z').toLocaleDateString([], { month: 'long', day: 'numeric' })}. Renew it anytime.
                   </p>
                 )}
                 <Link to={`/listing/${id}/edit`} className="btn btn-ghost">Edit listing</Link>
@@ -310,7 +311,7 @@ export default function ListingDetail() {
                   <label htmlFor="msg">Message {seller ? seller.name.split(' ')[0] : 'the seller'}</label>
                   <textarea id="msg" value={msg} onChange={e => setMsg(e.target.value)} required
                     placeholder={listing.listing_type === 'trade'
-                      ? 'Hey! I have something to trade — interested?'
+                      ? 'Hey! I have something to trade. Interested?'
                       : 'Hey! Is this still available? I can meet at the CUB.'} />
                 </div>
                 <button className="btn btn-crimson btn-block" disabled={sending}>
@@ -329,13 +330,13 @@ export default function ListingDetail() {
               </form>}
               </>
             ) : (
-              <p className="hint">This one's already {STATUS_LABEL[listing.status].toLowerCase()} — but there's more where it came from.</p>
+              <p className="hint">This one's already {STATUS_LABEL[listing.status].toLowerCase()}. See what else is available.</p>
             )}
           </div>
 
           {!isOwner && (
             <><div className="safety-note">
-              Meet in a busy campus spot — the CUB, Chinook, or a dorm lobby — and
+              Meet in a busy campus spot like the CUB, Chinook, or a dorm lobby. Always
               keep the conversation on ZZU Thrift until you've met.
             </div>
             {user && <div className="trust-actions">
@@ -344,12 +345,8 @@ export default function ListingDetail() {
             </div>}
             {reportOpen && <form className="panel form compact-form" onSubmit={reportListing}>
               <div className="field"><label htmlFor="report-reason">Why are you reporting this?</label>
-                <select id="report-reason" value={reportReason} onChange={e => setReportReason(e.target.value)}>
-                  <option value="misleading">Misleading or counterfeit</option>
-                  <option value="prohibited">Prohibited item</option>
-                  <option value="scam">Suspected scam</option>
-                  <option value="harassment">Harassment</option>
-                </select></div>
+                <SelectMenu id="report-reason" ariaLabel="Why are you reporting this?" value={reportReason} onChange={setReportReason}
+                  options={[{ value: 'misleading', label: 'Misleading or counterfeit' }, { value: 'prohibited', label: 'Prohibited item' }, { value: 'scam', label: 'Suspected scam' }, { value: 'harassment', label: 'Harassment' }]} /></div>
               <button className="btn btn-danger" disabled={busy}>Send report</button>
             </form>}
             </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
+import { EmptyState } from '../components/shared'
 
 export default function Inbox() {
   const { user } = useAuth()
@@ -17,10 +18,8 @@ export default function Inbox() {
     <div className="container page" style={{ maxWidth: 760 }}>
       <h1 className="page-title">Inbox</h1>
       {convos.length === 0 ? (
-        <div className="empty">
-          <div className="big">No conversations yet</div>
-          <p>Message a seller from any listing and the thread will show up here. <Link to="/">Browse listings</Link></p>
-        </div>
+        <EmptyState eyebrow="Your inbox is quiet" title="Start a conversation"
+          description="Open a listing and message the seller. Your conversation will appear here." actionLabel="Find something" actionTo="/" />
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {convos.map(c => {

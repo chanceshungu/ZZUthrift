@@ -4,6 +4,7 @@ import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
 import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
+import SelectMenu from '../components/SelectMenu'
 
 const MEETUP_SPOTS = ['the CUB (main floor)', 'Holland Library lobby', 'Chinook Student Center', 'Terrell Mall', 'the Stadium Way Starbucks']
 const MESSAGE_PAGE_SIZE = 100
@@ -137,7 +138,7 @@ export default function Conversation() {
       </div>
 
       <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint">Meet at:</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
-      {meetupOpen && <div className="meetup-planner panel"><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><select id="meet-spot" value={meetupSpot} onChange={event => setMeetupSpot(event.target.value)}>{MEETUP_SPOTS.map(spot => <option key={spot}>{spot}</option>)}</select></div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
+      {meetupOpen && <div className="meetup-planner panel"><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><SelectMenu id="meet-spot" ariaLabel="Public meetup spot" value={meetupSpot} onChange={setMeetupSpot} options={MEETUP_SPOTS} /></div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
       <form className="composer" onSubmit={send}><input value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
     </div>
   )

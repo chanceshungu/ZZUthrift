@@ -24,7 +24,7 @@ export default function CreateListing() {
       <div className="panel" style={{ maxWidth: 640, margin: '0 auto' }}>
         <h1 className="page-title">List an item</h1>
         <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
-          Selling, trading, or giving it away — every listing goes straight to fellow Cougs.
+          Sell it, trade it, or give it to another Coug.
         </p>
         <GuidedListingForm onSubmit={submit} busy={busy} />
       </div>
