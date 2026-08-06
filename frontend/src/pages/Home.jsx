@@ -13,13 +13,6 @@ const TYPES = [
   { value: 'trade', label: 'Trades', icon: SwapIcon },
   { value: 'free', label: 'Free', icon: GiftIcon },
 ]
-const PICKUP_AREAS = [
-  { value: 'CUB', label: 'CUB' },
-  { value: 'Chinook', label: 'Chinook' },
-  { value: 'Terrell', label: 'Terrell Library' },
-  { value: 'Northside', label: 'Northside' },
-  { value: 'Southside', label: 'Southside' },
-]
 const PAGE_SIZE = 30
 
 function DiscoveryRail({ eyebrow, title, items }) {
@@ -50,7 +43,6 @@ export default function Home() {
   const sort = params.get('sort') || 'newest'
   const condition = params.get('condition') || ''
   const courseCode = params.get('course_code') || ''
-  const pickupArea = params.get('pickup_area') || ''
   const categoryLabel = CATEGORIES.find(item => item.value === category)?.label
 
   const [listings, setListings] = useState([])
@@ -67,9 +59,10 @@ export default function Home() {
   const filtersReady = useRef(false)
 
   useEffect(() => {
-    if (params.has('max_price')) {
+    if (params.has('max_price') || params.has('pickup_area')) {
       const cleaned = new URLSearchParams(params)
       cleaned.delete('max_price')
+      cleaned.delete('pickup_area')
       setParams(cleaned, { replace: true })
       return
     }
@@ -86,7 +79,7 @@ export default function Home() {
   useEffect(() => {
     if (!filtersReady.current) { filtersReady.current = true; return }
     saveBrowseFilters(params)
-  }, [type, sort, condition, courseCode, pickupArea])
+  }, [type, sort, condition, courseCode])
 
   useEffect(() => {
     api('/listings?limit=7')
@@ -113,6 +106,7 @@ export default function Home() {
     setSaved(false)
     const query = new URLSearchParams(params)
     query.delete('max_price')
+    query.delete('pickup_area')
     if (validRouteCategory) query.set('category', validRouteCategory)
     query.set('limit', String(PAGE_SIZE))
     query.delete('refresh')
@@ -124,7 +118,7 @@ export default function Home() {
       })
       .catch(err => { setListings([]); setError(err.message) })
       .finally(() => setLoading(false))
-  }, [activeQ, category, type, sort, condition, courseCode, pickupArea, params.get('refresh')])
+  }, [activeQ, category, type, sort, condition, courseCode, params.get('refresh')])
 
   useEffect(() => {
     if (!showFilters) return
@@ -152,6 +146,7 @@ export default function Home() {
     setError('')
     const query = new URLSearchParams(params)
     query.delete('max_price')
+    query.delete('pickup_area')
     if (validRouteCategory) query.set('category', validRouteCategory)
     query.set('limit', String(PAGE_SIZE))
     query.set('offset', String(listings.length))
@@ -175,14 +170,13 @@ export default function Home() {
     } catch (err) { setError(err.message) }
   }
 
-  const hasDiscoveryFilters = activeQ || category || type || condition || courseCode || pickupArea
-  const advancedFilterCount = [condition, pickupArea, courseCode].filter(Boolean).length
+  const hasDiscoveryFilters = activeQ || category || type || condition || courseCode
+  const advancedFilterCount = [condition, courseCode].filter(Boolean).length
   const showAdvancedFilters = showMoreFilters || advancedFilterCount > 0
   const isLanding = !validRouteCategory && !activeQ
   const appliedFilters = [
     type && { key: 'type', label: TYPES.find(item => item.value === type)?.label },
     condition && { key: 'condition', label: CONDITION_LABEL[condition] },
-    pickupArea && { key: 'pickup_area', label: pickupArea === 'Terrell' ? 'Terrell Library' : pickupArea },
     courseCode && { key: 'course_code', label: courseCode },
   ].filter(Boolean)
 
@@ -302,8 +296,6 @@ export default function Home() {
             <div className={'select-filters advanced-filters' + (showAdvancedFilters ? ' visible' : '')}>
               <div className="filter-field"><span>Condition</span><SelectMenu id="market-condition" ariaLabel="Condition" value={condition} onChange={value => patch({ condition: value })}
                 options={[{ value: '', label: 'Any condition' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
-              <div className="filter-field"><span>Campus pickup</span><SelectMenu id="market-pickup" ariaLabel="Campus pickup" value={pickupArea} onChange={value => patch({ pickup_area: value })}
-                options={[{ value: '', label: 'Anywhere on campus' }, ...PICKUP_AREAS]} /></div>
               {category === 'textbooks' && <label><span>Course code</span><input className="filter-input" value={courseCode}
                 onChange={event => patch({ course_code: event.target.value })} placeholder="CHEM 105" /></label>}
             </div>
@@ -311,7 +303,7 @@ export default function Home() {
           {appliedFilters.length > 0 && <div className="applied-filters" aria-label="Applied filters">
             <span>Active</span>
             {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<span aria-hidden="true">×</span></button>)}
-            <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', pickup_area: '', course_code: '' })}>Clear all</button>
+            <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', course_code: '' })}>Clear all</button>
           </div>}
           <button className="btn btn-crimson mobile-apply-filters" onClick={() => setShowFilters(false)}>Show {listings.length || ''} listings</button>
         </div>

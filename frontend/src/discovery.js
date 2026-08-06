@@ -1,6 +1,6 @@
 const RECENT_KEY = 'zzu_recent_listings'
 const FILTER_KEY = 'zzu_browse_filters'
-const FILTER_KEYS = ['type', 'sort', 'condition', 'course_code', 'pickup_area']
+const FILTER_KEYS = ['type', 'sort', 'condition', 'course_code']
 
 function read(key, fallback) {
   try {

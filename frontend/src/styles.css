@@ -1258,7 +1258,7 @@ body {
 .more-filters-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 750; }
 .more-filters-btn:hover, .more-filters-btn.on { border-color: rgba(152,30,50,.28); background: var(--crimson-tint); color: var(--crimson); }
 .more-filters-btn b { display: grid; place-items: center; min-width: 19px; height: 19px; padding-inline: 4px; border-radius: 99px; background: var(--crimson); color: #fff; font-size: 10px; }
-.advanced-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-height: 0; overflow: hidden; opacity: 0; transform: translateY(-5px); transition: max-height .35s var(--ease), opacity .25s var(--ease), transform .35s var(--ease), margin .35s var(--ease); }
+.advanced-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 280px)); justify-content: end; gap: 10px; max-height: 0; overflow: hidden; opacity: 0; transform: translateY(-5px); transition: max-height .35s var(--ease), opacity .25s var(--ease), transform .35s var(--ease), margin .35s var(--ease); }
 .advanced-filters.visible { max-height: 100px; margin-top: 11px; opacity: 1; transform: translateY(0); overflow: visible; }
 .advanced-filters label select, .advanced-filters label input { width: 100%; }
 .applied-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding: 3px 2px 0; }
