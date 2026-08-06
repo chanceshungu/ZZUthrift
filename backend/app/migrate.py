@@ -17,6 +17,8 @@ ALTERS = [
     "ALTER TABLE listings ADD COLUMN sold_to_user_id INTEGER REFERENCES users(id)",
     "ALTER TABLE users ADD COLUMN login_code_attempts INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE users ADD COLUMN is_admin BOOLEAN NOT NULL DEFAULT 0",
+    "ALTER TABLE users ADD COLUMN major VARCHAR(120)",
+    "ALTER TABLE users ADD COLUMN school_year VARCHAR(40)",
     "ALTER TABLE listings ADD COLUMN condition VARCHAR(20)",
     "ALTER TABLE listings ADD COLUMN size VARCHAR(40)",
     "ALTER TABLE listings ADD COLUMN course_code VARCHAR(40)",

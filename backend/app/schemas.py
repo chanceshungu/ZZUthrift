@@ -32,6 +32,8 @@ class UserOut(ORM):
     name: str
     bio: str
     avatar_url: str | None
+    major: str | None = None
+    school_year: str | None = None
     created_at: datetime
     is_admin: bool = False
 
@@ -41,6 +43,8 @@ class UserPublic(ORM):
     name: str
     bio: str
     avatar_url: str | None
+    major: str | None = None
+    school_year: str | None = None
     created_at: datetime
     rating_avg: float | None = None
     rating_count: int = 0
@@ -53,6 +57,8 @@ class UserUpdate(BaseModel):
     name: str | None = Field(None, max_length=120)
     bio: str | None = Field(None, max_length=1200)
     avatar_url: str | None = None
+    major: str | None = Field(None, max_length=120)
+    school_year: str | None = Field(None, max_length=40)
 
 
 class RatingIn(BaseModel):

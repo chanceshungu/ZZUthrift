@@ -82,6 +82,8 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(120))
     bio: Mapped[str] = mapped_column(Text, default="")
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    major: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    school_year: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     # Passwordless login: we store only a hash of the one-time code.
