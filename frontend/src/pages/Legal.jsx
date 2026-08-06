@@ -23,7 +23,7 @@ export default function Legal() {
       <ul>
         <li><strong>What we store.</strong> Your WSU email, display name, optional profile details, listings and photos, messages, favorites, ratings, offers, reports, blocks, saved searches, security sessions, and limited product-usage events.</li>
         <li><strong>What we don't.</strong> No passwords, payment information, precise location tracking, third-party advertising trackers, or sale of personal data.</li>
-        <li><strong>Who sees what.</strong> Your public profile, listings, and ratings are visible to marketplace users. Your email is never shown to other users. Messages are limited to conversation participants, except when review is required for a safety report.</li>
+        <li><strong>Who sees what.</strong> You choose whether your photo, bio, major, and school year are public, limited to signed-in WSU students, or hidden. Your email is never shown to other users. Messages are limited to conversation participants, except when review is required for a safety report.</li>
         <li><strong>Deletion and retention.</strong> Removing a listing hides it from the marketplace. Limited transaction and safety records may be retained to prevent fraud and preserve legitimate ratings. Contact us to request account deletion; we will respond within 30 days.</li>
         <li><strong>Security.</strong> Data is transmitted over HTTPS and stored with access limited to the operating team.</li>
       </ul>

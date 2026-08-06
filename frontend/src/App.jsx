@@ -6,7 +6,7 @@ import { ThemeProvider, useTheme } from './theme'
 import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
 import { EmptyState } from './components/shared'
 import {
-  BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
+  ArrowUpIcon, BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
   PlusCircleIcon, SearchIcon, SunIcon, UserIcon,
 } from './icons'
 import Home from './pages/Home'
@@ -23,6 +23,7 @@ import Wanted from './pages/Wanted'
 import Legal from './pages/Legal'
 import Activity from './pages/Activity'
 import Admin from './pages/Admin'
+import Dashboard from './pages/Dashboard'
 
 function useUnread() {
   const { user } = useAuth()
@@ -36,10 +37,10 @@ function useUnread() {
 
   useEffect(() => onRealtime(evt => {
     if (typeof evt.unread === 'number') setUnread(evt.unread)
-    if (evt.type === 'message' && window.Notification?.permission === 'granted' && document.visibilityState !== 'visible') {
+    if (evt.type === 'message' && user?.notify_browser !== false && user?.notify_messages !== false && window.Notification?.permission === 'granted' && document.visibilityState !== 'visible') {
       new window.Notification('New ZZU Thrift message', { body: 'A Coug replied about a listing.', icon: '/brand/zzu-thrift-mark.png' })
     }
-  }), [])
+  }), [user])
 
   useEffect(() => {
     const refreshSocket = (event) => connectRealtime(event.detail)
@@ -116,12 +117,13 @@ function ProfileMenu({ unread }) {
               <button className="menu-close" onClick={() => setOpen(false)}>Close</button>
             </div>
             <nav className="menu-links" aria-label="Account pages">
-              <Link to={`/profile/${user.id}`} onClick={() => setOpen(false)}><span>01</span>Profile</Link>
-              <Link to="/saved" onClick={() => setOpen(false)}><span>02</span>Saved items</Link>
-              <Link to="/inbox" onClick={() => setOpen(false)}><span>03</span>Inbox {unread > 0 && <b className="menu-badge">{unread}</b>}</Link>
-              <Link to="/wanted" onClick={() => setOpen(false)}><span>04</span>Wanted board</Link>
-              <Link to="/activity" onClick={() => setOpen(false)}><span>05</span>Activity &amp; offers</Link>
-              {user.is_admin && <Link to="/admin" onClick={() => setOpen(false)}><span>06</span>Operations</Link>}
+              <Link to="/dashboard" onClick={() => setOpen(false)}><span>01</span>Seller dashboard</Link>
+              <Link to={`/profile/${user.id}`} onClick={() => setOpen(false)}><span>02</span>Profile</Link>
+              <Link to="/saved" onClick={() => setOpen(false)}><span>03</span>Saved items</Link>
+              <Link to="/inbox" onClick={() => setOpen(false)}><span>04</span>Inbox {unread > 0 && <b className="menu-badge">{unread}</b>}</Link>
+              <Link to="/wanted" onClick={() => setOpen(false)}><span>05</span>Wanted board</Link>
+              <Link to="/activity" onClick={() => setOpen(false)}><span>06</span>Activity &amp; offers</Link>
+              {user.is_admin && <Link to="/admin" onClick={() => setOpen(false)}><span>07</span>Operations</Link>}
             </nav>
             <div className="menu-footer">
               <Link to="/legal" onClick={() => setOpen(false)}>Terms &amp; Privacy</Link>
@@ -143,6 +145,7 @@ function TopNav() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
+  const isLanding = location.pathname === '/' && !params.get('q')
 
   useEffect(() => { setQ(location.pathname === '/' ? (params.get('q') || '') : '') }, [location.pathname, params.get('q')])
 
@@ -170,13 +173,17 @@ function TopNav() {
   }
 
   return (
-    <header className="masthead">
+    <header className={'masthead' + (isLanding ? ' masthead-landing' : '')}>
       <div className="masthead-inner">
+        {isLanding && <nav className="landing-nav" aria-label="Landing page">
+          <a href="#marketplace">Browse</a>
+          <a href="#how-it-works">How it works</a>
+        </nav>}
         <Link to="/" className="wordmark">
           <img src="/brand/zzu-thrift-wordmark.png" alt="ZZU Thrift" />
         </Link>
 
-        <form className="nav-search" onSubmit={submitSearch} role="search"
+        {!isLanding && <form className="nav-search" onSubmit={submitSearch} role="search"
           onFocus={() => suggestions.length && setSuggestionsOpen(true)}
           onBlur={() => setTimeout(() => setSuggestionsOpen(false), 120)}>
           <SearchIcon size={17} className="nav-search-icon" />
@@ -206,7 +213,7 @@ function TopNav() {
               <button type="submit" className="suggestion-all">See all results for “{q.trim()}”</button>
             </div>
           )}
-        </form>
+        </form>}
 
         <ProfileMenu unread={unread} />
       </div>
@@ -269,6 +276,36 @@ function ToastHost() {
   return toast ? <div className={`app-toast ${toast.kind}`} role="status">{toast.message}</div> : null
 }
 
+function BrandIntro() {
+  const [visible, setVisible] = useState(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
+    try { return sessionStorage.getItem('zzu_intro_seen') !== '1' } catch { return true }
+  })
+
+  useEffect(() => {
+    if (!visible) return
+    try { sessionStorage.setItem('zzu_intro_seen', '1') } catch { /* storage can be unavailable */ }
+    const timer = setTimeout(() => setVisible(false), 3050)
+    return () => clearTimeout(timer)
+  }, [visible])
+
+  if (!visible) return null
+  return <div className="brand-intro" aria-hidden="true"><img src="/brand/zzu-thrift-wordmark.png" alt="" /></div>
+}
+
+function InstallAppButton() {
+  const [prompt, setPrompt] = useState(null)
+  useEffect(() => {
+    const ready = event => { event.preventDefault(); setPrompt(event) }
+    const installed = () => setPrompt(null)
+    window.addEventListener('beforeinstallprompt', ready)
+    window.addEventListener('appinstalled', installed)
+    return () => { window.removeEventListener('beforeinstallprompt', ready); window.removeEventListener('appinstalled', installed) }
+  }, [])
+  if (!prompt) return null
+  return <button className="back-to-top" onClick={async () => { await prompt.prompt(); setPrompt(null) }}>Install app</button>
+}
+
 function AnimatedRoutes() {
   const location = useLocation()
   const [displayLocation, setDisplayLocation] = useState(location)
@@ -306,6 +343,7 @@ function AnimatedRoutes() {
         <Route path="/inbox" element={<RequireAuth><Inbox /></RequireAuth>} />
         <Route path="/inbox/:id" element={<RequireAuth><Conversation /></RequireAuth>} />
         <Route path="/activity" element={<RequireAuth><Activity /></RequireAuth>} />
+        <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
         <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
         <Route path="*" element={<div className="container page"><EmptyState eyebrow="Wrong turn" title="This page does not exist" description="The listing may have moved or the address may be incorrect." actionLabel="Back to the marketplace" actionTo="/" /></div>} />
       </Routes>
@@ -331,6 +369,7 @@ export default function App() {
       <AuthProvider>
         <BrowserRouter>
           <ErrorBoundary>
+          <BrandIntro />
           <a href="#main" className="skip-link">Skip to content</a>
           <TopNav />
           <main id="main">
@@ -342,6 +381,11 @@ export default function App() {
               <span className="footer-links">
                 <Link to="/legal">Terms &amp; Privacy</Link>
                 <span>Made on the Palouse. Go Cougs.</span>
+                <InstallAppButton />
+                <button className="back-to-top" onClick={() => window.scrollTo({
+                  top: 0,
+                  behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+                })}>Back to top <ArrowUpIcon size={16} /></button>
               </span>
             </div>
           </footer>

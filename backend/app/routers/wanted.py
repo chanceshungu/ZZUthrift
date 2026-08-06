@@ -16,6 +16,7 @@ from ..auth import get_current_user, get_optional_user
 from ..database import get_db
 from ..models import Listing, ListingStatus, Rating, User, WantedPost
 from ..moderation import ensure_allowed_text
+from ..profile_privacy import apply_profile_privacy
 from ..search import search
 
 router = APIRouter(prefix="/wanted", tags=["wanted"])
@@ -33,7 +34,9 @@ def _matches(post: WantedPost, db: Session) -> list[Listing]:
     return q.order_by(Listing.created_at.desc()).limit(MAX_MATCHES).all()
 
 
-def _out(post: WantedPost, db: Session, with_matches: bool) -> schemas.WantedOut:
+def _out(
+    post: WantedPost, db: Session, with_matches: bool, viewer: User | None = None
+) -> schemas.WantedOut:
     out = schemas.WantedOut.model_validate(post)
     if post.user:
         pub = schemas.UserPublic.model_validate(post.user)
@@ -44,7 +47,7 @@ def _out(post: WantedPost, db: Session, with_matches: bool) -> schemas.WantedOut
         )
         pub.rating_avg = round(avg, 1) if avg else None
         pub.rating_count = count
-        out.user = pub
+        out.user = apply_profile_privacy(pub, post.user, viewer)
     found = _matches(post, db)
     out.match_count = len(found)
     if with_matches:
@@ -69,7 +72,10 @@ def board(
         q = q.filter(WantedPost.user_id == viewer.id)
     posts = q.order_by(WantedPost.created_at.desc()).limit(100).all()
     # Full match lists only for your own posts; counts for everyone.
-    return [_out(p, db, with_matches=bool(viewer and p.user_id == viewer.id)) for p in posts]
+    return [
+        _out(p, db, with_matches=bool(viewer and p.user_id == viewer.id), viewer=viewer)
+        for p in posts
+    ]
 
 
 @router.get("/{post_id}", response_model=schemas.WantedOut)
@@ -84,7 +90,7 @@ def get_post(
     )
     if not post:
         raise HTTPException(404, "Wanted post not found")
-    return _out(post, db, with_matches=True)
+    return _out(post, db, with_matches=True, viewer=viewer)
 
 
 @router.post("", response_model=schemas.WantedOut, status_code=201)
@@ -98,7 +104,7 @@ def create_post(
     db.add(post)
     db.commit()
     db.refresh(post)
-    return _out(post, db, with_matches=True)
+    return _out(post, db, with_matches=True, viewer=user)
 
 
 @router.delete("/{post_id}", status_code=204)

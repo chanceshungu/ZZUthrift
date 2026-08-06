@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { api, imgUrl } from '../api'
 import { CATEGORIES, CONDITION_LABEL, Price } from './shared'
 import SelectMenu from './SelectMenu'
+import { useAuth } from '../auth'
 
-const DRAFT_KEY = 'zzu_listing_draft'
 const STEPS = ['Item', 'Details', 'Photos', 'Preview']
 const PRICE_GUIDE = { clothes: '$12 to $35', textbooks: '$20 to $60', tech: '$40 to $150', dorm: '$15 to $75', other: '$10 to $50' }
+const EMPTY_FORM = {
+  title: '', description: '', category: 'clothes', listing_type: 'sell', price: '',
+  condition: '', size: '', course_code: '', isbn: '', brand: '', pickup_area: '', negotiable: false,
+}
 
-function savedDraft() {
-  try { return JSON.parse(localStorage.getItem(DRAFT_KEY)) || null } catch { return null }
+function savedDraft(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || null } catch { return null }
 }
 
 function suggestedCategory(title) {
@@ -21,28 +25,36 @@ function suggestedCategory(title) {
 }
 
 export default function GuidedListingForm({ onSubmit, busy }) {
-  const restored = useRef(savedDraft())
+  const { user } = useAuth()
+  const draftKey = `zzu_listing_draft_${user?.id || 'guest'}`
+  const restored = useRef(savedDraft(draftKey))
   const [step, setStep] = useState(0)
-  const [form, setForm] = useState(restored.current?.form || {
-    title: '', description: '', category: 'clothes', listing_type: 'sell', price: '',
-    condition: '', size: '', course_code: '', isbn: '', brand: '', pickup_area: '', negotiable: false,
-  })
+  const [form, setForm] = useState(restored.current?.form || EMPTY_FORM)
   const [images, setImages] = useState(restored.current?.images || [])
   const [uploading, setUploading] = useState(false)
   const [squareCrop, setSquareCrop] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(Boolean(restored.current))
+  const [showRecovery, setShowRecovery] = useState(Boolean(restored.current))
   const fileRef = useRef()
+  const skipNextSave = useRef(false)
   const suggestion = suggestedCategory(form.title)
   const set = key => event => setForm(value => ({ ...value, [key]: event.target.value }))
 
   useEffect(() => {
+    if (skipNextSave.current) { skipNextSave.current = false; return }
     const timer = setTimeout(() => {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ form, images, saved_at: new Date().toISOString() }))
+      localStorage.setItem(draftKey, JSON.stringify({ form, images, saved_at: new Date().toISOString() }))
       setSaved(true)
     }, 350)
     return () => clearTimeout(timer)
-  }, [form, images])
+  }, [draftKey, form, images])
+
+  const clearDraft = () => {
+    skipNextSave.current = true
+    localStorage.removeItem(draftKey)
+    setForm(EMPTY_FORM); setImages([]); setStep(0); setSaved(false); setShowRecovery(false)
+  }
 
   const upload = async event => {
     let file = event.target.files?.[0]
@@ -90,7 +102,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         isbn: form.isbn || null, brand: form.brand || null, pickup_area: form.pickup_area || null,
         image_urls: images,
       })
-      localStorage.removeItem(DRAFT_KEY)
+      localStorage.removeItem(draftKey)
     } catch (err) { setError(err.message) }
   }
 
@@ -103,6 +115,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
           onClick={() => index < step && setStep(index)}><i>{index + 1}</i><span>{label}</span></button>)}
       </div>
       <div className="draft-status">{saved ? 'Draft saved on this device' : 'Saving draft…'}</div>
+      {showRecovery && <div className="draft-recovery"><div><strong>Draft restored</strong><span>{restored.current?.saved_at ? `Saved ${new Date(restored.current.saved_at).toLocaleString()}` : 'Your unfinished listing is ready.'}</span></div><button type="button" className="link-button" onClick={() => setShowRecovery(false)}>Keep editing</button><button type="button" className="link-button danger-link" onClick={clearDraft}>Start over</button></div>}
       {error && <div className="error-msg" role="alert">{error}</div>}
 
       {step === 0 && <section className="wizard-step">

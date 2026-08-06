@@ -31,6 +31,7 @@ from ..models import (
     utcnow,
 )
 from ..moderation import ensure_allowed_text
+from ..profile_privacy import apply_profile_privacy
 from ..search import search
 from ..storage import storage
 
@@ -145,7 +146,7 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
             pub.verified_wsu = listing.owner.email.lower().endswith("@wsu.edu")
             pub.completed_sales = completed.get(listing.owner_id, 0)
             pub.response_time_label = response_label(listing.owner_id)
-            out.owner = pub
+            out.owner = apply_profile_privacy(pub, listing.owner, viewer)
         out.is_favorited = listing.id in favorite_ids
         out.favorite_count = favorite_counts.get(listing.id, 0)
         result.append(out)
@@ -173,7 +174,11 @@ def _notify_matches(listing: Listing, db: Session) -> list[str]:
         price_match = item.max_price is None or listing.price <= item.max_price
         if item.user_id != listing.owner_id and terms_match and price_match:
             recipients.add((item.user_id, "saved_search_match"))
+    notified_ids: set[int] = set()
     for user_id, kind in recipients:
+        recipient = db.get(User, user_id)
+        if not recipient or not recipient.notify_saved_searches:
+            continue
         db.add(
             Notification(
                 user_id=user_id,
@@ -183,7 +188,8 @@ def _notify_matches(listing: Listing, db: Session) -> list[str]:
                 url=f"/listing/{listing.id}",
             )
         )
-    users = db.query(User).filter(User.id.in_({user_id for user_id, _ in recipients})).all()
+        notified_ids.add(user_id)
+    users = db.query(User).filter(User.id.in_(notified_ids)).all() if notified_ids else []
     return [user.email for user in users]
 
 
@@ -263,6 +269,19 @@ def browse(
 
     listings = query.offset(offset).limit(limit).all()
     return _decorate_many(listings, db, viewer)
+
+
+@router.get("/mine", response_model=list[schemas.ListingOut])
+def my_listings(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _archive_expired(db)
+    items = (
+        db.query(Listing)
+        .options(joinedload(Listing.images), joinedload(Listing.owner))
+        .filter(Listing.owner_id == user.id, Listing.deleted_at.is_(None))
+        .order_by(Listing.updated_at.desc())
+        .all()
+    )
+    return _decorate_many(items, db, user)
 
 
 @router.get("/{listing_id}", response_model=schemas.ListingOut)
@@ -448,7 +467,11 @@ def potential_buyers(
         raise HTTPException(403, "Sellers only")
     convos = db.query(Conversation).filter_by(listing_id=listing_id).all()
     buyers = [db.get(User, c.buyer_id) for c in convos]
-    return [schemas.UserPublic.model_validate(b) for b in buyers if b]
+    return [
+        apply_profile_privacy(schemas.UserPublic.model_validate(b), b, user)
+        for b in buyers
+        if b
+    ]
 
 
 @router.delete("/{listing_id}", status_code=204)

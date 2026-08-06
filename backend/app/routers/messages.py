@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session, joinedload
 from .. import schemas
 from ..auth import enforce_rate_limit, get_current_user
 from ..database import get_db
-from ..models import Block, Conversation, Listing, ListingStatus, Message, User
+from ..models import Block, Conversation, Listing, ListingStatus, Message, Notification, User
 from ..moderation import ensure_allowed_text
+from ..profile_privacy import apply_profile_privacy
 from ..ws import manager
 
 router = APIRouter(prefix="/conversations", tags=["messaging"])
@@ -65,8 +66,16 @@ def _conversation_out(
     return schemas.ConversationOut(
         id=c.id,
         listing=schemas.ListingOut.model_validate(c.listing),
-        buyer=schemas.UserPublic.model_validate(db.get(User, c.buyer_id)),
-        seller=schemas.UserPublic.model_validate(db.get(User, c.seller_id)),
+        buyer=apply_profile_privacy(
+            schemas.UserPublic.model_validate(db.get(User, c.buyer_id)),
+            db.get(User, c.buyer_id),
+            viewer,
+        ),
+        seller=apply_profile_privacy(
+            schemas.UserPublic.model_validate(db.get(User, c.seller_id)),
+            db.get(User, c.seller_id),
+            viewer,
+        ),
         last_message=schemas.MessageOut.model_validate(last) if last else None,
         unread_count=unread,
     )
@@ -154,7 +163,19 @@ def start_conversation(
         convo = Conversation(listing_id=listing.id, buyer_id=user.id, seller_id=listing.owner_id)
         db.add(convo)
         db.flush()
-    db.add(Message(conversation_id=convo.id, sender_id=user.id, body=data.body))
+    msg = Message(conversation_id=convo.id, sender_id=user.id, body=data.body)
+    db.add(msg)
+    recipient = db.get(User, listing.owner_id)
+    if recipient.notify_messages:
+        db.add(
+            Notification(
+                user_id=recipient.id,
+                kind="message",
+                title=f"New message from {user.name}",
+                body=f"About {listing.title}",
+                url=f"/inbox/{convo.id}",
+            )
+        )
     db.commit()
     db.refresh(convo)
     last = convo.messages[-1] if convo.messages else None
@@ -236,6 +257,17 @@ def send_message(
         raise HTTPException(403, "Messaging is unavailable for this conversation")
     msg = Message(conversation_id=convo_id, sender_id=user.id, body=data.body)
     db.add(msg)
+    recipient = db.get(User, other_id)
+    if recipient.notify_messages:
+        db.add(
+            Notification(
+                user_id=recipient.id,
+                kind="message",
+                title=f"New message from {user.name}",
+                body=f"About {convo.listing.title}",
+                url=f"/inbox/{convo.id}",
+            )
+        )
     db.commit()
     db.refresh(msg)
     _push_message(convo.seller_id if user.id == convo.buyer_id else convo.buyer_id, msg, db)

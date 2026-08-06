@@ -24,6 +24,8 @@ export default function Conversation() {
   const [meetupDate, setMeetupDate] = useState('')
   const [meetupTime, setMeetupTime] = useState('')
   const [meetupSpot, setMeetupSpot] = useState(MEETUP_SPOTS[0])
+  const [counter, setCounter] = useState(null)
+  const [offerBusy, setOfferBusy] = useState(null)
   const endRef = useRef()
   const typingTimer = useRef()
 
@@ -81,10 +83,34 @@ export default function Conversation() {
   }
 
   const offerAction = async (offer, action) => {
+    setOfferBusy(offer.id); setError('')
     try {
       const updated = await api(`/offers/${offer.id}/${action}`, { method: 'POST' })
       setOffers(current => current.map(item => item.id === offer.id ? updated : item))
+      if (counter?.offerId === offer.id) setCounter(null)
     } catch (err) { setError(err.message) }
+    finally { setOfferBusy(null) }
+  }
+
+  const startCounter = offer => {
+    const current = Number(offer.amount || 0)
+    const suggested = user.id === offer.seller_id ? current + 5 : Math.max(1, current - 5)
+    setCounter({ offerId: offer.id, amount: String(suggested), message: '' })
+  }
+
+  const submitCounter = async event => {
+    event.preventDefault()
+    const offerId = counter.offerId
+    setOfferBusy(offerId); setError('')
+    try {
+      const updated = await api(`/offers/${offerId}/counter`, {
+        method: 'POST',
+        body: { amount: Number(counter.amount), message: counter.message.trim() },
+      })
+      setOffers(current => current.map(item => item.id === offerId ? updated : item))
+      setCounter(null)
+    } catch (err) { setError(err.message) }
+    finally { setOfferBusy(null) }
   }
 
   const reportMessage = async messageId => {
@@ -119,13 +145,32 @@ export default function Conversation() {
       </div>
       {error && <div className={error.startsWith('Report received') ? 'success-msg' : 'error-msg'} role="status">{error}</div>}
 
-      {conversationOffers.length > 0 && <div className="offer-stack">{conversationOffers.map(offer => (
-        <div className="offer-card" key={offer.id}><span className="eyebrow">Offer · {offer.status}</span><strong>{offer.amount == null ? 'Trade offer' : `$${offer.amount}`}</strong>{offer.message && <p>{offer.message}</p>}<div className="offer-actions">
-          {offer.status === 'pending' && user.id === offer.seller_id && <><button className="btn btn-crimson" onClick={() => offerAction(offer, 'accept')}>Accept</button><button className="btn btn-ghost" onClick={() => setDraft(`Thanks for the offer. Would you meet me at $${Math.max(0, Number(offer.amount || 0) + 5)}?`)}>Counter in chat</button><button className="btn btn-ghost" onClick={() => offerAction(offer, 'decline')}>Decline</button></>}
-          {offer.status === 'pending' && user.id === offer.buyer_id && <button className="btn btn-ghost" onClick={() => offerAction(offer, 'withdraw')}>Withdraw</button>}
-          {offer.status === 'accepted' && <button className="btn btn-crimson" onClick={() => offerAction(offer, 'confirm')}>Confirm handoff</button>}
-        </div></div>
-      ))}</div>}
+      {conversationOffers.length > 0 && <div className="offer-stack">{conversationOffers.map(offer => {
+        const lastOffererId = (offer.last_offered_by || 'buyer') === 'buyer' ? offer.buyer_id : offer.seller_id
+        const canRespond = offer.status === 'pending' && user.id !== lastOffererId
+        const isCounter = Number(offer.counter_count || 0) > 0
+        return <div className="offer-card" key={offer.id}>
+          <span className="eyebrow">{isCounter ? 'Counteroffer' : 'Offer'} · {offer.status}</span>
+          <strong>{offer.amount == null ? 'Trade offer' : `$${offer.amount}`}</strong>
+          <span className="offer-sender">{user.id === lastOffererId ? 'Sent by you' : `Sent by ${other.name.split(' ')[0]}`}</span>
+          {offer.status === 'pending' && offer.expires_at && <span className="offer-expiry">Expires {new Date(offer.expires_at + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
+          {offer.message && <p>{offer.message}</p>}
+          <div className="offer-actions">
+            {canRespond && <>
+              <button className="btn btn-crimson" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'accept')}>Accept</button>
+              <button className="btn btn-ghost" disabled={offerBusy === offer.id} onClick={() => startCounter(offer)}>Counteroffer</button>
+              <button className="btn btn-ghost" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'decline')}>Decline</button>
+            </>}
+            {offer.status === 'pending' && user.id === lastOffererId && <button className="btn btn-ghost" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'withdraw')}>Withdraw</button>}
+            {offer.status === 'accepted' && <button className="btn btn-crimson" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'confirm')}>Confirm handoff</button>}
+          </div>
+          {counter?.offerId === offer.id && <form className="counter-offer-form" onSubmit={submitCounter}>
+            <div className="counter-amount"><span>$</span><input type="number" min="1" max="100000" step="0.01" required value={counter.amount} onChange={event => setCounter(value => ({ ...value, amount: event.target.value }))} aria-label="Counteroffer amount" /></div>
+            <input className="counter-note" maxLength="1000" value={counter.message} onChange={event => setCounter(value => ({ ...value, message: event.target.value }))} placeholder="Add a short note (optional)" aria-label="Counteroffer note" />
+            <div className="counter-form-actions"><button type="button" className="btn btn-ghost" onClick={() => setCounter(null)}>Cancel</button><button className="btn btn-crimson" disabled={offerBusy === offer.id || !counter.amount}>Send counter</button></div>
+          </form>}
+        </div>
+      })}</div>}
 
       <div className="thread">
         {hasOlder && <button className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}

@@ -5,11 +5,13 @@ import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
 export default function Activity() {
-  const { user } = useAuth()
+  const { user, setUser } = useAuth()
   const [notifications, setNotifications] = useState(null)
   const [searches, setSearches] = useState([])
   const [offers, setOffers] = useState([])
   const [error, setError] = useState('')
+  const [counter, setCounter] = useState(null)
+  const [offerBusy, setOfferBusy] = useState(null)
   const [browserAlerts, setBrowserAlerts] = useState(() => window.Notification?.permission || 'unsupported')
 
   const load = () => {
@@ -31,26 +33,60 @@ export default function Activity() {
     setSearches(current => current.filter(item => item.id !== id))
   }
   const offerAction = async (id, action) => {
+    setOfferBusy(id); setError('')
     try {
       const updated = await api(`/offers/${id}/${action}`, { method: 'POST' })
       setOffers(current => current.map(item => item.id === id ? updated : item))
     } catch (err) { setError(err.message) }
+    finally { setOfferBusy(null) }
+  }
+  const markAllRead = async () => {
+    await api('/notifications/read-all', { method: 'POST' })
+    setNotifications(current => current.map(item => ({ ...item, read: true })))
+  }
+  const setPreference = async (key, value) => {
+    try {
+      if (key === 'notify_browser' && value && window.Notification?.permission === 'default') {
+        const permission = await window.Notification.requestPermission()
+        setBrowserAlerts(permission)
+        if (permission !== 'granted') value = false
+      }
+      const updated = await api('/users/me', { method: 'PATCH', body: { [key]: value } })
+      setUser(updated)
+    } catch (err) { setError(err.message) }
+  }
+  const startCounter = item => {
+    const current = Number(item.amount || 0)
+    const suggested = user.id === item.seller_id ? current + 5 : Math.max(1, current - 5)
+    setCounter({ offerId: item.id, amount: String(suggested), message: '' })
+  }
+  const submitCounter = async event => {
+    event.preventDefault()
+    const offerId = counter.offerId
+    setOfferBusy(offerId); setError('')
+    try {
+      const updated = await api(`/offers/${offerId}/counter`, { method: 'POST', body: { amount: Number(counter.amount), message: counter.message.trim() } })
+      setOffers(current => current.map(item => item.id === offerId ? updated : item)); setCounter(null)
+    } catch (err) { setError(err.message) }
+    finally { setOfferBusy(null) }
   }
 
   if (!notifications) return <div className="container page"><div className="empty">Loading activity…</div></div>
   return (
     <div className="container page">
       <h1 className="page-title">Activity</h1>
-      <div className="notification-setting panel"><div><strong>Browser message alerts</strong><p className="hint">Email alerts remain active for saved searches and important account events.</p></div>{browserAlerts === 'granted' ? <span className="verified-badge">✓ Enabled</span> : browserAlerts !== 'unsupported' && <button className="btn btn-ghost" onClick={async () => setBrowserAlerts(await window.Notification.requestPermission())}>Enable alerts</button>}</div>
+      <section className="notification-preferences panel"><div className="notification-preferences-head"><div><span className="eyebrow">Notification settings</span><h2>Choose what reaches you</h2><p>Important account and safety notices always stay on.</p></div><span className="hint">Browser: {browserAlerts}</span></div><div className="preference-grid">
+        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', 'Show alerts when ZZU Thrift is in the background']].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
+      </div></section>
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
-      <h2 className="section-label">Alerts</h2>
+      <div className="section-label-row"><h2 className="section-label">Alerts</h2>{notifications.some(item => !item.read) && <button className="link-button" onClick={markAllRead}>Mark all read</button>}</div>
       <div className="panel activity-list">
         {notifications.length === 0 && <EmptyState compact eyebrow="All caught up" title="No new alerts" description="Updates about your listings and messages will appear here." />}
         {notifications.map(item => (
           <Link key={item.id} to={item.url || '#'} className={'activity-row' + (item.read ? '' : ' unread')}
             onClick={() => markRead(item)}>
-            <span><strong>{item.title}</strong><small>{item.body}</small></span>
+            <span><i className="notification-kind">{item.kind.replaceAll('_', ' ')}</i><strong>{item.title}</strong><small>{item.body}</small></span>
             <time>{new Date(item.created_at).toLocaleDateString()}</time>
           </Link>
         ))}
@@ -59,22 +95,20 @@ export default function Activity() {
       <h2 className="section-label">Offers</h2>
       <div className="panel activity-list">
         {offers.length === 0 && <EmptyState compact eyebrow="Nothing pending" title="No offers yet" description="Offers you send or receive will appear here." />}
-        {offers.map(item => (
-          <div className="activity-row" key={item.id}>
-            <span><strong>{item.amount == null ? 'Trade / free offer' : `$${item.amount}`}</strong><small>{item.message || `Status: ${item.status}`}</small></span>
+        {offers.map(item => {
+          const lastOffererId = (item.last_offered_by || 'buyer') === 'buyer' ? item.buyer_id : item.seller_id
+          const canRespond = item.status === 'pending' && user.id !== lastOffererId
+          return <div className="activity-row offer-activity-row" key={item.id}>
+            <span><strong>{item.amount == null ? 'Trade / free offer' : `$${item.amount}`}</strong><small>{item.message || `Status: ${item.status}`}{Number(item.counter_count || 0) > 0 ? ' · Counteroffer' : ''}{item.status === 'pending' && item.expires_at ? ` · Expires ${new Date(item.expires_at + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</small></span>
             <span className="activity-actions">
-              {item.status === 'pending' && <>
-                {item.seller_id === user.id && <>
-                  <button className="btn btn-ghost" onClick={() => offerAction(item.id, 'accept')}>Accept</button>
-                  <button className="btn btn-ghost" onClick={() => offerAction(item.id, 'decline')}>Decline</button>
-                </>}
-                {item.buyer_id === user.id && <button className="btn btn-ghost" onClick={() => offerAction(item.id, 'withdraw')}>Withdraw</button>}
-              </>}
-              {item.status === 'accepted' && <button className="btn btn-crimson" onClick={() => offerAction(item.id, 'confirm')}>Confirm handoff</button>}
+              {canRespond && <><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'accept')}>Accept</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => startCounter(item)}>Counter</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'decline')}>Decline</button></>}
+              {item.status === 'pending' && user.id === lastOffererId && <button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'withdraw')}>Withdraw</button>}
+              {item.status === 'accepted' && <button className="btn btn-crimson" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'confirm')}>Confirm handoff</button>}
               <span className="pennant status">{item.status}</span>
             </span>
+            {counter?.offerId === item.id && <form className="counter-offer-form activity-counter" onSubmit={submitCounter}><div className="counter-amount"><span>$</span><input type="number" min="1" max="100000" step="0.01" required value={counter.amount} onChange={event => setCounter(value => ({ ...value, amount: event.target.value }))} aria-label="Counteroffer amount" /></div><input className="counter-note" maxLength="1000" value={counter.message} onChange={event => setCounter(value => ({ ...value, message: event.target.value }))} placeholder="Add a short note (optional)" aria-label="Counteroffer note" /><div className="counter-form-actions"><button type="button" className="btn btn-ghost" onClick={() => setCounter(null)}>Cancel</button><button className="btn btn-crimson" disabled={offerBusy === item.id || !counter.amount}>Send counter</button></div></form>}
           </div>
-        ))}
+        })}
       </div>
 
       <h2 className="section-label">Saved searches</h2>

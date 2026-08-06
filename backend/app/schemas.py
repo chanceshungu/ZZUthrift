@@ -34,6 +34,15 @@ class UserOut(ORM):
     avatar_url: str | None
     major: str | None = None
     school_year: str | None = None
+    avatar_visibility: str = "public"
+    bio_visibility: str = "public"
+    major_visibility: str = "public"
+    school_year_visibility: str = "public"
+    notify_messages: bool = True
+    notify_offers: bool = True
+    notify_reviews: bool = True
+    notify_saved_searches: bool = True
+    notify_browser: bool = True
     created_at: datetime
     is_admin: bool = False
 
@@ -45,6 +54,10 @@ class UserPublic(ORM):
     avatar_url: str | None
     major: str | None = None
     school_year: str | None = None
+    avatar_visibility: str = "public"
+    bio_visibility: str = "public"
+    major_visibility: str = "public"
+    school_year_visibility: str = "public"
     created_at: datetime
     rating_avg: float | None = None
     rating_count: int = 0
@@ -59,11 +72,23 @@ class UserUpdate(BaseModel):
     avatar_url: str | None = None
     major: str | None = Field(None, max_length=120)
     school_year: str | None = Field(None, max_length=40)
+    avatar_visibility: str | None = Field(None, pattern="^(public|wsu|hidden)$")
+    bio_visibility: str | None = Field(None, pattern="^(public|wsu|hidden)$")
+    major_visibility: str | None = Field(None, pattern="^(public|wsu|hidden)$")
+    school_year_visibility: str | None = Field(None, pattern="^(public|wsu|hidden)$")
+    notify_messages: bool | None = None
+    notify_offers: bool | None = None
+    notify_reviews: bool | None = None
+    notify_saved_searches: bool | None = None
+    notify_browser: bool | None = None
 
 
 class RatingIn(BaseModel):
     listing_id: int
     stars: int = Field(ge=1, le=5)
+    communication: int = Field(ge=1, le=5)
+    accuracy: int = Field(ge=1, le=5)
+    reliability: int = Field(ge=1, le=5)
     comment: str = Field("", max_length=1000)
 
 
@@ -72,6 +97,9 @@ class RatingOut(ORM):
     rater_id: int
     listing_id: int
     stars: int
+    communication: int | None = None
+    accuracy: int | None = None
+    reliability: int | None = None
     comment: str
     created_at: datetime
     rater_name: str | None = None
@@ -246,6 +274,11 @@ class OfferIn(BaseModel):
     message: str = Field("", max_length=1000)
 
 
+class CounterOfferIn(BaseModel):
+    amount: float = Field(gt=0, le=100000)
+    message: str = Field("", max_length=1000)
+
+
 class OfferOut(ORM):
     id: int
     listing_id: int
@@ -253,7 +286,10 @@ class OfferOut(ORM):
     seller_id: int
     amount: float | None
     message: str
+    last_offered_by: str
+    counter_count: int
     status: OfferStatus
+    expires_at: datetime | None = None
     buyer_confirmed: bool
     seller_confirmed: bool
     created_at: datetime
