@@ -217,7 +217,7 @@ export default function Home() {
                 <Link className="hero-sell-link" to={user ? '/sell' : '/register'}>List an item</Link>
               </div>
               <div className="hero-trust" aria-label="Marketplace benefits">
-                <span><CheckIcon size={14} /> WSU email access</span><span><CheckIcon size={14} /> Campus pickup</span><span><CheckIcon size={14} /> Zero seller fees</span>
+                <span><CheckIcon size={14} /> WSU email access</span><span><CheckIcon size={14} /> Campus pickup</span><span><CheckIcon size={14} /> Zero seller fees</span><span><CheckIcon size={14} /> Direct messaging</span>
               </div>
             </div>
 
