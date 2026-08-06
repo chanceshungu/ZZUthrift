@@ -13,6 +13,7 @@ export function CodeFlow({ register }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [debugCode, setDebugCode] = useState('')
   const [busy, setBusy] = useState(false)
 
   const requestCode = async (e) => {
@@ -23,8 +24,9 @@ export function CodeFlow({ register }) {
       const body = { email }
       if (register) body.name = name
       const res = await api('/auth/request-code', { method: 'POST', body })
+      setDebugCode(res.debug_code || '')
       setNotice(res.debug_code
-        ? `Dev mode: your code is ${res.debug_code} (also printed in the API console).`
+        ? 'Use this development code to continue.'
         : `We emailed a 6-digit code to ${email}. It expires in 10 minutes.`)
       setStep('code')
     } catch (err) {
@@ -81,6 +83,7 @@ export function CodeFlow({ register }) {
         ) : (
           <form className="form" onSubmit={verify}>
             {notice && <p className="hint">{notice}</p>}
+            {debugCode && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong><small>No email is needed while running locally.</small></div>}
             <div className="field">
               <label htmlFor="code">6-digit code</label>
               <input id="code" value={code} onChange={e => setCode(e.target.value)}
@@ -92,7 +95,7 @@ export function CodeFlow({ register }) {
               {busy ? 'Checking…' : 'Sign in'}
             </button>
             <button type="button" className="btn btn-ghost btn-block"
-              onClick={() => { setStep('email'); setCode('') }}>
+              onClick={() => { setStep('email'); setCode(''); setDebugCode('') }}>
               Use a different email
             </button>
           </form>

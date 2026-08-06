@@ -21,7 +21,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://zzu:gocougs@db:5432/zzu_thrift
       CORS_ORIGINS: http://localhost:5173
-      DEBUG: "true"          # login codes returned in API response; flip off in prod
+      ZZU_DEBUG: "true"      # login codes returned in API response; flip off in prod
       JWT_SECRET: change-me-in-prod
       AUTO_CREATE_SCHEMA: "false"
       # STORAGE_BACKEND: s3  # + S3_* vars to move images off local disk

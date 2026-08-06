@@ -27,12 +27,18 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .models import AuthSession, User
 
+ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-me")
 JWT_ALG = "HS256"
 ACCESS_TOKEN_TTL_MINUTES = 15
 REFRESH_TOKEN_TTL_DAYS = 30
 CODE_TTL_MINUTES = 10
-DEBUG = os.getenv("DEBUG", "true").lower() == "true"
+DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true").lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
+}
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
@@ -54,7 +60,7 @@ def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
 
 
 def validate_production_config() -> None:
-    if os.getenv("ENVIRONMENT", "development").lower() != "production":
+    if ENVIRONMENT != "production":
         return
     if DEBUG:
         raise RuntimeError("DEBUG must be false in production")
