@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import { ChevronLeftIcon, HeartIcon, ShareIcon } from '../icons'
 import { CATEGORIES, CONDITION_LABEL, ListingCard, Pennant, Price, STATUS_LABEL, Stars } from '../components/shared'
 import { track } from '../telemetry'
+import { rememberListing } from '../discovery'
 
 export default function ListingDetail() {
   const { id } = useParams()
@@ -36,6 +37,7 @@ export default function ListingDetail() {
     api(`/listings/${id}`)
       .then(l => {
         setListing(l)
+        rememberListing(l)
         document.title = `${l.title} — ZZU Thrift`
         const description = document.querySelector('meta[name="description"]')
         if (description) description.content = l.description?.slice(0, 155) || `${l.title} on ZZU Thrift`
@@ -240,8 +242,9 @@ export default function ListingDetail() {
                 {seller.avatar_url ? <img src={imgUrl(seller.avatar_url)} alt="" /> : seller.name[0]}
               </span>
               <span>
-                <strong>{seller.name}</strong><br />
+                <strong>{seller.name}</strong>{seller.verified_wsu && <span className="verified-badge">✓ Verified Coug</span>}<br />
                 <Stars avg={seller.rating_avg} count={seller.rating_count} />
+                <span className="seller-stats">{seller.response_time_label || 'New seller'} · {seller.completed_sales || 0} completed</span>
               </span>
             </Link>
           )}

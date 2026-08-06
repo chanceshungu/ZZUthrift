@@ -36,13 +36,52 @@ test('student can register and publish a structured listing', async ({ page }) =
   await page.getByLabel('Description').fill(listing.description)
   await page.getByLabel('Category').selectOption('textbooks')
   await page.getByLabel('Price (USD)').fill('25')
+  await page.getByRole('button', { name: 'Continue to details' }).click()
   await page.getByLabel('Condition').selectOption('good')
   await page.getByLabel('Course code').fill('CPTS 121')
-  await page.getByLabel('Preferred meetup area').fill('CUB')
-  await page.getByLabel('Open to offers').check()
+  await page.getByLabel('Campus meetup area').fill('CUB')
+  await page.getByRole('button', { name: 'Continue to photos' }).click()
+  await page.getByRole('button', { name: 'Preview listing' }).click()
+  await expect(page.getByRole('heading', { name: 'Ready for the marketplace?' })).toBeVisible()
   await page.getByRole('button', { name: 'Publish listing' }).click()
 
   await expect(page).toHaveURL(/\/listing\/1$/)
   await expect(page.getByRole('heading', { name: listing.title })).toBeVisible()
   await expect(page.locator('.listing-facts')).toContainText('CPTS 121')
+})
+
+test('mobile browsing supports suggestions, category routes, and campus filters', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const listing = {
+    id: 11, owner_id: 2, title: 'Crimson game day hoodie', description: 'Like new',
+    category: 'clothes', listing_type: 'sell', status: 'available', price: 22,
+    created_at: new Date().toISOString(), expires_at: null, sold_to_user_id: null,
+    images: [], owner: { id: 2, name: 'Avery Chen', bio: '', avatar_url: null, created_at: new Date().toISOString() },
+    is_favorited: false, condition: 'like_new', course_code: null, isbn: null,
+    brand: null, size: 'M', pickup_area: 'Chinook Student Center', negotiable: true,
+  }
+
+  await page.route('http://localhost:8000/**', async route => {
+    const url = new URL(route.request().url())
+    const body = url.pathname === '/listings' ? [listing] : listing
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  })
+
+  await page.goto('/')
+  await page.getByLabel('Search listings').fill('hoodie')
+  await expect(page.getByRole('option', { name: /Crimson game day hoodie/ })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Clothes' }).click()
+  await expect(page).toHaveURL(/\/category\/clothes/)
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
+  await page.getByLabel('Campus pickup').selectOption('Chinook')
+  await expect(page).toHaveURL(/pickup_area=Chinook/)
+  await page.getByRole('button', { name: /Show 1 listings/ }).click()
+  await expect(page.getByRole('heading', { name: 'Filters' })).not.toBeVisible()
+  await expect(page.locator('.floating-sell')).toBeVisible()
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Filters' }).click()
+  await expect(page.getByLabel('Campus pickup')).toHaveValue('Chinook')
 })

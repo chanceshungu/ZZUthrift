@@ -9,6 +9,7 @@ export default function Activity() {
   const [searches, setSearches] = useState([])
   const [offers, setOffers] = useState([])
   const [error, setError] = useState('')
+  const [browserAlerts, setBrowserAlerts] = useState(() => window.Notification?.permission || 'unsupported')
 
   const load = () => {
     setError('')
@@ -39,6 +40,7 @@ export default function Activity() {
   return (
     <div className="container page">
       <h1 className="page-title">Activity</h1>
+      <div className="notification-setting panel"><div><strong>Browser message alerts</strong><p className="hint">Email alerts remain active for saved searches and important account events.</p></div>{browserAlerts === 'granted' ? <span className="verified-badge">✓ Enabled</span> : browserAlerts !== 'unsupported' && <button className="btn btn-ghost" onClick={async () => setBrowserAlerts(await window.Notification.requestPermission())}>Enable alerts</button>}</div>
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
       <h2 className="section-label">Alerts</h2>

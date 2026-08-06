@@ -35,6 +35,9 @@ function useUnread() {
 
   useEffect(() => onRealtime(evt => {
     if (typeof evt.unread === 'number') setUnread(evt.unread)
+    if (evt.type === 'message' && window.Notification?.permission === 'granted' && document.visibilityState !== 'visible') {
+      new window.Notification('New ZZU Thrift message', { body: 'A Coug replied about a listing.', icon: '/brand/wsu-mark.svg' })
+    }
   }), [])
 
   useEffect(() => {
@@ -125,14 +128,34 @@ function TopNav() {
   const unread = useUnread()
   const [params] = useSearchParams()
   const [q, setQ] = useState(params.get('q') || '')
+  const [suggestions, setSuggestions] = useState([])
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const navigate = useNavigate()
   const location = useLocation()
 
-  useEffect(() => { setQ(location.pathname === '/' ? (params.get('q') || '') : '') }, [location.pathname])
+  useEffect(() => { setQ(location.pathname === '/' ? (params.get('q') || '') : '') }, [location.pathname, params.get('q')])
+
+  useEffect(() => {
+    const term = q.trim()
+    if (term.length < 2) { setSuggestions([]); return }
+    const timer = setTimeout(() => {
+      api(`/listings?q=${encodeURIComponent(term)}&limit=5`)
+        .then(items => { setSuggestions(items); setSuggestionsOpen(true) })
+        .catch(() => setSuggestions([]))
+    }, 220)
+    return () => clearTimeout(timer)
+  }, [q])
 
   const submitSearch = (e) => {
     e.preventDefault()
+    setSuggestionsOpen(false)
     navigate(q ? `/?q=${encodeURIComponent(q)}` : '/')
+  }
+
+  const chooseSuggestion = (listing) => {
+    setQ(listing.title)
+    setSuggestionsOpen(false)
+    navigate(`/listing/${listing.id}`)
   }
 
   return (
@@ -143,14 +166,36 @@ function TopNav() {
           <span className="nav-link-desktop"><span className="zzu">ZZU</span> Thrift</span>
         </Link>
 
-        <form className="nav-search" onSubmit={submitSearch} role="search">
+        <form className="nav-search" onSubmit={submitSearch} role="search"
+          onFocus={() => suggestions.length && setSuggestionsOpen(true)}
+          onBlur={() => setTimeout(() => setSuggestionsOpen(false), 120)}>
           <SearchIcon size={17} className="nav-search-icon" />
           <input
             value={q}
             onChange={e => setQ(e.target.value)}
             placeholder="Search ZZU Thrift"
             aria-label="Search listings"
+            autoComplete="off"
+            aria-autocomplete="list"
+            aria-expanded={suggestionsOpen}
+            aria-controls="search-suggestions"
+            onKeyDown={event => { if (event.key === 'Escape') setSuggestionsOpen(false) }}
           />
+          {suggestionsOpen && suggestions.length > 0 && (
+            <div className="search-suggestions" id="search-suggestions" role="listbox">
+              <span className="suggestion-label">Suggested listings</span>
+              {suggestions.map(listing => (
+                <button key={listing.id} type="button" role="option" onMouseDown={event => event.preventDefault()}
+                  onClick={() => chooseSuggestion(listing)}>
+                  <span>{listing.title}</span>
+                  <small>{listing.pickup_area || 'Campus meetup'} · {listing.listing_type === 'sell'
+                    ? `$${Number(listing.price).toFixed(Number(listing.price) % 1 ? 2 : 0)}`
+                    : listing.listing_type}</small>
+                </button>
+              ))}
+              <button type="submit" className="suggestion-all">See all results for “{q.trim()}”</button>
+            </div>
+          )}
         </form>
 
         <ProfileMenu unread={unread} />
@@ -179,11 +224,17 @@ function BottomNav() {
     <nav className="bottom-nav" aria-label="Primary">
       {item('/', 'Home', HomeIcon)}
       {item('/wanted', 'Explore', CompassIcon)}
-      {item('/sell', 'Create', PlusCircleIcon, true)}
       {item('/saved', 'Saved', BookmarkIcon, true)}
       {item(user ? `/profile/${user.id}` : '/login', 'Profile', UserIcon)}
     </nav>
   )
+}
+
+function FloatingSell() {
+  const { user } = useAuth()
+  const location = useLocation()
+  if (['/sell', '/login', '/register'].includes(location.pathname)) return null
+  return <Link className="floating-sell" to={user ? '/sell' : '/login'}><PlusCircleIcon size={22} /> Sell</Link>
 }
 
 function RequireAuth({ children }) {
@@ -231,6 +282,7 @@ export default function App() {
           <main id="main">
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/category/:category" element={<Home />} />
               <Route path="/wanted" element={<Wanted />} />
               <Route path="/legal" element={<Legal />} />
               <Route path="/listing/:id" element={<ListingDetail />} />
@@ -257,6 +309,7 @@ export default function App() {
             </div>
           </footer>
           <BottomNav />
+          <FloatingSell />
           <ToastHost />
           </ErrorBoundary>
         </BrowserRouter>
