@@ -21,6 +21,40 @@ ZZU Thrift is a campus marketplace for clothes, textbooks, technology, dorm item
 - SQLite and SQLAlchemy
 - WebSockets for live messaging
 
+## Open the latest code in Visual Studio Code
+
+The most recent security work is committed to GitHub on the
+`security-hardening-remaining-2026-10-27` branch. Until the security PR is
+reviewed and merged, **downloading the default `main` branch will omit those
+latest changes**.
+
+**Using Git on Windows (PowerShell):**
+
+```powershell
+git clone https://github.com/chanceshungu/ZZUthrfit.2.git
+cd ZZUthrfit.2
+git switch security-hardening-remaining-2026-10-27
+code .
+```
+
+The repository is private, so sign in to GitHub when prompted. If you already
+cloned it, run `git fetch origin` and then
+`git switch security-hardening-remaining-2026-10-27` (or
+`git pull --ff-only` if you are already on that branch).
+
+**Without Git:** Open the [security branch on GitHub](https://github.com/chanceshungu/ZZUthrfit.2/tree/security-hardening-remaining-2026-10-27), select **Code → Download ZIP**, extract it, then open the extracted folder with **File → Open Folder** in VS Code. ZIP downloads omit Git history; Git clone is recommended.
+
+VS Code includes a committed `.vscode/launch.json` for the FastAPI debugger
+and `.vscode/tasks.json` with frontend startup and backend/frontend check
+tasks. The tasks do not install anything automatically. After installing your
+dependencies **on your own computer**, press **F5** and choose **ZZU API:
+FastAPI (local)** to run the backend, then open **Terminal → Run Task → ZZU:
+frontend dev server** to run the React site. Open http://localhost:5173.
+
+If Python cannot find `uvicorn` or Node cannot find `vite`, follow the
+local dependency setup instructions below; nothing is installed by downloading
+the repository.
+
 ## Run locally
 
 You need Python 3.12 or newer and Node.js 20.19 or newer.
@@ -78,6 +112,6 @@ npm run test:e2e
 
 ## Production
 
-The local setup is intended for development. A production deployment needs hosted database and file storage, a secure JWT secret, email delivery, and `DEBUG=false`.
+The local setup is intended for development. A production deployment needs hosted database and file storage, a secure JWT secret, email delivery, and `ZZU_DEBUG=false`.
 
 Review [SECURITY.md](SECURITY.md) before deploying.
