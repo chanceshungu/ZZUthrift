@@ -58,9 +58,23 @@ def verify(
                 user.login_code_expires = None
             db.commit()
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
-    user.login_code_hash = None
-    user.login_code_expires = None
-    user.login_code_attempts = 0
+    # Consume the exact OTP hash in one conditional UPDATE. A concurrent
+    # verification request cannot reuse a code already consumed by another.
+    consumed = db.query(User).filter(
+        User.id == user.id,
+        User.login_code_hash == user.login_code_hash,
+        User.login_code_attempts < auth.MAX_CODE_ATTEMPTS,
+    ).update(
+        {
+            User.login_code_hash: None,
+            User.login_code_expires: None,
+            User.login_code_attempts: 0,
+        },
+        synchronize_session=False,
+    )
+    if consumed != 1:
+        db.rollback()
+        raise HTTPException(401, "That code is wrong or expired. Request a new one.")
     token, refresh_token = auth.create_session(user, db)
     db.commit()
     auth.set_refresh_cookie(response, refresh_token)
