@@ -46,7 +46,7 @@ def _public(user: User, db: Session, viewer: User | None = None) -> schemas.User
     )
     pub.rating_avg = round(avg, 1) if avg else None
     pub.rating_count = count
-    pub.verified_wsu = user.email.lower().endswith("@wsu.edu")
+    pub.verified_wsu = bool(user.email_verified_at) and user.email.lower().endswith("@wsu.edu")
     pub.completed_sales = (
         db.query(func.count(Listing.id))
         .filter(Listing.owner_id == user.id, Listing.status.in_([ListingStatus.sold, ListingStatus.traded]))
