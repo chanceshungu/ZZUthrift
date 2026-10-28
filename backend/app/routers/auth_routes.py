@@ -21,7 +21,7 @@ def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = De
     if not user:
         if not data.name or not data.name.strip():
             # Login attempt for an account that doesn't exist yet.
-            return {"ok": True, "message": f"If an account exists, a code was sent to {email}"}
+            return {"ok": True, "message": "If this address can sign in, a code will be sent."}
         user = User(email=email, name=data.name.strip())
         db.add(user)
     elif data.name and data.name.strip():
@@ -32,7 +32,7 @@ def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = De
     db.commit()
     auth.send_code_email(email, code)
 
-    resp = {"ok": True, "message": f"Code sent to {email}"}
+    resp = {"ok": True, "message": "If this address can sign in, a code will be sent."}
     if auth.DEBUG:
         resp["debug_code"] = code  # dev convenience; remove in production
     return resp
