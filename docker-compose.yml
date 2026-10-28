@@ -19,6 +19,7 @@ services:
   api:
     build: ./backend
     environment:
+      ENVIRONMENT: development   # local demo stack only; never use in production
       DATABASE_URL: postgresql+psycopg://zzu:gocougs@db:5432/zzu_thrift
       CORS_ORIGINS: http://localhost:5173
       ZZU_DEBUG: "true"      # login codes returned in API response; flip off in prod
