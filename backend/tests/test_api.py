@@ -18,7 +18,6 @@ from app.main import app
 
 @pytest.fixture(autouse=True)
 def clean_database():
-    auth._rate_buckets.clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
@@ -62,6 +61,47 @@ def create_listing(client: TestClient, token: str, **overrides):
     }
     payload.update(overrides)
     return client.post("/listings", headers=headers(token), json=payload)
+
+
+def test_shared_rate_limit_is_persisted_across_database_sessions(client: TestClient):
+    """Independent DB sessions consume the same quota, including rejected attempts."""
+    from fastapi import HTTPException
+    from app.database import SessionLocal
+    from app.models import RateLimitCounter
+
+    with SessionLocal() as first:
+        auth.enforce_rate_limit("test-ip:198.51.100.1", 2, 600, db=first)
+    with SessionLocal() as second:
+        auth.enforce_rate_limit("test-ip:198.51.100.1", 2, 600, db=second)
+    with SessionLocal() as third:
+        with pytest.raises(HTTPException) as error:
+            auth.enforce_rate_limit("test-ip:198.51.100.1", 2, 600, db=third)
+    assert error.value.status_code == 429
+    with SessionLocal() as db:
+        assert db.query(RateLimitCounter).one().count == 3
+
+
+def test_wsu_verified_label_requires_completed_email_challenge(client: TestClient):
+    from app.database import SessionLocal
+    from app.models import User
+
+    email = "pending.student@wsu.edu"
+    pending = client.post(
+        "/auth/request-code", json={"email": email, "name": "Pending Student"}
+    )
+    assert pending.status_code == 200
+    with SessionLocal() as db:
+        user_id = db.query(User).filter_by(email=email).one().id
+    before = client.get(f"/users/{user_id}")
+    assert before.status_code == 200
+    assert before.json()["verified_wsu"] is False
+
+    verified = client.post(
+        "/auth/verify", json={"email": email, "code": pending.json()["debug_code"]}
+    )
+    assert verified.status_code == 200
+    after = client.get(f"/users/{user_id}")
+    assert after.json()["verified_wsu"] is True
 
 
 def test_health(client: TestClient):
