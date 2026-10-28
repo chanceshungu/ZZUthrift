@@ -14,18 +14,19 @@ import hmac
 import os
 import secrets
 import smtplib
-import threading
 import time
-from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 
 import jwt
 from fastapi import Depends, HTTPException, Request, Response
+from sqlalchemy import case
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from .database import get_db
-from .models import AuthSession, User
+from .database import engine, get_db
+from .models import AuthSession, RateLimitCounter, User
 
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-me")
@@ -43,20 +44,40 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
 
-_rate_lock = threading.Lock()
-_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
-
-
 def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
-    """Small single-process limiter; use a shared limiter when scaling horizontally."""
-    now = time.monotonic()
-    with _rate_lock:
-        bucket = _rate_buckets[key]
-        while bucket and bucket[0] <= now - window_seconds:
-            bucket.popleft()
-        if len(bucket) >= limit:
-            raise HTTPException(429, "Too many attempts. Please wait and try again.")
-        bucket.append(now)
+    """Atomic, shared fixed-window limit; works across API workers on SQLite/Postgres.
+
+    Retains only an HMAC of the client key (not its email address or IP).
+    A database failure fails closed rather than silently disabling abuse controls.
+    """
+    if limit < 1 or window_seconds < 1:
+        raise ValueError("Rate-limit window and limit must be positive")
+    slot = int(time.time()) // window_seconds
+    digest = hmac.new(
+        JWT_SECRET.encode(), f"{window_seconds}:{key}".encode(), hashlib.sha256
+    ).hexdigest()
+    if engine.dialect.name == "postgresql":
+        insert = postgres_insert
+    elif engine.dialect.name == "sqlite":
+        insert = sqlite_insert
+    else:
+        raise RuntimeError("Shared rate limiter requires PostgreSQL or SQLite")
+    table = RateLimitCounter.__table__
+    statement = insert(table).values(key_hash=digest, window_id=slot, count=1)
+    statement = statement.on_conflict_do_update(
+        index_elements=[table.c.key_hash],
+        set_={
+            "window_id": slot,
+            "count": case(
+                (table.c.window_id == slot, table.c.count + 1),
+                else_=1,
+            ),
+        },
+    ).returning(table.c.count)
+    with engine.begin() as connection:
+        count = connection.execute(statement).scalar_one()
+    if count > limit:
+        raise HTTPException(429, "Too many attempts. Please wait and try again.")
 
 
 def validate_production_config() -> None:
