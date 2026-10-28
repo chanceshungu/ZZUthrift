@@ -28,23 +28,25 @@ OFFER_EXPIRY_HOURS = 48
 
 
 def _expire_offers(db: Session, user_id: int | None = None):
+    """Expire pending offers with conditional updates safe across requests."""
     scope = db.query(Offer).filter(Offer.status == OfferStatus.pending)
     if user_id is not None:
         scope = scope.filter((Offer.buyer_id == user_id) | (Offer.seller_id == user_id))
-    missing_expiry = scope.filter(Offer.expires_at.is_(None)).all()
-    if missing_expiry:
-        for offer in missing_expiry:
-            offer.expires_at = utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS)
-        db.commit()
-    query = scope.filter(
-        Offer.status == OfferStatus.pending,
-        Offer.expires_at.isnot(None),
-        Offer.expires_at < utcnow(),
+
+    # Existing legacy rows may lack an expiry. Initialize once in SQL so a
+    # competing request cannot overwrite an expiry set by another request.
+    missing_expiry = scope.filter(Offer.expires_at.is_(None)).update(
+        {Offer.expires_at: utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS)},
+        synchronize_session=False,
     )
-    expired = query.all()
-    if expired:
-        for offer in expired:
-            offer.status = OfferStatus.expired
+    expired = (
+        scope.filter(
+            Offer.expires_at.isnot(None),
+            Offer.expires_at < utcnow(),
+        )
+        .update({Offer.status: OfferStatus.expired}, synchronize_session=False)
+    )
+    if missing_expiry or expired:
         db.commit()
 
 
