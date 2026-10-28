@@ -328,6 +328,47 @@ def test_report_saved_search_notification_and_offer_permissions(client: TestClie
     assert accepted.json()["status"] == "accepted"
 
 
+def test_offer_confirmation_is_idempotent(client: TestClient):
+    buyer = register(client, "atomic.buyer@wsu.edu")
+    seller = register(client, "atomic.seller@wsu.edu")
+    listing_id = create_listing(client, seller).json()["id"]
+    offer = client.post(
+        "/offers",
+        headers=headers(buyer),
+        json={"listing_id": listing_id, "amount": 15},
+    )
+    assert offer.status_code == 201
+    offer_id = offer.json()["id"]
+
+    accepted = client.post(f"/offers/{offer_id}/accept", headers=headers(seller))
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+
+    buyer_confirm = client.post(f"/offers/{offer_id}/confirm", headers=headers(buyer))
+    assert buyer_confirm.status_code == 200
+    assert buyer_confirm.json()["buyer_confirmed"] is True
+    assert buyer_confirm.json()["status"] == "accepted"
+    repeat = client.post(f"/offers/{offer_id}/confirm", headers=headers(buyer))
+    assert repeat.status_code == 200
+    assert repeat.json()["status"] == "accepted"
+
+    seller_confirm = client.post(f"/offers/{offer_id}/confirm", headers=headers(seller))
+    assert seller_confirm.status_code == 200
+    assert seller_confirm.json()["status"] == "completed"
+    again = client.post(f"/offers/{offer_id}/confirm", headers=headers(seller))
+    assert again.status_code == 200
+    assert again.json()["status"] == "completed"
+
+    listing = client.get(f"/listings/{listing_id}").json()
+    assert listing["status"] == "sold"
+
+    from app.database import SessionLocal
+    from app.models import ProductEvent
+
+    with SessionLocal() as db:
+        assert db.query(ProductEvent).filter_by(name="transaction").count() == 1
+
+
 def test_refresh_rotation_and_logout_revocation(client: TestClient):
     response = client.post(
         "/auth/request-code", json={"email": "session@wsu.edu", "name": "Session Coug"}
