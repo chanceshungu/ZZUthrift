@@ -255,9 +255,15 @@ def test_completed_buyer_can_leave_detailed_review(client: TestClient):
 
 
 def test_login_does_not_reveal_unknown_account(client: TestClient):
-    response = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
-    assert response.status_code == 200
-    assert "exists" in response.json()["message"]
+    known = client.post(
+        "/auth/request-code",
+        json={"email": "known@wsu.edu", "name": "Known User"},
+    )
+    unknown = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
+    assert known.status_code == unknown.status_code == 200
+    assert known.json()["message"] == unknown.json()["message"]
+    assert "known@" not in known.json()["message"]
+    assert "unknown@" not in unknown.json()["message"]
 
 
 def test_login_code_locks_after_five_wrong_attempts(client: TestClient):
