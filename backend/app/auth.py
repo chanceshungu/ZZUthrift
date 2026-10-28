@@ -94,7 +94,9 @@ def validate_production_config() -> None:
     if ENVIRONMENT != "production":
         return
     if DEBUG:
-        raise RuntimeError("DEBUG must be false in production")
+        raise RuntimeError("ZZU_DEBUG must be false in production")
+    if ALLOWED_DOMAIN != "wsu.edu":
+        raise RuntimeError("Production must only accept the wsu.edu email domain")
     if JWT_SECRET in {"dev-secret-change-me", "change-me-in-prod"} or len(JWT_SECRET) < 32:
         raise RuntimeError("JWT_SECRET must be a unique value of at least 32 characters")
     if not os.getenv("SMTP_HOST"):
