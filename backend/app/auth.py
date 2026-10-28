@@ -44,7 +44,9 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
 
-def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
+def enforce_rate_limit(
+    key: str, limit: int, window_seconds: int, db: Session | None = None
+) -> None:
     """Atomic, shared fixed-window limit; works across API workers on SQLite/Postgres.
 
     Retains only an HMAC of the client key (not its email address or IP).
@@ -74,8 +76,12 @@ def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
             ),
         },
     ).returning(table.c.count)
-    with engine.begin() as connection:
-        count = connection.execute(statement).scalar_one()
+    if db is not None:
+        count = db.execute(statement).scalar_one()
+        db.commit()  # Persist the attempt even if the handler later rejects the request.
+    else:
+        with engine.begin() as connection:
+            count = connection.execute(statement).scalar_one()
     if count > limit:
         raise HTTPException(429, "Too many attempts. Please wait and try again.")
 
