@@ -143,7 +143,7 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
             avg, count = ratings.get(listing.owner_id, (None, 0))
             pub.rating_avg = round(avg, 1) if avg else None
             pub.rating_count = count
-            pub.verified_wsu = listing.owner.email.lower().endswith("@wsu.edu")
+            pub.verified_wsu = bool(listing.owner.email_verified_at) and listing.owner.email.lower().endswith("@wsu.edu")
             pub.completed_sales = completed.get(listing.owner_id, 0)
             pub.response_time_label = response_label(listing.owner_id)
             out.owner = apply_profile_privacy(pub, listing.owner, viewer)

@@ -146,7 +146,7 @@ def start_conversation(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    enforce_rate_limit(f"message:{user.id}", 30, 60)
+    enforce_rate_limit(f"message:{user.id}", 30, 60, db=db)
     ensure_allowed_text(data.body)
     listing = db.get(Listing, data.listing_id)
     if not listing:
@@ -247,7 +247,7 @@ def send_message(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    enforce_rate_limit(f"message:{user.id}", 30, 60)
+    enforce_rate_limit(f"message:{user.id}", 30, 60, db=db)
     ensure_allowed_text(data.body)
     convo = db.get(Conversation, convo_id)
     if not convo or user.id not in (convo.buyer_id, convo.seller_id):

@@ -18,7 +18,6 @@ from app.main import app
 
 @pytest.fixture(autouse=True)
 def clean_database():
-    auth._rate_buckets.clear()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     yield
@@ -62,6 +61,93 @@ def create_listing(client: TestClient, token: str, **overrides):
     }
     payload.update(overrides)
     return client.post("/listings", headers=headers(token), json=payload)
+
+
+def test_login_code_cannot_be_replayed(client: TestClient):
+    issued = client.post(
+        "/auth/request-code",
+        json={"email": "once@wsu.edu", "name": "One Time"},
+    )
+    assert issued.status_code == 200
+    payload = {"email": "once@wsu.edu", "code": issued.json()["debug_code"]}
+    assert client.post("/auth/verify", json=payload).status_code == 200
+    assert client.post("/auth/verify", json=payload).status_code == 401
+
+
+def test_profile_edit_cannot_claim_arbitrary_avatar_url(client: TestClient):
+    token = register(client, "avatar.guard@wsu.edu")
+    invalid = client.patch(
+        "/users/me",
+        headers=headers(token),
+        json={"avatar_url": "/uploads/unowned-listing.webp"},
+    )
+    assert invalid.status_code == 400
+    profile = client.get("/auth/me", headers=headers(token))
+    assert profile.status_code == 200
+    assert profile.json()["avatar_url"] is None
+
+
+def test_shared_rate_limit_is_persisted_across_database_sessions(client: TestClient):
+    """Independent DB sessions consume the same quota, including rejected attempts."""
+    from fastapi import HTTPException
+    from app.database import SessionLocal
+    from app.models import RateLimitCounter
+
+    with SessionLocal() as first:
+        auth.enforce_rate_limit("test-ip:198.51.100.1", 2, 600, db=first)
+    with SessionLocal() as second:
+        auth.enforce_rate_limit("test-ip:198.51.100.1", 2, 600, db=second)
+    with SessionLocal() as third:
+        with pytest.raises(HTTPException) as error:
+            auth.enforce_rate_limit("test-ip:198.51.100.1", 2, 600, db=third)
+    assert error.value.status_code == 429
+    with SessionLocal() as db:
+        assert db.query(RateLimitCounter).one().count == 3
+
+
+def test_rate_limit_is_atomic_across_parallel_sessions(client: TestClient):
+    """A burst across threads must not grant more than the global quota."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi import HTTPException
+
+    from app.database import SessionLocal
+
+    def one_request(_):
+        with SessionLocal() as db:
+            try:
+                auth.enforce_rate_limit("parallel-ip:203.0.113.1", 1, 600, db=db)
+                return 200
+            except HTTPException as exc:
+                return exc.status_code
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(one_request, range(6)))
+    assert results.count(200) == 1
+    assert results.count(429) == 5
+
+
+def test_wsu_verified_label_requires_completed_email_challenge(client: TestClient):
+    from app.database import SessionLocal
+    from app.models import User
+
+    email = "pending.student@wsu.edu"
+    pending = client.post(
+        "/auth/request-code", json={"email": email, "name": "Pending Student"}
+    )
+    assert pending.status_code == 200
+    with SessionLocal() as db:
+        user_id = db.query(User).filter_by(email=email).one().id
+    before = client.get(f"/users/{user_id}")
+    assert before.status_code == 200
+    assert before.json()["verified_wsu"] is False
+
+    verified = client.post(
+        "/auth/verify", json={"email": email, "code": pending.json()["debug_code"]}
+    )
+    assert verified.status_code == 200
+    after = client.get(f"/users/{user_id}")
+    assert after.json()["verified_wsu"] is True
 
 
 def test_health(client: TestClient):
@@ -215,9 +301,15 @@ def test_completed_buyer_can_leave_detailed_review(client: TestClient):
 
 
 def test_login_does_not_reveal_unknown_account(client: TestClient):
-    response = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
-    assert response.status_code == 200
-    assert "exists" in response.json()["message"]
+    known = client.post(
+        "/auth/request-code",
+        json={"email": "known@wsu.edu", "name": "Known User"},
+    )
+    unknown = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
+    assert known.status_code == unknown.status_code == 200
+    assert known.json()["message"] == unknown.json()["message"]
+    assert "known@" not in known.json()["message"]
+    assert "unknown@" not in unknown.json()["message"]
 
 
 def test_login_code_locks_after_five_wrong_attempts(client: TestClient):
@@ -367,6 +459,32 @@ def test_offer_confirmation_is_idempotent(client: TestClient):
 
     with SessionLocal() as db:
         assert db.query(ProductEvent).filter_by(name="transaction").count() == 1
+
+
+def test_expiration_sweep_does_not_change_accepted_offers(client: TestClient):
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models import Offer, utcnow
+
+    buyer = register(client, "expiry.buyer@wsu.edu")
+    seller = register(client, "expiry.seller@wsu.edu")
+    listing_id = create_listing(client, seller).json()["id"]
+    response = client.post(
+        "/offers",
+        headers=headers(buyer),
+        json={"listing_id": listing_id, "amount": 10},
+    )
+    assert response.status_code == 201
+    offer_id = response.json()["id"]
+    assert client.post(f"/offers/{offer_id}/accept", headers=headers(seller)).status_code == 200
+    with SessionLocal() as db:
+        offer = db.get(Offer, offer_id)
+        offer.expires_at = utcnow() - timedelta(hours=1)
+        db.commit()
+    offers = client.get("/offers", headers=headers(buyer))
+    assert offers.status_code == 200
+    assert next(o for o in offers.json() if o["id"] == offer_id)["status"] == "accepted"
 
 
 def test_refresh_rotation_and_logout_revocation(client: TestClient):

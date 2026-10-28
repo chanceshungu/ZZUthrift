@@ -61,7 +61,7 @@ class UserPublic(ORM):
     created_at: datetime
     rating_avg: float | None = None
     rating_count: int = 0
-    verified_wsu: bool = True
+    verified_wsu: bool = False
     completed_sales: int = 0
     response_time_label: str = "New seller"
 
