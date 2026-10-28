@@ -12,8 +12,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = Depends(get_db)):
     email = data.email.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
-    auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600)
-    auth.enforce_rate_limit(f"otp-email:{email}", 4, 600)
+    auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600, db=db)
+    auth.enforce_rate_limit(f"otp-email:{email}", 4, 600, db=db)
     if not auth.is_wsu_email(email):
         raise HTTPException(403, "ZZU Thrift is Cougs-only. Use your @wsu.edu email.")
 
@@ -47,8 +47,8 @@ def verify(
 ):
     email = data.email.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
-    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600)
-    auth.enforce_rate_limit(f"verify-email:{email}", 8, 600)
+    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600, db=db)
+    auth.enforce_rate_limit(f"verify-email:{email}", 8, 600, db=db)
     user = db.query(User).filter(User.email == email).first()
     if not user or not auth.check_login_code(user, data.code.strip()):
         if user:
