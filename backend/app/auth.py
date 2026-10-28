@@ -54,7 +54,8 @@ def enforce_rate_limit(
     """
     if limit < 1 or window_seconds < 1:
         raise ValueError("Rate-limit window and limit must be positive")
-    slot = int(time.time()) // window_seconds
+    now_seconds = int(time.time())
+    slot = now_seconds // window_seconds
     digest = hmac.new(
         JWT_SECRET.encode(), f"{window_seconds}:{key}".encode(), hashlib.sha256
     ).hexdigest()
@@ -65,11 +66,14 @@ def enforce_rate_limit(
     else:
         raise RuntimeError("Shared rate limiter requires PostgreSQL or SQLite")
     table = RateLimitCounter.__table__
-    statement = insert(table).values(key_hash=digest, window_id=slot, count=1)
+    statement = insert(table).values(
+        key_hash=digest, window_id=slot, count=1, last_used_at=now_seconds
+    )
     statement = statement.on_conflict_do_update(
         index_elements=[table.c.key_hash],
         set_={
             "window_id": slot,
+            "last_used_at": now_seconds,
             "count": case(
                 (table.c.window_id == slot, table.c.count + 1),
                 else_=1,
@@ -95,6 +99,15 @@ def validate_production_config() -> None:
         raise RuntimeError("JWT_SECRET must be a unique value of at least 32 characters")
     if not os.getenv("SMTP_HOST"):
         raise RuntimeError("SMTP_HOST is required in production")
+    if not os.getenv("DATABASE_URL", "").startswith("postgresql"):
+        raise RuntimeError("Production requires a PostgreSQL DATABASE_URL")
+    if os.getenv("STORAGE_BACKEND") != "s3":
+        raise RuntimeError("Production requires durable S3-compatible storage")
+    if not os.getenv("S3_BUCKET") or not os.getenv("S3_PUBLIC_BASE_URL", "").startswith("https://"):
+        raise RuntimeError("Production requires S3_BUCKET and an HTTPS S3_PUBLIC_BASE_URL")
+    allowed_origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "").split(",")]
+    if not allowed_origins or any(not item.startswith("https://") or "*" in item for item in allowed_origins):
+        raise RuntimeError("Production CORS_ORIGINS must contain exact HTTPS origins")
 
 
 def is_wsu_email(email: str) -> bool:
@@ -153,7 +166,7 @@ def send_code_email(to_email: str, code: str) -> None:
 def send_notification_email(to_email: str, subject: str, body: str) -> None:
     """Deliver an alert when SMTP is configured; in-app alerts remain the source of truth."""
     host = os.getenv("SMTP_HOST")
-    if not host:
+    if not host or not is_wsu_email(to_email):
         return
     # Bound background notifications independently from login-code requests.
     # This is a per-process safeguard, not a substitute for provider-level limits.
