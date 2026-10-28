@@ -80,6 +80,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     name: Mapped[str] = mapped_column(String(120))
     bio: Mapped[str] = mapped_column(Text, default="")
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -347,3 +348,4 @@ class RateLimitCounter(Base):
     key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     window_id: Mapped[int] = mapped_column(Integer, nullable=False)
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_used_at: Mapped[int] = mapped_column(Integer, nullable=False)
