@@ -24,5 +24,8 @@ jobs:
         run: |
           python3 -m json.tool frontend/package.json > /dev/null
           python3 -m json.tool frontend/vercel.json > /dev/null
+          python3 -m json.tool .vscode/extensions.json > /dev/null
+          python3 -m json.tool .vscode/launch.json > /dev/null
+          python3 -m json.tool .vscode/tasks.json > /dev/null
       - name: Check Vite config JavaScript syntax
         run: node --check frontend/vite.config.js
