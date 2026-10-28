@@ -1,15 +1,20 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from .. import auth, schemas
 from ..database import get_db
-from ..models import AuthSession, User
+from ..models import AuthSession, User, utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/request-code")
-def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = Depends(get_db)):
+def request_code(
+    data: schemas.RequestCodeIn,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     email = data.email.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
     auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600, db=db)
@@ -30,7 +35,7 @@ def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = De
 
     code = auth.issue_login_code(user)
     db.commit()
-    auth.send_code_email(email, code)
+    background_tasks.add_task(auth.send_code_email, email, code)
 
     resp = {"ok": True, "message": "If this address can sign in, a code will be sent."}
     if auth.DEBUG:
@@ -69,6 +74,7 @@ def verify(
             User.login_code_hash: None,
             User.login_code_expires: None,
             User.login_code_attempts: 0,
+            User.email_verified_at: utcnow(),
         },
         synchronize_session=False,
     )
