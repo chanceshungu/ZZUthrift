@@ -1,19 +1,25 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from sqlalchemy import case
 from sqlalchemy.orm import Session
 
 from .. import auth, schemas
 from ..database import get_db
-from ..models import AuthSession, User
+from ..models import AuthSession, User, utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/request-code")
-def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = Depends(get_db)):
+def request_code(
+    data: schemas.RequestCodeIn,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     email = data.email.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
-    auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600)
-    auth.enforce_rate_limit(f"otp-email:{email}", 4, 600)
+    auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600, db=db)
+    auth.enforce_rate_limit(f"otp-email:{email}", 4, 600, db=db)
     if not auth.is_wsu_email(email):
         raise HTTPException(403, "ZZU Thrift is Cougs-only. Use your @wsu.edu email.")
 
@@ -30,7 +36,7 @@ def request_code(data: schemas.RequestCodeIn, request: Request, db: Session = De
 
     code = auth.issue_login_code(user)
     db.commit()
-    auth.send_code_email(email, code)
+    background_tasks.add_task(auth.send_code_email, email, code)
 
     resp = {"ok": True, "message": "If this address can sign in, a code will be sent."}
     if auth.DEBUG:
@@ -47,15 +53,29 @@ def verify(
 ):
     email = data.email.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
-    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600)
-    auth.enforce_rate_limit(f"verify-email:{email}", 8, 600)
+    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600, db=db)
+    auth.enforce_rate_limit(f"verify-email:{email}", 8, 600, db=db)
     user = db.query(User).filter(User.email == email).first()
     if not user or not auth.check_login_code(user, data.code.strip()):
-        if user:
-            user.login_code_attempts += 1
-            if user.login_code_attempts >= auth.MAX_CODE_ATTEMPTS:
-                user.login_code_hash = None
-                user.login_code_expires = None
+        if user and user.login_code_hash:
+            # Count failed OTP attempts atomically, even under concurrent requests.
+            next_attempt = User.login_code_attempts + 1
+            locked_out = next_attempt >= auth.MAX_CODE_ATTEMPTS
+            db.query(User).filter(
+                User.id == user.id,
+                User.login_code_hash == user.login_code_hash,
+            ).update(
+                {
+                    User.login_code_attempts: next_attempt,
+                    User.login_code_hash: case(
+                        (locked_out, None), else_=User.login_code_hash
+                    ),
+                    User.login_code_expires: case(
+                        (locked_out, None), else_=User.login_code_expires
+                    ),
+                },
+                synchronize_session=False,
+            )
             db.commit()
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
     # Consume the exact OTP hash in one conditional UPDATE. A concurrent
@@ -64,11 +84,13 @@ def verify(
         User.id == user.id,
         User.login_code_hash == user.login_code_hash,
         User.login_code_attempts < auth.MAX_CODE_ATTEMPTS,
+        User.login_code_expires >= utcnow(),
     ).update(
         {
             User.login_code_hash: None,
             User.login_code_expires: None,
             User.login_code_attempts: 0,
+            User.email_verified_at: utcnow(),
         },
         synchronize_session=False,
     )

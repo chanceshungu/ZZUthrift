@@ -1,6 +1,9 @@
 def apply_profile_privacy(public_user, user, viewer=None):
     """Remove profile fields the current viewer is not allowed to see."""
 
+    # Derive this badge from a completed WSU email challenge for every user card.
+    public_user.verified_wsu = bool(user.email_verified_at) and user.email.lower().endswith("@wsu.edu")
+
     is_owner = viewer is not None and viewer.id == user.id
     is_wsu = viewer is not None and viewer.email.lower().endswith("@wsu.edu")
 

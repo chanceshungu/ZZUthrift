@@ -12,3 +12,14 @@ frontend/dist/
 .ruff_cache/
 test-results/
 playwright-report/
+
+# Keep local configuration, test databases, and editor state out of Git
+.env.*
+!.env.example
+backend/test_zzu_thrift.db
+backend/test_uploads/
+*.sqlite
+*.sqlite3
+.vscode/settings.json
+.vscode/*.code-workspace
+.DS_Store

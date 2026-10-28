@@ -14,18 +14,19 @@ import hmac
 import os
 import secrets
 import smtplib
-import threading
 import time
-from collections import defaultdict, deque
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 
 import jwt
 from fastapi import Depends, HTTPException, Request, Response
+from sqlalchemy import case
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from .database import get_db
-from .models import AuthSession, User
+from .database import engine, get_db
+from .models import AuthSession, RateLimitCounter, User
 
 ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-me")
@@ -43,31 +44,72 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
 
-_rate_lock = threading.Lock()
-_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+def enforce_rate_limit(
+    key: str, limit: int, window_seconds: int, db: Session | None = None
+) -> None:
+    """Atomic, shared fixed-window limit; works across API workers on SQLite/Postgres.
 
-
-def enforce_rate_limit(key: str, limit: int, window_seconds: int) -> None:
-    """Small single-process limiter; use a shared limiter when scaling horizontally."""
-    now = time.monotonic()
-    with _rate_lock:
-        bucket = _rate_buckets[key]
-        while bucket and bucket[0] <= now - window_seconds:
-            bucket.popleft()
-        if len(bucket) >= limit:
-            raise HTTPException(429, "Too many attempts. Please wait and try again.")
-        bucket.append(now)
+    Retains only an HMAC of the client key (not its email address or IP).
+    A database failure fails closed rather than silently disabling abuse controls.
+    """
+    if limit < 1 or window_seconds < 1:
+        raise ValueError("Rate-limit window and limit must be positive")
+    now_seconds = int(time.time())
+    slot = now_seconds // window_seconds
+    digest = hmac.new(
+        JWT_SECRET.encode(), f"{window_seconds}:{key}".encode(), hashlib.sha256
+    ).hexdigest()
+    if engine.dialect.name == "postgresql":
+        insert = postgres_insert
+    elif engine.dialect.name == "sqlite":
+        insert = sqlite_insert
+    else:
+        raise RuntimeError("Shared rate limiter requires PostgreSQL or SQLite")
+    table = RateLimitCounter.__table__
+    statement = insert(table).values(
+        key_hash=digest, window_id=slot, count=1, last_used_at=now_seconds
+    )
+    statement = statement.on_conflict_do_update(
+        index_elements=[table.c.key_hash],
+        set_={
+            "window_id": slot,
+            "last_used_at": now_seconds,
+            "count": case(
+                (table.c.window_id == slot, table.c.count + 1),
+                else_=1,
+            ),
+        },
+    ).returning(table.c.count)
+    if db is not None:
+        count = db.execute(statement).scalar_one()
+        db.commit()  # Persist the attempt even if the handler later rejects the request.
+    else:
+        with engine.begin() as connection:
+            count = connection.execute(statement).scalar_one()
+    if count > limit:
+        raise HTTPException(429, "Too many attempts. Please wait and try again.")
 
 
 def validate_production_config() -> None:
     if ENVIRONMENT != "production":
         return
     if DEBUG:
-        raise RuntimeError("DEBUG must be false in production")
+        raise RuntimeError("ZZU_DEBUG must be false in production")
+    if ALLOWED_DOMAIN != "wsu.edu":
+        raise RuntimeError("Production must only accept the wsu.edu email domain")
     if JWT_SECRET in {"dev-secret-change-me", "change-me-in-prod"} or len(JWT_SECRET) < 32:
         raise RuntimeError("JWT_SECRET must be a unique value of at least 32 characters")
-    if not os.getenv("SMTP_HOST"):
-        raise RuntimeError("SMTP_HOST is required in production")
+    if not os.getenv("SMTP_HOST") or not os.getenv("SMTP_FROM"):
+        raise RuntimeError("SMTP_HOST and SMTP_FROM are required in production")
+    if not os.getenv("DATABASE_URL", "").startswith("postgresql"):
+        raise RuntimeError("Production requires a PostgreSQL DATABASE_URL")
+    if os.getenv("STORAGE_BACKEND") != "s3":
+        raise RuntimeError("Production requires durable S3-compatible storage")
+    if not os.getenv("S3_BUCKET") or not os.getenv("S3_PUBLIC_BASE_URL", "").startswith("https://"):
+        raise RuntimeError("Production requires S3_BUCKET and an HTTPS S3_PUBLIC_BASE_URL")
+    allowed_origins = [item.strip() for item in os.getenv("CORS_ORIGINS", "").split(",")]
+    if not allowed_origins or any(not item.startswith("https://") or "*" in item for item in allowed_origins):
+        raise RuntimeError("Production CORS_ORIGINS must contain exact HTTPS origins")
 
 
 def is_wsu_email(email: str) -> bool:
@@ -126,7 +168,7 @@ def send_code_email(to_email: str, code: str) -> None:
 def send_notification_email(to_email: str, subject: str, body: str) -> None:
     """Deliver an alert when SMTP is configured; in-app alerts remain the source of truth."""
     host = os.getenv("SMTP_HOST")
-    if not host:
+    if not host or not is_wsu_email(to_email):
         return
     # Bound background notifications independently from login-code requests.
     # This is a per-process safeguard, not a substitute for provider-level limits.
