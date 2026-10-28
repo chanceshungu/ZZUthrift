@@ -57,7 +57,7 @@ the repository.
 
 ## Run locally
 
-You need Python 3.12 or newer and Node.js 20.19 or newer.
+You need Python 3.12–3.14 and Node.js 20.19 or newer.
 
 ### Start the API
 
@@ -109,6 +109,25 @@ npm test
 npm run build
 npm run test:e2e
 ```
+
+### Check the checkout before sharing or deploying
+
+Once you have installed the dependencies on **your own computer**, you can run
+all standard local checks in one PowerShell command from the repository root:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/check-local.ps1
+```
+
+Add `-E2E` to run Playwright end-to-end tests as well, if the required browsers
+are already installed. The verification script **never installs dependencies**.
+If a check fails, its command exits with an error.
+
+**GitHub status:** All work is committed on the security branch and visible
+in [pull request #4](https://github.com/chanceshungu/ZZUthrfit.2/pull/4).
+No merge into `main` or automatic production deployment is part of the local
+setup. The repository's minimal CI syntax checks pass; these do **not**
+replace backend, frontend, and migration integration tests.
 
 ## Production
 
