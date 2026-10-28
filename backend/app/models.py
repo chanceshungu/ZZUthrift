@@ -337,3 +337,13 @@ class MediaAsset(Base):
     )
     url: Mapped[str] = mapped_column(String(500), unique=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
+
+
+class RateLimitCounter(Base):
+    """Shared, fixed-window abuse counter. Only a SHA-256 digest of the key is stored."""
+
+    __tablename__ = "rate_limit_counters"
+
+    key_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
