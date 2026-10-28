@@ -1,4 +1,5 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
+from sqlalchemy import case
 from sqlalchemy.orm import Session
 
 from .. import auth, schemas
@@ -56,11 +57,25 @@ def verify(
     auth.enforce_rate_limit(f"verify-email:{email}", 8, 600, db=db)
     user = db.query(User).filter(User.email == email).first()
     if not user or not auth.check_login_code(user, data.code.strip()):
-        if user:
-            user.login_code_attempts += 1
-            if user.login_code_attempts >= auth.MAX_CODE_ATTEMPTS:
-                user.login_code_hash = None
-                user.login_code_expires = None
+        if user and user.login_code_hash:
+            # Count failed OTP attempts atomically, even under concurrent requests.
+            next_attempt = User.login_code_attempts + 1
+            locked_out = next_attempt >= auth.MAX_CODE_ATTEMPTS
+            db.query(User).filter(
+                User.id == user.id,
+                User.login_code_hash == user.login_code_hash,
+            ).update(
+                {
+                    User.login_code_attempts: next_attempt,
+                    User.login_code_hash: case(
+                        (locked_out, None), else_=User.login_code_hash
+                    ),
+                    User.login_code_expires: case(
+                        (locked_out, None), else_=User.login_code_expires
+                    ),
+                },
+                synchronize_session=False,
+            )
             db.commit()
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
     # Consume the exact OTP hash in one conditional UPDATE. A concurrent
@@ -69,6 +84,7 @@ def verify(
         User.id == user.id,
         User.login_code_hash == user.login_code_hash,
         User.login_code_attempts < auth.MAX_CODE_ATTEMPTS,
+        User.login_code_expires >= utcnow(),
     ).update(
         {
             User.login_code_hash: None,
