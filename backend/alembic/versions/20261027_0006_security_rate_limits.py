@@ -17,9 +17,18 @@ def upgrade() -> None:
         sa.Column("key_hash", sa.String(64), nullable=False),
         sa.Column("window_id", sa.Integer(), nullable=False),
         sa.Column("count", sa.Integer(), nullable=False),
+        sa.Column("last_used_at", sa.Integer(), nullable=False),
         sa.PrimaryKeyConstraint("key_hash"),
+    )
+    op.add_column("users", sa.Column("email_verified_at", sa.DateTime(), nullable=True))
+    # Legacy accounts with an issued session have already proven email ownership.
+    op.execute(
+        "UPDATE users SET email_verified_at = created_at "
+        "WHERE EXISTS (SELECT 1 FROM auth_sessions "
+        "WHERE auth_sessions.user_id = users.id)"
     )
 
 
 def downgrade() -> None:
+    op.drop_column("users", "email_verified_at")
     op.drop_table("rate_limit_counters")
