@@ -25,6 +25,12 @@ Before starting a production API set these **in the provider dashboard**, never 
 - `CORS_ORIGINS`: a comma-separated list of exact HTTPS frontend origins, no wildcard.
 - `ALLOWED_EMAIL_DOMAIN=wsu.edu` (default; enforced in production).
 
+For a Vercel frontend project, confirm **Root Directory** = `frontend`,
+**Build Command** = `npm run build`, **Output Directory** = `dist`, and build-time
+**Environment Variable** `VITE_API_BASE=https://<your-api-origin>` (use your
+actual HTTPS API hostname). For Docker/nginx, pass the same URL via the
+`VITE_API_BASE` build argument. Do **not** place API secrets in Vite variables.
+
 Disable default public database access, use TLS for frontend/API, and set up reliable
 backups. Changes to DNS, buckets, production secrets, backups, billing and provider
 settings are **manual checks only**; no changes are made by the security pull request.
