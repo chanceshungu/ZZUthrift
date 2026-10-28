@@ -35,7 +35,7 @@ async def lifespan(_: FastAPI):
     """Initialize local resources without doing work during module import."""
     upload_dir.mkdir(parents=True, exist_ok=True)
     auth.validate_production_config()
-    if _enabled("AUTO_CREATE_SCHEMA"):
+    if _enabled("AUTO_CREATE_SCHEMA", "false" if auth.ENVIRONMENT == "production" else "true"):
         Base.metadata.create_all(bind=engine)
     yield
 
