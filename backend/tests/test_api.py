@@ -63,6 +63,30 @@ def create_listing(client: TestClient, token: str, **overrides):
     return client.post("/listings", headers=headers(token), json=payload)
 
 
+def test_login_code_cannot_be_replayed(client: TestClient):
+    issued = client.post(
+        "/auth/request-code",
+        json={"email": "once@wsu.edu", "name": "One Time"},
+    )
+    assert issued.status_code == 200
+    payload = {"email": "once@wsu.edu", "code": issued.json()["debug_code"]}
+    assert client.post("/auth/verify", json=payload).status_code == 200
+    assert client.post("/auth/verify", json=payload).status_code == 401
+
+
+def test_profile_edit_cannot_claim_arbitrary_avatar_url(client: TestClient):
+    token = register(client, "avatar.guard@wsu.edu")
+    invalid = client.patch(
+        "/users/me",
+        headers=headers(token),
+        json={"avatar_url": "/uploads/unowned-listing.webp"},
+    )
+    assert invalid.status_code == 400
+    profile = client.get("/auth/me", headers=headers(token))
+    assert profile.status_code == 200
+    assert profile.json()["avatar_url"] is None
+
+
 def test_shared_rate_limit_is_persisted_across_database_sessions(client: TestClient):
     """Independent DB sessions consume the same quota, including rejected attempts."""
     from fastapi import HTTPException
