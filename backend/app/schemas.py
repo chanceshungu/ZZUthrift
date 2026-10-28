@@ -117,7 +117,7 @@ class ListingIn(BaseModel):
     description: str = Field("", max_length=5000)
     category: Category
     listing_type: ListingType
-    price: float = Field(ge=0, default=0)
+    price: float = Field(ge=0, le=100000, allow_inf_nan=False, default=0)
     image_urls: list[str] = Field(default_factory=list, max_length=8)
     condition: ItemCondition | None = None
     size: str | None = Field(None, max_length=40)
@@ -133,7 +133,7 @@ class ListingUpdate(BaseModel):
     description: str | None = Field(None, max_length=5000)
     category: Category | None = None
     listing_type: ListingType | None = None
-    price: float | None = None
+    price: float | None = Field(None, ge=0, le=100000, allow_inf_nan=False)
     status: ListingStatus | None = None
     image_urls: list[str] | None = None
     # When marking sold/traded: which conversation partner got it.
@@ -270,12 +270,12 @@ class NotificationOut(ORM):
 
 class OfferIn(BaseModel):
     listing_id: int
-    amount: float | None = Field(None, ge=0)
+    amount: float | None = Field(None, ge=0, le=100000, allow_inf_nan=False)
     message: str = Field("", max_length=1000)
 
 
 class CounterOfferIn(BaseModel):
-    amount: float = Field(gt=0, le=100000)
+    amount: float = Field(gt=0, le=100000, allow_inf_nan=False)
     message: str = Field("", max_length=1000)
 
 
