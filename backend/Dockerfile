@@ -1,5 +1,7 @@
 # ZZU Thrift API
 FROM python:3.13-slim
+# Production-safe default. docker-compose.yml overrides for local development.
+ENV ENVIRONMENT=production
 
 WORKDIR /app
 COPY pyproject.toml .
