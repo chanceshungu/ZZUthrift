@@ -1,0 +1,28 @@
+name: Security static checks (no dependency installs)
+
+on:
+  pull_request:
+  push:
+    branches:
+      - security-hardening-remaining-2026-10-27
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile backend and test Python source (no imports or installs)
+        run: |
+          python3 -m compileall -q backend/app backend/tests backend/alembic/versions
+      - name: Validate JSON configuration files
+        run: |
+          python3 -m json.tool frontend/package.json > /dev/null
+          python3 -m json.tool frontend/vercel.json > /dev/null
+      - name: Check Vite config JavaScript syntax
+        run: node --check frontend/vite.config.js
