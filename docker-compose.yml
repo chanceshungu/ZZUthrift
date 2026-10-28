@@ -26,7 +26,7 @@ services:
       JWT_SECRET: change-me-in-prod
       AUTO_CREATE_SCHEMA: "false"
       # STORAGE_BACKEND: s3  # + S3_* vars to move images off local disk
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -39,7 +39,7 @@ services:
       context: ./frontend
       args:
         VITE_API_BASE: http://localhost:8000
-    ports: ["5173:80"]
+    ports: ["127.0.0.1:5173:80"]
     depends_on: [api]
 
 volumes:
