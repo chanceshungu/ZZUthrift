@@ -59,7 +59,7 @@ def create_report(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    enforce_rate_limit(f"report:{user.id}", 10, 3600)
+    enforce_rate_limit(f"report:{user.id}", 10, 3600, db=db)
     models = {"listing": Listing, "user": User, "message": Message}
     if not db.get(models[data.target_type], data.target_id):
         raise HTTPException(404, "Reported item not found")
@@ -207,7 +207,7 @@ def make_offer(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    enforce_rate_limit(f"offer:{user.id}", 10, 3600)
+    enforce_rate_limit(f"offer:{user.id}", 10, 3600, db=db)
     listing = db.get(Listing, data.listing_id)
     if not listing or listing.deleted_at is not None:
         raise HTTPException(404, "Listing not found")
