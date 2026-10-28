@@ -99,8 +99,8 @@ def validate_production_config() -> None:
         raise RuntimeError("Production must only accept the wsu.edu email domain")
     if JWT_SECRET in {"dev-secret-change-me", "change-me-in-prod"} or len(JWT_SECRET) < 32:
         raise RuntimeError("JWT_SECRET must be a unique value of at least 32 characters")
-    if not os.getenv("SMTP_HOST"):
-        raise RuntimeError("SMTP_HOST is required in production")
+    if not os.getenv("SMTP_HOST") or not os.getenv("SMTP_FROM"):
+        raise RuntimeError("SMTP_HOST and SMTP_FROM are required in production")
     if not os.getenv("DATABASE_URL", "").startswith("postgresql"):
         raise RuntimeError("Production requires a PostgreSQL DATABASE_URL")
     if os.getenv("STORAGE_BACKEND") != "s3":
