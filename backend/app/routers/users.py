@@ -84,7 +84,11 @@ def update_me(
     if data.bio is not None:
         user.bio = data.bio
     if data.avatar_url is not None:
-        user.avatar_url = data.avatar_url
+        # A profile edit may remove an avatar, but cannot claim someone else's upload.
+        # New photos must come through the authenticated upload endpoint.
+        if data.avatar_url != "":
+            raise HTTPException(400, "Upload profile photos through /users/me/avatar")
+        user.avatar_url = None
     if data.major is not None:
         user.major = data.major.strip() or None
     if data.school_year is not None:
@@ -135,12 +139,11 @@ def upload_avatar(
     except (UnidentifiedImageError, OSError, SyntaxError):
         raise HTTPException(400, "The uploaded file is not a valid image") from None
 
-    old_avatar = user.avatar_url
     user.avatar_url = storage().save(output.getvalue(), ".webp")
     db.commit()
     db.refresh(user)
-    if old_avatar:
-        storage().delete(old_avatar)
+    # Do not delete a prior avatar without a verified per-object ownership record.
+    # A legacy avatar_url could reference another user's uploaded listing image.
     return user
 
 
