@@ -128,6 +128,13 @@ def send_notification_email(to_email: str, subject: str, body: str) -> None:
     host = os.getenv("SMTP_HOST")
     if not host:
         return
+    # Bound background notifications independently from login-code requests.
+    # This is a per-process safeguard, not a substitute for provider-level limits.
+    try:
+        enforce_rate_limit(f"notify-recipient:{to_email.strip().lower()}", 20, 3600)
+        enforce_rate_limit("notify-global", 300, 3600)
+    except HTTPException:
+        return
     msg = EmailMessage()
     msg["Subject"] = subject
     msg["From"] = os.getenv("SMTP_FROM", "no-reply@zzuthrift.app")
