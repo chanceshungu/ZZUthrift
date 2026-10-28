@@ -10,6 +10,8 @@ from ..database import get_db
 from ..models import (
     Block,
     Listing,
+    ListingStatus,
+    ListingType,
     Message,
     Notification,
     Offer,
@@ -271,60 +273,148 @@ def update_offer(
     offer = db.get(Offer, offer_id)
     if not offer or user.id not in (offer.buyer_id, offer.seller_id):
         raise HTTPException(404, "Offer not found")
+    if action not in {"accept", "decline", "withdraw", "counter", "confirm"}:
+        raise HTTPException(400, "Unknown offer action")
+
     last_offerer_id = offer.buyer_id if offer.last_offered_by == "buyer" else offer.seller_id
     receiving_user_id = offer.seller_id if last_offerer_id == offer.buyer_id else offer.buyer_id
+
+    if action == "confirm":
+        if offer.status == OfferStatus.completed:
+            return offer  # A repeated confirmation must not create another transaction event.
+        if offer.status != OfferStatus.accepted:
+            raise HTTPException(400, "Only accepted offers can be completed")
+
+        confirmation_column = (
+            Offer.buyer_confirmed if user.id == offer.buyer_id else Offer.seller_confirmed
+        )
+        already_confirmed = (
+            offer.buyer_confirmed if user.id == offer.buyer_id else offer.seller_confirmed
+        )
+        if not already_confirmed:
+            confirmed = (
+                db.query(Offer)
+                .filter(
+                    Offer.id == offer_id,
+                    Offer.status == OfferStatus.accepted,
+                    confirmation_column.is_(False),
+                )
+                .update({confirmation_column: True}, synchronize_session=False)
+            )
+            if confirmed != 1:
+                db.rollback()
+                raise HTTPException(409, "Offer changed. Refresh and try again.")
+
+        db.refresh(offer)
+        if offer.buyer_confirmed and offer.seller_confirmed:
+            completed = (
+                db.query(Offer)
+                .filter(
+                    Offer.id == offer_id,
+                    Offer.status == OfferStatus.accepted,
+                    Offer.buyer_confirmed.is_(True),
+                    Offer.seller_confirmed.is_(True),
+                )
+                .update({Offer.status: OfferStatus.completed}, synchronize_session=False)
+            )
+            if completed == 1:
+                listing = db.get(Listing, offer.listing_id)
+                if not listing:
+                    db.rollback()
+                    raise HTTPException(409, "Listing is no longer available")
+                listing_status = (
+                    ListingStatus.traded
+                    if listing.listing_type == ListingType.trade
+                    else ListingStatus.sold
+                )
+                reserved = (
+                    db.query(Listing)
+                    .filter(
+                        Listing.id == listing.id,
+                        Listing.status == ListingStatus.available,
+                        Listing.deleted_at.is_(None),
+                    )
+                    .update(
+                        {
+                            Listing.status: listing_status,
+                            Listing.sold_to_user_id: offer.buyer_id,
+                        },
+                        synchronize_session=False,
+                    )
+                )
+                if reserved != 1:
+                    db.rollback()
+                    raise HTTPException(409, "Listing is no longer available")
+                db.add(
+                    ProductEvent(
+                        user_id=user.id,
+                        name="transaction",
+                        properties={"listing_id": str(offer.listing_id)},
+                    )
+                )
+        db.commit()
+        db.refresh(offer)
+        return offer
+
+    if offer.status != OfferStatus.pending:
+        raise HTTPException(400, "This offer cannot be updated")
     if action in {"accept", "decline"}:
-        if user.id != receiving_user_id or offer.status != OfferStatus.pending:
+        if user.id != receiving_user_id:
             raise HTTPException(400, "This offer cannot be updated")
-        offer.status = OfferStatus.accepted if action == "accept" else OfferStatus.declined
+        changes = {
+            Offer.status: OfferStatus.accepted
+            if action == "accept"
+            else OfferStatus.declined
+        }
     elif action == "withdraw":
-        if user.id != last_offerer_id or offer.status != OfferStatus.pending:
+        if user.id != last_offerer_id:
             raise HTTPException(400, "This offer cannot be withdrawn")
-        offer.status = OfferStatus.withdrawn
-    elif action == "counter":
-        if user.id != receiving_user_id or offer.status != OfferStatus.pending or data is None:
+        changes = {Offer.status: OfferStatus.withdrawn}
+    else:  # counter
+        if user.id != receiving_user_id or data is None:
             raise HTTPException(400, "This offer cannot be countered")
         if offer.amount is not None and data.amount == offer.amount:
             raise HTTPException(400, "Choose a different amount for your counteroffer")
-        offer.amount = data.amount
-        offer.message = data.message
-        offer.last_offered_by = "buyer" if user.id == offer.buyer_id else "seller"
-        offer.counter_count += 1
-        offer.expires_at = utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS)
+        changes = {
+            Offer.amount: data.amount,
+            Offer.message: data.message,
+            Offer.last_offered_by: "buyer" if user.id == offer.buyer_id else "seller",
+            Offer.counter_count: Offer.counter_count + 1,
+            Offer.expires_at: utcnow() + timedelta(hours=OFFER_EXPIRY_HOURS),
+        }
+
+    # Compare-and-update inside one database statement. Concurrent accept,
+    # withdrawal, or counteroffer attempts cannot all act on the same version.
+    changed = (
+        db.query(Offer)
+        .filter(
+            Offer.id == offer_id,
+            Offer.status == OfferStatus.pending,
+            Offer.last_offered_by == offer.last_offered_by,
+            Offer.counter_count == offer.counter_count,
+            Offer.expires_at.isnot(None),
+            Offer.expires_at > utcnow(),
+        )
+        .update(changes, synchronize_session=False)
+    )
+    if changed != 1:
+        db.rollback()
+        raise HTTPException(409, "Offer changed or expired. Refresh and try again.")
+    db.refresh(offer)
+
+    if action == "counter":
         listing = db.get(Listing, offer.listing_id)
         recipient = db.get(User, last_offerer_id)
-        if recipient.notify_offers:
+        if recipient and recipient.notify_offers:
             db.add(
                 Notification(
                     user_id=last_offerer_id,
                     kind="counteroffer",
                     title=f"New counteroffer on {listing.title if listing else 'a listing'}",
-                    body=data.message or f"The new offer is ${data.amount:g}.",
+                    body=data.message or "A new counteroffer was sent.",
                     url=f"/listing/{offer.listing_id}",
                 )
             )
-    elif action == "confirm":
-        if offer.status not in {OfferStatus.accepted, OfferStatus.completed}:
-            raise HTTPException(400, "Only accepted offers can be completed")
-        if user.id == offer.buyer_id:
-            offer.buyer_confirmed = True
-        else:
-            offer.seller_confirmed = True
-        if offer.buyer_confirmed and offer.seller_confirmed:
-            offer.status = OfferStatus.completed
-            listing = db.get(Listing, offer.listing_id)
-            if listing:
-                listing.sold_to_user_id = offer.buyer_id
-                listing.status = "traded" if listing.listing_type == "trade" else "sold"
-            db.add(
-                ProductEvent(
-                    user_id=user.id,
-                    name="transaction",
-                    properties={"listing_id": str(offer.listing_id)},
-                )
-            )
-    else:
-        raise HTTPException(400, "Unknown offer action")
     db.commit()
     db.refresh(offer)
     return offer
