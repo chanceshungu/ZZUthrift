@@ -1,6 +1,7 @@
+import ListingImage from '../components/ListingImage'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, imgUrl } from '../api'
+import { api } from '../api'
 import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
@@ -35,7 +36,7 @@ export default function Inbox() {
             return (
               <Link to={`/inbox/${c.id}`} className={'convo-row' + (c.unread_count ? ' unread' : '')} key={c.id}>
                 <span className="convo-thumb">
-                  {cover && <img src={imgUrl(cover.url)} alt="" />}
+                  {cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}
                 </span>
                 <span className="convo-summary">
                   <strong>{other.name}</strong>

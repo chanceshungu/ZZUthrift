@@ -1,5 +1,6 @@
+import ListingImage from './ListingImage'
 import { useEffect, useRef, useState } from 'react'
-import { api, imgUrl } from '../api'
+import { api } from '../api'
 import { CATEGORIES, CONDITION_LABEL, Price } from './shared'
 import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
@@ -34,7 +35,9 @@ export default function GuidedListingForm({ onSubmit, busy }) {
   const restored = useRef(savedDraft(draftKey))
   const [step, setStep] = useState(0)
   const [form, setForm] = useState(restored.current?.form || EMPTY_FORM)
-  const [images, setImages] = useState(restored.current?.images || [])
+  const [images, setImages] = useState(() =>
+    (restored.current?.images || []).map(image => typeof image === 'string' ? { url: image } : image)
+  )
   const [uploading, setUploading] = useState(false)
   const [squareCrop, setSquareCrop] = useState(false)
   const [error, setError] = useState('')
@@ -96,7 +99,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       }
       const body = new FormData(); body.append('file', file)
       const result = await api('/listings/upload', { method: 'POST', form: body })
-      setImages(current => [...current, result.url])
+      setImages(current => [...current, result])
     } catch (err) { setError(err.message) }
     finally { setUploading(false); event.target.value = '' }
   }
@@ -127,13 +130,13 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         price: form.listing_type === 'sell' ? Number(form.price) : 0,
         condition: form.condition || null, size: form.size || null, course_code: form.course_code || null,
         isbn: form.isbn || null, brand: form.brand || null, pickup_area: form.pickup_area || null,
-        image_urls: images,
+        image_urls: images.map(image => image.url),
       })
       removeDraft()
     } catch (err) { setError(err.message) }
   }
 
-  const previewListing = { ...form, price: Number(form.price || 0), images: images.map((url, id) => ({ id, url })) }
+  const previewListing = { ...form, price: Number(form.price || 0), images }
 
   return (
     <form className="guided-form" noValidate onSubmit={submit}>
@@ -178,14 +181,14 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       {step === 2 && <section className="wizard-step">
         <h2 ref={heading} tabIndex={-1}>Show the real condition</h2><p className="hint">Add up to eight photos, 8 MB each. The first photo is the cover. Use the arrows to reorder photos.</p>
         <label className="check-field crop-option"><input type="checkbox" checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
-        <div className="guided-photos">{images.map((url, index) => <div className="guided-photo" key={url}><img src={imgUrl(url)} alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} aria-label="Remove photo">×</button></div></div>)}
+        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} aria-label="Remove photo">×</button></div></div>)}
           {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photo'}</button>}</div>
         <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={upload} />
       </section>}
 
       {step === 3 && <section className="wizard-step">
         <h2 ref={heading} tabIndex={-1}>Ready for the marketplace?</h2>
-        <div className="listing-preview"><div className="listing-preview-image">{images[0] ? <img src={imgUrl(images[0])} alt="" /> : <span>Add a photo to stand out</span>}</div><div><Price listing={previewListing} className="detail-price" /><h3>{form.title}</h3><p>{form.description || 'No description added.'}</p><div className="listing-facts">{form.condition && <span><strong>Condition</strong>{CONDITION_LABEL[form.condition]}</span>}{form.pickup_area && <span><strong>Meetup</strong>{form.pickup_area}</span>}{form.size && <span><strong>Size</strong>{form.size}</span>}</div></div></div>
+        <div className="listing-preview"><div className="listing-preview-image">{images[0] ? <ListingImage image={images[0]} sizes="(max-width: 760px) 85vw, 540px" /> : <span>Add a photo to stand out</span>}</div><div><Price listing={previewListing} className="detail-price" /><h3>{form.title}</h3><p>{form.description || 'No description added.'}</p><div className="listing-facts">{form.condition && <span><strong>Condition</strong>{CONDITION_LABEL[form.condition]}</span>}{form.pickup_area && <span><strong>Meetup</strong>{form.pickup_area}</span>}{form.size && <span><strong>Size</strong>{form.size}</span>}</div></div></div>
       </section>}
 
       <div className="wizard-actions">

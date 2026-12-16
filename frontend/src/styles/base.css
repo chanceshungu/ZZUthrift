@@ -46,3 +46,4 @@ h3 { font-size: var(--text-title); }
     scroll-behavior: auto !important;
   }
 }
+.route-loading { min-height: calc(100dvh - var(--nav-height)); }

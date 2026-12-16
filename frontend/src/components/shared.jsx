@@ -1,6 +1,7 @@
+import ListingImage from './ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, imgUrl, notify } from '../api'
+import { api, notify } from '../api'
 import { useAuth } from '../auth'
 import { ChevronDownIcon, HeartIcon } from '../icons'
 import SelectMenu from './SelectMenu'
@@ -105,7 +106,8 @@ export function ListingCard({ listing, onFavoriteChange }) {
       <div className="card-media">
         <Link to={`/listing/${listing.id}`} aria-label={listing.title}>
           <div className="card-img">
-            {cover ? <img src={imgUrl(cover.url)} alt={listing.title} loading="lazy" />
+            {cover ? <ListingImage image={cover} alt={listing.title} height={1000}
+              sizes="(max-width: 720px) 45vw, (max-width: 960px) 30vw, (max-width: 1280px) 22vw, 272px" />
                    : <span className="noimg">No photo yet</span>}
           </div>
 
@@ -163,7 +165,7 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
     pickup_area: initial?.pickup_area || '',
     negotiable: initial?.negotiable || false,
   })
-  const [images, setImages] = useState(initial?.images?.map(i => i.url) || [])
+  const [images, setImages] = useState(initial?.images || [])
   const [error, setError] = useState('')
   const [uploading, setUploading] = useState(false)
   const fileRef = useRef()
@@ -179,7 +181,7 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
       const fd = new FormData()
       fd.append('file', file)
       const res = await api('/listings/upload', { method: 'POST', form: fd })
-      setImages(imgs => [...imgs, res.url])
+      setImages(imgs => [...imgs, res])
     } catch (err) {
       setError(err.message)
     } finally {
@@ -203,7 +205,7 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
         brand: form.brand || null,
         pickup_area: form.pickup_area || null,
         price: form.listing_type === 'sell' ? Number(form.price) : 0,
-        image_urls: images,
+        image_urls: images.map(image => image.url),
       })
     } catch (err) {
       setError(err.message)
@@ -292,9 +294,9 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
       <div className="field">
         <label htmlFor="lf-photos">Photos</label>
         <div className="upload-row">
-          {images.map((url, i) => (
-            <div className="upload-thumb" key={url + i}>
-              <img src={imgUrl(url)} alt={`Photo ${i + 1}`} />
+          {images.map((image, i) => (
+            <div className="upload-thumb" key={image.url}>
+              <ListingImage image={image} sizes="96px" alt={`Photo ${i + 1}`} />
               <button type="button" aria-label="Remove photo"
                 onClick={() => setImages(imgs => imgs.filter((_, j) => j !== i))}>×</button>
             </div>

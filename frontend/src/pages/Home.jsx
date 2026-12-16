@@ -187,6 +187,7 @@ export default function Home() {
   ].filter(Boolean)
 
   const Heading = isLanding ? 'h2' : 'h1'
+  const FilterHeading = isLanding ? 'h3' : 'h2'
   const sellPath = user ? '/sell' : '/register'
   const FilterContainer = showFilters ? 'dialog' : 'div'
   return (
@@ -231,7 +232,7 @@ export default function Home() {
             onClick: event => { if (event.target === event.currentTarget && !event.currentTarget.matches(':hover')) setShowFilters(false) },
           } : {})}>
           <div className="mobile-filter-head">
-            <div><span className="eyebrow">Refine your search</span><h3>Filters</h3></div>
+            <div><span className="eyebrow">Refine your search</span><FilterHeading>Filters</FilterHeading></div>
             <button onClick={() => setShowFilters(false)} aria-label="Close filters">×</button>
           </div>
           <div className="filters">
