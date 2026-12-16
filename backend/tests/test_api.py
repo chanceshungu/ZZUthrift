@@ -652,3 +652,137 @@ def test_resend_config_and_private_errors(monkeypatch, caplog):
     assert "HTTP 429" in caplog.text
     for secret in ("fake-secret", "private response", "student@wsu.edu", "123456"):
         assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("size", "orientation", "widths", "ratio"),
+    [
+        ((2048, 1024), 1, [400, 800, 1600], 0.5),
+        ((1920, 960), 6, [400, 800, 960], 2),
+        ((192, 96), 1, [192], 0.5),
+    ],
+)
+def test_responsive_images_round_trip(client, size, orientation, widths, ratio):
+    from datetime import timedelta
+
+    from app import cleanup
+    from app.database import SessionLocal
+    from app.models import MediaAsset, utcnow
+
+    raw = BytesIO()
+    exif = Image.Exif()
+    exif[274] = orientation
+    exif[315] = "Test metadata"
+    Image.new("RGB", size, "crimson").save(raw, format="JPEG", exif=exif)
+    files = {"file": ("item.jpg", raw.getvalue(), "image/jpeg")}
+    assert client.post("/listings/upload", files=files).status_code == 401
+    owner = register(client)
+    response = client.post("/listings/upload", headers=headers(owner), files=files)
+    assert response.status_code == 200
+    image = response.json()
+    assert [variant["width"] for variant in image["variants"]] == widths
+    assert image["variants"][-1]["url"] == image["url"]
+    for variant in image["variants"]:
+        fetched = client.get(variant["url"])
+        assert fetched.status_code == 200
+        with Image.open(BytesIO(fetched.content)) as decoded:
+            assert decoded.format == "WEBP"
+            assert decoded.size == (variant["width"], int(variant["width"] * ratio))
+            assert not decoded.getexif()
+
+    created = create_listing(client, owner, image_urls=[image["url"]])
+    assert created.status_code == 201
+    detail_path = f"/listings/{created.json()['id']}"
+    for listing in (created.json(), client.get(detail_path).json(), client.get("/listings").json()[0]):
+        assert listing["images"][0]["url"] == image["url"]
+        assert listing["images"][0]["variants"] == image["variants"]
+
+    # Unclaiming one media asset must let the daily cleanup remove every size.
+    removed = client.patch(detail_path, headers=headers(owner), json={"image_urls": []})
+    assert removed.status_code == 200
+    with SessionLocal() as db:
+        asset = db.query(MediaAsset).filter_by(url=image["url"]).one()
+        asset.created_at = utcnow() - timedelta(days=2)
+        db.commit()
+    cleanup.run()
+    for variant in image["variants"]:
+        assert client.get(variant["url"]).status_code == 404
+
+
+def test_legacy_listing_image_keeps_its_original_url(client):
+    from app.database import SessionLocal
+    from app.models import ListingImage
+
+    listing = create_listing(client, register(client)).json()
+    original = "/uploads/1234567890abcdef12345678.webp"
+    with SessionLocal() as db:
+        db.add(ListingImage(listing_id=listing["id"], url=original, position=0))
+        db.commit()
+    result = client.get(f"/listings/{listing['id']}").json()["images"][0]
+    assert result["url"] == original
+    assert result["variants"] == []
+
+
+def test_bad_or_oversized_image_rejected(client, monkeypatch):
+    from app.routers import listings
+
+    owner = register(client)
+    monkeypatch.setattr(listings, "MAX_IMAGE_PIXELS", 256)
+    for encoder, size in [("GIF", (8, 8)), ("PNG", (20, 20))]:
+        stream = BytesIO()
+        Image.new("RGB", size).save(stream, format=encoder)
+        response = client.post(
+            "/listings/upload", headers=headers(owner),
+            files={"file": ("photo.png", stream.getvalue(), "image/png")},
+        )
+        assert response.status_code == 400
+
+
+def test_s3_listing_variants_and_partial_rollback():
+    from unittest.mock import Mock
+
+    from app.storage import S3Storage, variant_urls
+
+    store = S3Storage.__new__(S3Storage)
+    store.prefix = "https://example.org/bucket/listings"
+    store.bucket = "example"
+    store.client = Mock()
+    image = Image.new("RGB", (1000, 500))
+    url = store.save_listing(image)
+    writes = [call.kwargs for call in store.client.put_object.call_args_list]
+    assert all(obj["ContentType"] == "image/webp" for obj in writes)
+    assert list(variant_urls(url).values()) == [
+        f"https://example.org/bucket/{obj['Key']}" for obj in writes
+    ]
+    store.delete(url.rsplit("/", 1)[1])
+    store.delete("https://elsewhere.example.org/uploads/old.jpg")
+    store.client.delete_object.assert_not_called()
+    store.delete(url)
+    assert [call.kwargs["Key"] for call in store.client.delete_object.call_args_list] == [
+        obj["Key"] for obj in writes
+    ]
+    store.client.reset_mock()
+    store.client.put_object.side_effect = [None, OSError("interrupted")]
+    with pytest.raises(OSError, match="interrupted"):
+        store.save_listing(image)
+    deleted = {call.kwargs["Key"] for call in store.client.delete_object.call_args_list}
+    assert all(call.kwargs["Key"] in deleted for call in store.client.put_object.call_args_list)
+
+
+def test_web_build_preloads_only_relevant_assets_and_compresses_static_files(tmp_path):
+    from app.site import create_site
+
+    (tmp_path / "index.html").write_text("ZZU Thrift")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    for name in ("Home", "ListingDetail", "Login"):
+        (assets / f"{name}-abc.js").write_text("const x = 1;" * 120)
+    with TestClient(create_site(tmp_path)) as browser:
+        home = browser.get("/").headers["link"]
+        assert "Home-abc.js" in home and "listings?limit=30" in home and "Login-" not in home
+        assert "listings?limit" not in browser.get("/?q=test").headers["link"]
+        assert "ListingDetail-abc.js" in browser.get("/listing/7").headers["link"]
+        asset = browser.get("/assets/Home-abc.js", headers={"Accept-Encoding": "gzip"})
+        assert asset.headers["content-encoding"] == "gzip"
+        assert "immutable" in asset.headers["cache-control"]
+        assert browser.get("/api/listings").headers["cache-control"] == "no-store"

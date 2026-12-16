@@ -216,7 +216,7 @@ export default function Profile() {
             <div className="profile-editor-layout">
               <div className="avatar-editor">
                 <span className="profile-avatar profile-avatar-edit">
-                  {shownAvatar ? <img src={shownAvatar} alt="Profile preview" /> : <UserIcon size={42} />}
+                  {shownAvatar ? <img width="120" height="120" src={shownAvatar} alt="Profile preview" /> : <UserIcon size={42} />}
                 </span>
                 <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} />
                 <button type="button" className="btn btn-ghost" id="choose-avatar" {...errors.props('choose-avatar')} onClick={() => fileRef.current?.click()}>Choose photo</button>
@@ -271,7 +271,7 @@ export default function Profile() {
           <div className="profile-overview">
             <div className="profile-identity">
               <span className="profile-avatar">
-                {profile.avatar_url ? <img src={imgUrl(profile.avatar_url)} alt={`${profile.name}'s profile`} /> : <span>{profile.name[0]}</span>}
+                {profile.avatar_url ? <img width="120" height="120" src={imgUrl(profile.avatar_url)} alt={`${profile.name}'s profile`} /> : <span>{profile.name[0]}</span>}
               </span>
               <div>
                 <span className="eyebrow">Student profile</span>

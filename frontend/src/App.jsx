@@ -1,4 +1,4 @@
-import { Component, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, imgUrl } from './api'
 import { AuthProvider, useAuth } from './auth'
@@ -9,21 +9,22 @@ import {
   ArrowUpIcon, BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
   PlusCircleIcon, SearchIcon, SunIcon, UserIcon, XIcon,
 } from './icons'
-import Home from './pages/Home'
-import ListingDetail from './pages/ListingDetail'
-import CreateListing from './pages/CreateListing'
-import EditListing from './pages/EditListing'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import Profile from './pages/Profile'
-import Saved from './pages/Saved'
-import Inbox from './pages/Inbox'
-import Conversation from './pages/Conversation'
-import Wanted from './pages/Wanted'
-import Legal from './pages/Legal'
-import Activity from './pages/Activity'
-import Admin from './pages/Admin'
-import Dashboard from './pages/Dashboard'
+
+const Home = lazy(() => import('./pages/Home'))
+const ListingDetail = lazy(() => import('./pages/ListingDetail'))
+const CreateListing = lazy(() => import('./pages/CreateListing'))
+const EditListing = lazy(() => import('./pages/EditListing'))
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Saved = lazy(() => import('./pages/Saved'))
+const Inbox = lazy(() => import('./pages/Inbox'))
+const Conversation = lazy(() => import('./pages/Conversation'))
+const Wanted = lazy(() => import('./pages/Wanted'))
+const Legal = lazy(() => import('./pages/Legal'))
+const Activity = lazy(() => import('./pages/Activity'))
+const Admin = lazy(() => import('./pages/Admin'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
 
 function useUnread() {
   const { user } = useAuth()
@@ -225,7 +226,7 @@ function TopNav() {
             </Link>
             <button className="icon-btn" onClick={() => setDialog('account')} aria-haspopup="dialog" aria-label="Account menu">
               <span className="avatar avatar-sm">{user.avatar_url
-                ? <img src={imgUrl(user.avatar_url)} alt="" /> : (user.name?.[0] || 'U')}</span>
+                ? <img width="32" height="32" src={imgUrl(user.avatar_url)} alt="" /> : (user.name?.[0] || 'U')}</span>
             </button>
           </> : <Link className="nav-login" to="/login">Log in</Link>}
         </div>
@@ -438,7 +439,9 @@ export default function App() {
           )}
           <TopNav />
           <main id="main" tabIndex={-1}>
-            <AppRoutes />
+            <Suspense fallback={<div className="route-loading" role="status"><span className="sr-only">Loading page…</span></div>}>
+              <AppRoutes />
+            </Suspense>
           </main>
           <Footer />
           <BottomNav />

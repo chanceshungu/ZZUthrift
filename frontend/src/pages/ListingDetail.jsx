@@ -1,3 +1,4 @@
+import ListingImage from '../components/ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
@@ -16,7 +17,7 @@ function Gallery({ images, title }) {
     <section aria-label="Listing photos" className="detail-gallery">
       <div className="detail-photo" aria-live="polite">
         {cover
-          ? <img key={cover.url} src={imgUrl(cover.url)} alt={`${title}, photo ${index + 1} of ${images.length}`} />
+          ? <ListingImage key={cover.url} image={cover} priority sizes="(max-width: 760px) 90vw, (max-width: 1280px) 55vw, 680px" alt={`${title}, photo ${index + 1} of ${images.length}`} />
           : <span>No photo provided</span>}
         {images.length > 1 && <>
           <button type="button" aria-label="Previous photo" onClick={() => step(-1)}><ChevronLeftIcon /></button>
@@ -28,7 +29,7 @@ function Gallery({ images, title }) {
           {images.map((image, i) => (
             <button key={image.id ?? i} type="button" aria-pressed={index === i}
               aria-label={`Photo ${i + 1} of ${images.length}`} onClick={() => setIndex(i)}>
-              <img src={imgUrl(image.url)} alt="" />
+              <ListingImage image={image} width={48} height={48} sizes="48px" />
             </button>
           ))}
         </div>
@@ -320,7 +321,7 @@ function Listing({ id }) {
           {seller && (
             <Link to={`/profile/${seller.id}`} className="seller-card">
               <span className="avatar">
-                {seller.avatar_url ? <img src={imgUrl(seller.avatar_url)} alt="" /> : seller.name[0]}
+                {seller.avatar_url ? <img width="44" height="44" loading="lazy" src={imgUrl(seller.avatar_url)} alt="" /> : seller.name[0]}
               </span>
               <span>
                 <strong>{seller.name}</strong>

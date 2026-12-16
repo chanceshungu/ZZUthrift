@@ -4,7 +4,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -490,7 +490,7 @@ def delete_listing(
     db.commit()
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=schemas.UploadedImage)
 def upload_image(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
@@ -502,22 +502,31 @@ def upload_image(
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(400, "Image too large (8 MB max)")
+    formats = ("JPEG", "PNG", "WEBP")
     try:
-        with Image.open(BytesIO(data)) as source:
-            source.verify()
-        with Image.open(BytesIO(data)) as source:
+        with Image.open(BytesIO(data), formats=formats) as source:
             if source.width * source.height > MAX_IMAGE_PIXELS:
                 raise HTTPException(400, "Image dimensions are too large")
+            source.verify()
+        with Image.open(BytesIO(data), formats=formats) as source:
+            # Normalize phone photos before computing widths. Bound the height as
+            # well to limit memory and output size for unusually tall panoramas.
+            ImageOps.exif_transpose(source, in_place=True)
+            source.thumbnail((1600, 3200), Image.Resampling.LANCZOS)
             image = source.convert("RGB")
-            image.thumbnail((2400, 2400))
-            output = BytesIO()
-            image.save(output, format="WEBP", quality=86, method=4)
-    except (UnidentifiedImageError, OSError, SyntaxError):
+            image.info.clear()
+    except (Image.DecompressionBombError, OSError, SyntaxError, ValueError):
         raise HTTPException(400, "The uploaded file is not a valid image") from None
-    url = storage().save(output.getvalue(), ".webp")
-    db.add(MediaAsset(owner_id=user.id, url=url))
-    db.commit()
-    return {"url": url}
+
+    store = storage()
+    url = store.save_listing(image)
+    try:
+        db.add(MediaAsset(owner_id=user.id, url=url))
+        db.commit()
+    except Exception:
+        store.discard(url)
+        raise
+    return schemas.UploadedImage(url=url)
 
 
 # ---- favorites ----

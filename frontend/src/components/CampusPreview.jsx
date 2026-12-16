@@ -1,6 +1,6 @@
+import ListingImage from './ListingImage'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { imgUrl } from '../api'
 import { ChevronLeftIcon } from '../icons'
 import { Price } from './shared'
 
@@ -35,13 +35,13 @@ export default function CampusPreview({ listings, pending = false }) {
       {pending ? <div className="photo-placeholder" aria-hidden="true" /> : <>
         {picks.length ? (
           <Link to={`/listing/${item.id}`} className="feature-link" key={item.id}>
-            <img src={imgUrl(item.images[0].url)} alt="" width="800" height="800" />
+            <ListingImage image={item.images[0]} priority sizes="(max-width: 760px) 90vw, (max-width: 1280px) 46vw, 588px" />
             <span className="feature-caption"><strong><Price listing={item} className="feature-price" /></strong>
               <span>{item.title}</span>
             </span>
           </Link>
         ) : <img src={`/campus/${item[0]}.webp`} alt={item[1]} width="1200" height="800"
-          loading={isFeatured ? 'eager' : 'lazy'} />}
+          loading={isFeatured ? 'eager' : 'lazy'} fetchpriority={isFeatured ? 'high' : undefined} />}
         {items.length > 1 && <div className="photo-controls">
           <button type="button" aria-label={`Previous ${label}`} onClick={() => setIndex((slide + items.length - 1) % items.length)}>
             <ChevronLeftIcon size={20} />
