@@ -2,7 +2,7 @@
 
 Buy, sell, and trade with WSU students.
 
-ZZU Thrift is a campus marketplace for clothes, textbooks, technology, dorm items, and other student essentials. Accounts require a WSU email address.
+ZZU Thrift is a campus marketplace for clothes, textbooks, technology, furniture, dorm items, and other student essentials. Accounts require a WSU email address.
 
 ## Features
 
@@ -14,35 +14,46 @@ ZZU Thrift is a campus marketplace for clothes, textbooks, technology, dorm item
 - Post wanted items
 - Rate completed exchanges
 
-## Built with
+## One codebase
 
-- React and Vite
-- Python and FastAPI
-- SQLite and SQLAlchemy
-- WebSockets for live messaging
+Use **main** for all new development. This repository joins the original hackathon
+project and the later marketplace. Both commit histories are preserved. Use
+`git show 291d8b7:README.md` to read the original project story and
+`git show 8bb0629:README.md` to see the pre-merge FastAPI release.
 
-## Open the latest code in Visual Studio Code
+- **Frontend** — React and Vite. Campus photos rotate on the home page. Use the
+  arrow on any listing photo to preview its description. The carousel starts
+  paused when the device requests reduced motion.
+- **API** — FastAPI, SQLAlchemy and WebSockets. Use SQLite locally and PostgreSQL
+  with Alembic in production. One WSU email code flow handles registration and
+  sign-in. Express, MongoDB and Magic credentials are unnecessary.
+- **Discovery** — Search ranks title and description matches with V1's 60/40
+  weighting and expands common campus synonyms locally. Search works without
+  sending queries or listings to V1's optional external embedding service.
+- **V1 links** — Search links, `/create` and `/profile` open the equivalent
+  current pages. Old conversation links go to the inbox. MongoDB edit links
+  go to the seller dashboard.
 
-The most recent security work is committed to GitHub on the
-`security-hardening-remaining-2026-10-27` branch. Until the security PR is
-reviewed and merged, **downloading the default `main` branch will omit those
-latest changes**.
+### Upgrading
 
-**Using Git on Windows (PowerShell):**
+The merge combines code and history. It does not import MongoDB accounts,
+messages, images or listings. Back up any V1 database separately. Users must
+verify their email in this version. Never reuse V1 tokens or assume a MongoDB
+ID identifies an SQL record.
 
-```powershell
-git clone https://github.com/chanceshungu/ZZUthrfit.2.git
-cd ZZUthrfit.2
-git switch security-hardening-remaining-2026-10-27
-code .
-```
+For an existing Alembic-managed SQL installation, back up the database, run
+`alembic upgrade head` from `backend` before deploying the new app, then check
+`alembic current` for `20261216_0007`. This adds Furniture and Poor to the
+PostgreSQL catalog. For new PostgreSQL databases use a direct
+`postgresql+psycopg://` connection that accepts UTC session options. Verify
+the rights to campus photos and university marks before public distribution.
 
-The repository is private, so sign in to GitHub when prompted. If you already
-cloned it, run `git fetch origin` and then
-`git switch security-hardening-remaining-2026-10-27` (or
-`git pull --ff-only` if you are already on that branch).
+## Open the project
 
-**Without Git:** Open the [security branch on GitHub](https://github.com/chanceshungu/ZZUthrfit.2/tree/security-hardening-remaining-2026-10-27), select **Code → Download ZIP**, extract it, then open the extracted folder with **File → Open Folder** in VS Code. ZIP downloads omit Git history; Git clone is recommended.
+Clone the **main** branch from this repository's **Code** menu. In Visual Studio
+Code, open the directory containing both `frontend` and `backend`. Existing
+contributors should verify `git remote -v` points to the combined repository
+before pulling. Keep any uncommitted work from V1 in its original checkout.
 
 VS Code includes a committed `.vscode/launch.json` for the FastAPI debugger
 and `.vscode/tasks.json` with frontend startup and backend/frontend check
@@ -80,7 +91,7 @@ Open a second terminal:
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -107,6 +118,7 @@ Frontend:
 cd frontend
 npm test
 npm run build
+npx playwright install chromium
 npm run test:e2e
 ```
 
@@ -123,11 +135,9 @@ Add `-E2E` to run Playwright end-to-end tests as well, if the required browsers
 are already installed. The verification script **never installs dependencies**.
 If a check fails, its command exits with an error.
 
-**GitHub status:** All work is committed on the security branch and visible
-in [pull request #4](https://github.com/chanceshungu/ZZUthrfit.2/pull/4).
-No merge into `main` or automatic production deployment is part of the local
-setup. The repository's minimal CI syntax checks pass; these do **not**
-replace backend, frontend, and migration integration tests.
+The browser suite uses API fixtures. Before deploying, run a separate live
+test with two accounts, an upload, a saved item, a conversation and a trade.
+Run the API tests against a disposable database only.
 
 ## Production
 

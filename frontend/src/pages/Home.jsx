@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { api, imgUrl } from '../api'
+import CampusPreview from '../components/CampusPreview'
+import { api } from '../api'
 import { useAuth } from '../auth'
 import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
@@ -40,7 +41,7 @@ export default function Home() {
   const activeQ = params.get('q') || ''
   const category = validRouteCategory || params.get('category') || ''
   const type = params.get('type') || ''
-  const sort = params.get('sort') || 'newest'
+  const sort = params.get('sort') || (activeQ ? 'relevance' : 'newest')
   const condition = params.get('condition') || ''
   const courseCode = params.get('course_code') || ''
   const categoryLabel = CATEGORIES.find(item => item.value === category)?.label
@@ -215,21 +216,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="market-preview" aria-label="Recently listed items">
-              <div className="preview-topline">
-                <span>Just dropped</span><span className="live-label"><i /> Live on the Palouse</span>
-              </div>
-              {collage.length > 2 ? (
-                <div className="preview-grid">
-                  {collage.slice(0, 4).map((listing, index) => (
-                    <Link key={listing.id} to={`/listing/${listing.id}`} className={`preview-tile preview-tile-${index + 1}`} style={{ '--tile-index': index }}>
-                      <img src={imgUrl(listing.images[0].url)} alt={listing.title} />
-                      <span>{listing.title}</span>
-                    </Link>
-                  ))}
-                </div>
-              ) : <div className="preview-placeholder">Fresh finds are loading…</div>}
-            </div>
+            <CampusPreview listings={collage} />
           </div>
         </section>
       )}
@@ -287,7 +274,7 @@ export default function Home() {
               </div>
               <div className="filter-utilities">
                 <div className="sort-control"><span>Sort</span><SelectMenu id="market-sort" ariaLabel="Sort" value={sort} onChange={value => patch({ sort: value })}
-                  options={[{ value: 'newest', label: 'Newest first' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }]} /></div>
+                  options={[...(activeQ ? [{ value: 'relevance', label: 'Best match' }] : []), { value: 'newest', label: 'Newest first' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }]} /></div>
                 <button className={'more-filters-btn' + (showAdvancedFilters ? ' on' : '')} onClick={() => setShowMoreFilters(value => !value)} aria-expanded={showAdvancedFilters}>
                   <SlidersIcon size={17} /> More filters {advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}
                 </button>

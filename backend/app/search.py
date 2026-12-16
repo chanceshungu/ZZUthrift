@@ -1,17 +1,6 @@
-"""Search & discovery.
+"""Campus synonyms and V1's title/description weighting, evaluated in SQL."""
 
-v1 strategy: normalized keyword match with a small synonym expansion layer
-so "laptop" also finds "MacBook", "couch" finds "futon", etc. It's not ML,
-but it already understands *intent* better than raw LIKE.
-
-Future AI path (drop-in, no API change): implement another `Searcher`
-that embeds `title + description` (e.g. sentence-transformers or the
-Anthropic/OpenAI embedding APIs), stores vectors in pgvector or sqlite-vec,
-and ranks by cosine similarity. The router only calls `search().rank(...)`,
-so swapping engines never touches route code.
-"""
-
-from sqlalchemy import or_
+from sqlalchemy import case, or_
 from sqlalchemy.orm import Query
 
 from .models import Listing
@@ -44,6 +33,9 @@ for _key, _vals in SYNONYMS.items():
     for _term in group:
         _EXPANDED.setdefault(_term, set()).update(group)
 
+
+# Keep category expansion one-way. A search for a chair should not return sofas.
+_EXPANDED["furniture"] = {"furniture", "sofa", "couch", "futon", "desk", "chair", "dresser", "bookshelf"}
 
 # Filler words that would otherwise %like%-match half the marketplace.
 STOPWORDS = {
@@ -86,16 +78,28 @@ class KeywordSearcher:
             expanded.update(_EXPANDED.get(t, set()))
         return list(expanded)
 
-    def apply(self, query: Query, q: str) -> Query:
-        terms = self.expand(q)
-        if not terms:
+    def apply(self, query: Query, q: str, *, rank: bool = False) -> Query:
+        # Keep filters, visibility checks and pagination in one database query.
+        words = list(dict.fromkeys(
+            t for t in q.lower().split() if len(t) > 2 and t not in STOPWORDS
+        ))[:12]
+        if not words:
+            words = [q.strip().lower()] if q.strip() else []
+        if not words:
             return query
+
         clauses = []
-        for t in terms:
-            like = f"%{t}%"
-            clauses.append(Listing.title.ilike(like))
-            clauses.append(Listing.description.ilike(like))
-        return query.filter(or_(*clauses))
+        score = 0
+        for word in words:
+            terms = _EXPANDED.get(word, {word})
+            for field, weight in ((Listing.title, 6), (Listing.description, 4)):
+                match = or_(*(field.icontains(t, autoescape=True) for t in sorted(terms)))
+                clauses.append(match)
+                if rank:
+                    exact = field.icontains(word, autoescape=True)
+                    score += case((exact, weight * 2), (match, weight), else_=0)
+        query = query.filter(or_(*clauses))
+        return query.order_by(score.desc()) if rank else query
 
 
 _engine = KeywordSearcher()

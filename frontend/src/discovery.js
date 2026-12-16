@@ -15,6 +15,8 @@ export function rememberListing(listing) {
   const compact = {
     id: listing.id,
     title: listing.title,
+    description: listing.description,
+    created_at: listing.created_at,
     category: listing.category,
     listing_type: listing.listing_type,
     status: listing.status,
@@ -37,7 +39,7 @@ export function saveBrowseFilters(params) {
   const saved = {}
   FILTER_KEYS.forEach(key => {
     const value = params.get(key)
-    if (value && !(key === 'sort' && value === 'newest')) saved[key] = value
+    if (value && !(key === 'sort' && ['newest', 'relevance'].includes(value))) saved[key] = value
   })
   localStorage.setItem(FILTER_KEY, JSON.stringify(saved))
 }

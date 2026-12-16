@@ -50,6 +50,7 @@ class Category(StrEnum):
     textbooks = "textbooks"
     tech = "tech"
     dorm = "dorm"
+    furniture = "furniture"
     other = "other"
 
 
@@ -58,6 +59,7 @@ class ItemCondition(StrEnum):
     like_new = "like_new"
     good = "good"
     fair = "fair"
+    poor = "poor"
 
 
 class ReportStatus(StrEnum):

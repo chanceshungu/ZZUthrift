@@ -90,3 +90,39 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   await page.getByRole('button', { name: 'Filters' }).click()
   await expect(page.getByLabel('Condition')).toHaveText('Like new')
 })
+
+test.describe('V1 features in the unified marketplace', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, contextOptions: { reducedMotion: 'reduce' } })
+
+  test('campus photos, furniture, description drawer and old bookmarks', async ({ page }) => {
+    const listing = {
+      id: 42, title: 'Blue sofa', description: 'Small tear on the back.',
+      category: 'furniture', listing_type: 'free', condition: 'poor',
+      images: [], created_at: new Date().toISOString(), status: 'available',
+      owner: { id: 2, name: 'Alex' },
+    }
+    await page.route('http://localhost:8000/**', route => route.fulfill({
+      json: new URL(route.request().url()).pathname === '/listings' ? [listing] : {},
+    }))
+    await page.goto('/')
+    const photo = page.locator('.campus-photo img')
+    await expect(page.getByRole('button', { name: 'Play slideshow' })).toBeVisible()
+    const firstPhoto = await photo.getAttribute('src')
+    await page.getByRole('button', { name: 'Next campus photo' }).tap()
+    await expect(photo).not.toHaveAttribute('src', firstPhoto)
+    await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
+    await page.getByRole('button', { name: 'Furniture', exact: true }).tap()
+    await expect(page).toHaveURL(/\/category\/furniture/)
+    const preview = page.getByRole('button', { name: 'Preview Blue sofa' })
+    await preview.tap()
+    await expect(page.getByText(listing.description)).toBeVisible()
+    await expect(page.getByText('Furniture · Poor')).toBeVisible()
+    await preview.tap()
+    await expect(page.getByText(listing.description)).not.toBeVisible()
+    await page.goto('/?search=blue+sofa')
+    await expect(page).toHaveURL(/\?q=blue\+sofa/)
+    await expect(page.getByRole('heading', { name: /Results for.*blue sofa/ })).toBeVisible()
+    await page.goto('/create')
+    await expect(page).toHaveURL(/\/login$/)
+  })
+})

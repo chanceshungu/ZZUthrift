@@ -1,5 +1,5 @@
 import { Component, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, imgUrl } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { ThemeProvider, useTheme } from './theme'
@@ -147,18 +147,22 @@ function TopNav() {
   const location = useLocation()
   const isLanding = location.pathname === '/' && !params.get('q')
 
-  useEffect(() => { setQ(location.pathname === '/' ? (params.get('q') || '') : '') }, [location.pathname, params.get('q')])
+  useEffect(() => {
+    setQ(location.pathname === '/' ? (params.get('q') || '') : '')
+    setSuggestionsOpen(false)
+  }, [location.pathname, params.get('q')])
 
   useEffect(() => {
     const term = q.trim()
-    if (term.length < 2) { setSuggestions([]); return }
+    if (!suggestionsOpen || term.length < 2) { setSuggestions([]); return }
+    let current = true
     const timer = setTimeout(() => {
       api(`/listings?q=${encodeURIComponent(term)}&limit=5`)
-        .then(items => { setSuggestions(items); setSuggestionsOpen(true) })
-        .catch(() => setSuggestions([]))
+        .then(items => { if (current) setSuggestions(items) })
+        .catch(() => { if (current) setSuggestions([]) })
     }, 220)
-    return () => clearTimeout(timer)
-  }, [q])
+    return () => { current = false; clearTimeout(timer) }
+  }, [q, suggestionsOpen])
 
   const submitSearch = (e) => {
     e.preventDefault()
@@ -184,17 +188,17 @@ function TopNav() {
         </Link>
 
         {!isLanding && <form className="nav-search" onSubmit={submitSearch} role="search"
-          onFocus={() => suggestions.length && setSuggestionsOpen(true)}
+          onFocus={() => setSuggestionsOpen(true)}
           onBlur={() => setTimeout(() => setSuggestionsOpen(false), 120)}>
           <SearchIcon size={17} className="nav-search-icon" />
           <input
             value={q}
-            onChange={e => setQ(e.target.value)}
+            onChange={e => { setQ(e.target.value); setSuggestionsOpen(true) }}
             placeholder="Search ZZU Thrift"
             aria-label="Search listings"
             autoComplete="off"
             aria-autocomplete="list"
-            aria-expanded={suggestionsOpen}
+            aria-expanded={suggestionsOpen && suggestions.length > 0}
             aria-controls="search-suggestions"
             onKeyDown={event => { if (event.key === 'Escape') setSuggestionsOpen(false) }}
           />
@@ -252,6 +256,27 @@ function FloatingSell() {
   const location = useLocation()
   if (['/sell', '/login', '/register'].includes(location.pathname)) return null
   return <Link className="floating-sell" to={user ? '/sell' : '/login'}><PlusCircleIcon size={22} /> Sell</Link>
+}
+
+// Preserve V1 bookmarks while keeping authentication and data in the current app.
+function Marketplace() {
+  const [params] = useSearchParams()
+  if (!params.has('search')) return <Home />
+  const next = new URLSearchParams(params)
+  if (!next.has('q')) next.set('q', next.get('search'))
+  next.delete('search')
+  return <Navigate to={{ pathname: '/', search: next.toString() }} replace />
+}
+
+function MyProfile() {
+  const { user } = useAuth()
+  return <Navigate to={`/profile/${user.id}`} replace />
+}
+
+function LegacyEdit() {
+  const { id } = useParams()
+  // V1 Mongo IDs have no safe one-to-one equivalent in SQL.
+  return <Navigate to={/^\d+$/.test(id) ? `/listing/${id}/edit` : '/dashboard'} replace />
 }
 
 function RequireAuth({ children }) {
@@ -329,7 +354,11 @@ function AnimatedRoutes() {
   return (
     <div className={`route-stage ${phase}`}>
       <Routes location={displayLocation}>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Marketplace />} />
+        <Route path="/create" element={<Navigate to="/sell" replace />} />
+        <Route path="/profile" element={<RequireAuth><MyProfile /></RequireAuth>} />
+        <Route path="/edit/:id" element={<LegacyEdit />} />
+        <Route path="/conversation/:listingId/:otherUserId" element={<Navigate to="/inbox" replace />} />
         <Route path="/category/:category" element={<Home />} />
         <Route path="/wanted" element={<Wanted />} />
         <Route path="/legal" element={<Legal />} />
