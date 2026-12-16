@@ -105,7 +105,7 @@ for 14 days. Monitor job failures and verify backup restores.
 
 ## Release checks
 
-Run the [local checks](README.md#checks) including both dependency audits.
+Run the [local checks](docs/development.md#checks) including both dependency audits.
 CI audits the npm dependency tree and a hash-checked export of `uv.lock`
 including development, PostgreSQL and S3 dependencies. Review advisories
 again at release time.
