@@ -4,6 +4,7 @@ import { CheckIcon, ChevronDownIcon, SearchIcon } from '../icons'
 export default function MajorPicker({ id, value, onChange, options }) {
   const rootRef = useRef(null)
   const inputRef = useRef(null)
+  const activeOption = useRef(null)
   const [open, setOpen] = useState(false)
   const [highlighted, setHighlighted] = useState(0)
   const selectedValue = options.includes(value)
@@ -30,6 +31,9 @@ export default function MajorPicker({ id, value, onChange, options }) {
   }, [open])
 
   useEffect(() => setHighlighted(0), [query])
+  useEffect(() => {
+    if (open) activeOption.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+  }, [open, highlighted])
 
   const choose = option => {
     onChange(option)
@@ -38,6 +42,7 @@ export default function MajorPicker({ id, value, onChange, options }) {
   }
 
   const onKeyDown = event => {
+    if (event.key === 'Tab') setOpen(false)
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (!open) setOpen(true)
@@ -56,22 +61,25 @@ export default function MajorPicker({ id, value, onChange, options }) {
       <SearchIcon size={17} className="major-picker-search" />
       <input ref={inputRef} id={id} value={value} maxLength={120} autoComplete="off"
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-options`}
+        aria-activedescendant={open && matches[highlighted] ? `${id}-option-${highlighted}` : undefined}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onKeyDown={onKeyDown}
         onChange={event => { onChange(event.target.value); setOpen(true) }} placeholder="Search WSU majors" />
       <button type="button" className="major-picker-toggle" tabIndex={-1} aria-label={open ? 'Close majors' : 'Show majors'}
-        onClick={() => { setOpen(current => !current); inputRef.current?.focus() }}>
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => { inputRef.current?.focus(); setOpen(!open) }}>
         <ChevronDownIcon size={17} />
       </button>
       {open && (
-        <div className="major-picker-menu" id={`${id}-options`} role="listbox" aria-label="WSU majors">
+        <div className="major-picker-menu" onMouseDown={event => event.preventDefault()}>
           <div className="major-picker-menu-head"><span>WSU majors</span><b>{matches.length} found</b></div>
-          {matches.length ? matches.map((option, index) => (
-            <button type="button" role="option" aria-selected={option === value} key={option}
+          {matches.length ? <div id={`${id}-options`} role="listbox" aria-label="WSU majors">{matches.map((option, index) => (
+            <button type="button" role="option" aria-selected={option === value} tabIndex={-1} key={option}
+              id={`${id}-option-${index}`} ref={index === highlighted ? activeOption : null}
               className={index === highlighted ? 'highlighted' : ''}
               onMouseEnter={() => setHighlighted(index)} onClick={() => choose(option)}>
               <span>{option}</span>{option === value && <CheckIcon size={16} />}
             </button>
-          )) : <div className="major-picker-empty">No matching WSU major</div>}
+          ))}</div> : <div id={`${id}-options`} role="status" className="major-picker-empty">No matching WSU major</div>}
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { ListingForm } from '../components/shared'
@@ -11,14 +11,20 @@ export default function EditListing() {
   const [listing, setListing] = useState(null)
   const [busy, setBusy] = useState(false)
 
+  const [error, setError] = useState('')
   useEffect(() => {
-    api(`/listings/${id}`).then(setListing).catch(() => navigate('/'))
+    let current = true
+    setListing(null)
+    setError('')
+    api(`/listings/${id}`).then(data => { if (current) setListing(data) })
+      .catch(() => { if (current) setError('This listing could not be opened. Check the link and try again.') })
+    return () => { current = false }
   }, [id])
 
+  if (error) return <div className="container page"><p className="error-msg" role="alert">{error}</p></div>
   if (!listing) return <div className="container page"><div className="empty">Loading…</div></div>
   if (user && listing.owner_id !== user.id) {
-    navigate(`/listing/${id}`)
-    return null
+    return <Navigate to={`/listing/${id}`} replace />
   }
 
   const submit = async (data) => {

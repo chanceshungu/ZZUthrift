@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, imgUrl } from '../api'
 import { CATEGORIES, CONDITION_LABEL, Price } from './shared'
 import SelectMenu from './SelectMenu'
+import useFieldErrors, { validateItem } from './useFieldErrors'
 import { useAuth } from '../auth'
 
 const STEPS = ['Item', 'Details', 'Photos', 'Preview']
@@ -26,6 +27,8 @@ function suggestedCategory(title) {
 }
 
 export default function GuidedListingForm({ onSubmit, busy }) {
+  const errors = useFieldErrors()
+  const heading = useRef()
   const { user } = useAuth()
   const draftKey = `zzu_listing_draft_${user?.id || 'guest'}`
   const restored = useRef(savedDraft(draftKey))
@@ -35,26 +38,46 @@ export default function GuidedListingForm({ onSubmit, busy }) {
   const [uploading, setUploading] = useState(false)
   const [squareCrop, setSquareCrop] = useState(false)
   const [error, setError] = useState('')
-  const [saved, setSaved] = useState(Boolean(restored.current))
+  const [draftStatus, setDraftStatus] = useState('')
   const [showRecovery, setShowRecovery] = useState(Boolean(restored.current))
   const fileRef = useRef()
-  const skipNextSave = useRef(false)
+  const previousStep = useRef(step)
   const suggestion = suggestedCategory(form.title)
   const set = key => event => setForm(value => ({ ...value, [key]: event.target.value }))
 
   useEffect(() => {
-    if (skipNextSave.current) { skipNextSave.current = false; return }
+    if (previousStep.current === step) return
+    previousStep.current = step
+    heading.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [step])
+
+  useEffect(() => {
+    if (form === EMPTY_FORM && !images.length) return
+    setDraftStatus('Saving draft…')
     const timer = setTimeout(() => {
-      localStorage.setItem(draftKey, JSON.stringify({ form, images, saved_at: new Date().toISOString() }))
-      setSaved(true)
+      try {
+        localStorage.setItem(draftKey, JSON.stringify({ form, images, saved_at: new Date().toISOString() }))
+        setDraftStatus('Draft saved on this device')
+      } catch {
+        setDraftStatus('Draft storage is unavailable on this device.')
+      }
     }, 350)
     return () => clearTimeout(timer)
   }, [draftKey, form, images])
 
+  const removeDraft = () => {
+    try { localStorage.removeItem(draftKey) } catch { /* Storage can be disabled. */ }
+  }
   const clearDraft = () => {
-    skipNextSave.current = true
-    localStorage.removeItem(draftKey)
-    setForm(EMPTY_FORM); setImages([]); setStep(0); setSaved(false); setShowRecovery(false)
+    removeDraft()
+    errors.clear()
+    setError('')
+    setForm(EMPTY_FORM)
+    setImages([])
+    setStep(0)
+    setDraftStatus('')
+    setShowRecovery(false)
   }
 
   const upload = async event => {
@@ -88,13 +111,16 @@ export default function GuidedListingForm({ onSubmit, busy }) {
 
   const next = () => {
     setError('')
-    if (step === 0 && form.title.trim().length < 3) return setError('Give your item a clear title first.')
-    if (step === 0 && form.listing_type === 'sell' && (form.price === '' || Number(form.price) < 0)) return setError('Add a price or choose Trade or Free.')
-    setStep(value => Math.min(3, value + 1)); window.scrollTo({ top: 0, behavior: 'smooth' })
+    errors.clear()
+    if (step === 0 && !validateItem(form, 'gl', errors)) return
+    setStep(step + 1)
   }
 
-  const publish = async event => {
-    event.preventDefault(); setError('')
+  const submit = async event => {
+    event.preventDefault()
+    if (uploading || busy) return
+    if (step < STEPS.length - 1) return next()
+    setError('')
     try {
       await onSubmit({
         ...form,
@@ -103,45 +129,54 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         isbn: form.isbn || null, brand: form.brand || null, pickup_area: form.pickup_area || null,
         image_urls: images,
       })
-      localStorage.removeItem(draftKey)
+      removeDraft()
     } catch (err) { setError(err.message) }
   }
 
   const previewListing = { ...form, price: Number(form.price || 0), images: images.map((url, id) => ({ id, url })) }
 
   return (
-    <form className="guided-form" onSubmit={event => event.preventDefault()}>
-      <div className="wizard-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
-        {STEPS.map((label, index) => <button type="button" key={label} className={index <= step ? 'on' : ''}
-          onClick={() => index < step && setStep(index)}><i>{index + 1}</i><span>{label}</span></button>)}
-      </div>
-      <div className="draft-status">{saved ? 'Draft saved on this device' : 'Saving draft…'}</div>
-      {showRecovery && <div className="draft-recovery"><div><strong>Draft restored</strong><span>{restored.current?.saved_at ? `Saved ${new Date(restored.current.saved_at).toLocaleString()}` : 'Your unfinished listing is ready.'}</span></div><button type="button" className="link-button" onClick={() => setShowRecovery(false)}>Keep editing</button><button type="button" className="link-button danger-link" onClick={clearDraft}>Start over</button></div>}
+    <form className="guided-form" noValidate onSubmit={submit}>
+      <nav className="wizard-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+        {STEPS.map((label, index) => (
+          <button key={label} type="button" className={index <= step ? 'on' : ''}
+            aria-current={index === step ? 'step' : undefined}
+            disabled={index >= step || busy || uploading}
+            onClick={() => { setError(''); setStep(index) }}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      {showRecovery && <div className="draft-recovery"><div><strong>Draft restored</strong><span>{restored.current?.saved_at ? `Saved ${new Date(restored.current.saved_at).toLocaleString()}` : 'Your unfinished listing is ready.'}</span></div><button type="button" className="link-button" onClick={() => setShowRecovery(false)}>Keep editing</button><button type="button" className="link-button danger-link" disabled={busy || uploading} onClick={clearDraft}>Start over</button></div>}
       {error && <div className="error-msg" role="alert">{error}</div>}
 
       {step === 0 && <section className="wizard-step">
-        <span className="eyebrow">Step 1 · The item</span><h2>What are you listing?</h2>
-        <div className="field"><label htmlFor="gl-title">Title</label><input id="gl-title" value={form.title} onChange={set('title')} maxLength={140} placeholder="Crimson hoodie, size M" autoFocus /></div>
+        <h2 ref={heading} tabIndex={-1}>What are you listing?</h2>
+        <div className="field"><label htmlFor="gl-title">Title</label><input id="gl-title" value={form.title} onChange={set('title')} required minLength={3} maxLength={140} placeholder="Crimson hoodie, size M" {...errors.props('gl-title')} />
+          {errors.message('gl-title')}
+        </div>
         {suggestion && suggestion !== form.category && <button type="button" className="smart-suggestion" onClick={() => setForm(value => ({ ...value, category: suggestion }))}>Looks like {CATEGORIES.find(item => item.value === suggestion)?.label}. Use that category?</button>}
-        <div className="field"><label htmlFor="gl-desc">Description</label><textarea id="gl-desc" value={form.description} onChange={set('description')} placeholder="Condition, what’s included, and anything another Coug should know." /></div>
+        <div className="field"><label htmlFor="gl-desc">Description</label><textarea id="gl-desc" maxLength={5000} value={form.description} onChange={set('description')} placeholder="Condition, what’s included, and anything another Coug should know." /></div>
         <div className="field-grid"><div className="field"><label htmlFor="gl-cat">Category</label><SelectMenu id="gl-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} /></div>
-          <div className="field"><label htmlFor="gl-type">Listing type</label><SelectMenu id="gl-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => setForm(current => ({ ...current, listing_type: value }))} options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} /></div></div>
-        {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" type="number" min="0" step=".01" value={form.price} onChange={set('price')} placeholder="0.00" />{PRICE_GUIDE[form.category] && <p className="hint">Typical campus range: {PRICE_GUIDE[form.category]}</p>}</div>
+          <div className="field"><label htmlFor="gl-type">Listing type</label><SelectMenu id="gl-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => { errors.clear(); setForm(current => ({ ...current, listing_type: value })) }} options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} /></div></div>
+        {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" required type="number" min="0" max="100000" step=".01" inputMode="decimal" value={form.price} onChange={set('price')} placeholder="0.00" {...errors.props('gl-price')} />
+          {errors.message('gl-price')}
+          {PRICE_GUIDE[form.category] && <p className="hint">Typical campus prices range from {PRICE_GUIDE[form.category]}.</p>}</div>
           <label className="check-field"><input type="checkbox" checked={form.negotiable} onChange={event => setForm(value => ({ ...value, negotiable: event.target.checked }))} />Open to offers</label></div>}
       </section>}
 
       {step === 1 && <section className="wizard-step">
-        <span className="eyebrow">Step 2 · Helpful details</span><h2>Help buyers decide quickly</h2>
+        <h2 ref={heading} tabIndex={-1}>Help buyers decide quickly</h2>
         <div className="field-grid"><div className="field"><label htmlFor="gl-condition">Condition</label><SelectMenu id="gl-condition" ariaLabel="Condition" value={form.condition} onChange={value => setForm(current => ({ ...current, condition: value }))} options={[{ value: '', label: 'Not specified' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
-          <div className="field"><label htmlFor="gl-pickup">Campus meetup area</label><input id="gl-pickup" value={form.pickup_area} onChange={set('pickup_area')} placeholder="CUB, Chinook, Northside…" /></div>
-          <div className="field"><label htmlFor="gl-brand">Brand or model</label><input id="gl-brand" value={form.brand} onChange={set('brand')} /></div>
-          <div className="field"><label htmlFor="gl-size">Size</label><input id="gl-size" value={form.size} onChange={set('size')} /></div></div>
-        {form.category === 'textbooks' && <div className="field-grid"><div className="field"><label htmlFor="gl-course">Course code</label><input id="gl-course" value={form.course_code} onChange={set('course_code')} placeholder="CHEM 105" /></div><div className="field"><label htmlFor="gl-isbn">ISBN</label><input id="gl-isbn" value={form.isbn} onChange={set('isbn')} /></div></div>}
+          <div className="field"><label htmlFor="gl-pickup">Campus meetup area</label><input id="gl-pickup" maxLength={120} value={form.pickup_area} onChange={set('pickup_area')} placeholder="CUB, Chinook, Northside…" /></div>
+          <div className="field"><label htmlFor="gl-brand">Brand or model</label><input id="gl-brand" maxLength={80} value={form.brand} onChange={set('brand')} /></div>
+          <div className="field"><label htmlFor="gl-size">Size</label><input id="gl-size" maxLength={40} value={form.size} onChange={set('size')} /></div></div>
+        {form.category === 'textbooks' && <div className="field-grid"><div className="field"><label htmlFor="gl-course">Course code</label><input id="gl-course" maxLength={40} value={form.course_code} onChange={set('course_code')} placeholder="CHEM 105" /></div><div className="field"><label htmlFor="gl-isbn">ISBN</label><input id="gl-isbn" maxLength={20} value={form.isbn} onChange={set('isbn')} /></div></div>}
         <div className="safety-note">Choose a busy meetup location. The CUB, Chinook, and library lobbies are easy public handoff spots.</div>
       </section>}
 
       {step === 2 && <section className="wizard-step">
-        <span className="eyebrow">Step 3 · Photos</span><h2>Show the real condition</h2><p className="hint">The first photo is the cover. Use the arrows to reorder it.</p>
+        <h2 ref={heading} tabIndex={-1}>Show the real condition</h2><p className="hint">Add up to eight photos, 8 MB each. The first photo is the cover. Use the arrows to reorder photos.</p>
         <label className="check-field crop-option"><input type="checkbox" checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
         <div className="guided-photos">{images.map((url, index) => <div className="guided-photo" key={url}><img src={imgUrl(url)} alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} aria-label="Remove photo">×</button></div></div>)}
           {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photo'}</button>}</div>
@@ -149,11 +184,20 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       </section>}
 
       {step === 3 && <section className="wizard-step">
-        <span className="eyebrow">Step 4 · Preview</span><h2>Ready for the marketplace?</h2>
+        <h2 ref={heading} tabIndex={-1}>Ready for the marketplace?</h2>
         <div className="listing-preview"><div className="listing-preview-image">{images[0] ? <img src={imgUrl(images[0])} alt="" /> : <span>Add a photo to stand out</span>}</div><div><Price listing={previewListing} className="detail-price" /><h3>{form.title}</h3><p>{form.description || 'No description added.'}</p><div className="listing-facts">{form.condition && <span><strong>Condition</strong>{CONDITION_LABEL[form.condition]}</span>}{form.pickup_area && <span><strong>Meetup</strong>{form.pickup_area}</span>}{form.size && <span><strong>Size</strong>{form.size}</span>}</div></div></div>
       </section>}
 
-      <div className="wizard-actions">{step > 0 && <button type="button" className="btn btn-ghost" onClick={() => setStep(value => value - 1)}>Back</button>}<span />{step < 3 ? <button type="button" className="btn btn-crimson" onClick={next}>{['Continue to details', 'Continue to photos', 'Preview listing'][step]}</button> : <button type="button" className="btn btn-crimson" disabled={busy} onClick={publish}>{busy ? 'Publishing…' : 'Publish listing'}</button>}</div>
+      <div className="wizard-actions">
+        {step > 0 && (
+          <button type="button" className="btn btn-ghost" disabled={busy || uploading}
+            onClick={() => { setError(''); setStep(step - 1) }}>Back</button>
+        )}
+        <button type="submit" className="btn btn-crimson" disabled={busy || uploading}>
+          {busy ? 'Publishing…' : ['Continue to details', 'Continue to photos', 'Preview listing', 'Publish listing'][step]}
+        </button>
+      </div>
+      {draftStatus && <p className="draft-status">{draftStatus}</p>}
     </form>
   )
 }
