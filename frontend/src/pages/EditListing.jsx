@@ -33,7 +33,7 @@ export default function EditListing() {
 
   return (
     <div className="container page">
-      <div className="panel" style={{ maxWidth: 640, margin: '0 auto' }}>
+      <div className="panel listing-form-panel">
         <h1 className="page-title">Edit listing</h1>
         <ListingForm initial={listing} onSubmit={submit} submitLabel="Save changes" busy={busy} />
       </div>

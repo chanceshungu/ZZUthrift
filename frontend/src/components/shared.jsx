@@ -223,7 +223,7 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
         <textarea id="lf-desc" value={form.description} onChange={set('description')}
           placeholder="Condition, pickup spot (CUB? Chinook? Your dorm lobby?), anything a fellow Coug should know." />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+      <div className="field-grid">
         <div className="field">
           <label htmlFor="lf-cat">Category</label>
           <SelectMenu id="lf-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} />

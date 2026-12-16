@@ -64,12 +64,12 @@ export function CodeFlow({ register }) {
     <div className="container page">
       <div className="panel panel-narrow">
         <h1 className="page-title">{demo ? (register ? 'Try registration' : 'Try a demo account') : register ? 'Join the Cougs' : 'Welcome back, Coug'}</h1>
-        <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
+        <p className="hint form-intro">
           {demo ? 'Use a sample account. Your code will appear here, and no email will be sent.' : register
             ? 'ZZU Thrift is for WSU students. Sign up with your @wsu.edu email. No password needed.'
             : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
         </p>
-        {error && <div className="error-msg" style={{ marginBottom: 14 }}>{error}</div>}
+        {error && <div className="error-msg login-error">{error}</div>}
         {step === 'email' ? (
           <form className="form" onSubmit={requestCode}>
             {register && (
@@ -104,7 +104,7 @@ export function CodeFlow({ register }) {
               <input id="code" value={code} onChange={e => setCode(e.target.value)}
                 required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
                 placeholder="000000" autoFocus
-                style={{ fontSize: 24, letterSpacing: '0.4em', textAlign: 'center' }} />
+                className="login-code" />
             </div>
             <button className="btn btn-crimson btn-block" disabled={busy}>
               {busy ? 'Checking…' : 'Sign in'}
@@ -115,7 +115,7 @@ export function CodeFlow({ register }) {
             </button>
           </form>
         )}
-        <p className="hint" style={{ marginTop: 18, textAlign: 'center' }}>
+        <p className="hint login-switch">
           {register
             ? <>Already on ZZU Thrift? <Link to="/login">Log in</Link></>
             : <>First time here? <Link to="/register">{demo ? 'Try registration' : 'Join with your WSU email'}</Link></>}

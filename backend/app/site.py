@@ -31,8 +31,8 @@ def create_site(dist: Path) -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' "
-            "https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "font-src 'self'; "
             "img-src 'self' data: blob: https:; connect-src 'self' wss:; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         )

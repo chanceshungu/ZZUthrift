@@ -15,13 +15,13 @@ export default function Inbox() {
   if (!convos) return <div className="container page"><div className="empty">Loading…</div></div>
 
   return (
-    <div className="container page" style={{ maxWidth: 760 }}>
+    <div className="container page inbox-page">
       <h1 className="page-title">Inbox</h1>
       {convos.length === 0 ? (
         <EmptyState eyebrow="Your inbox is quiet" title="Start a conversation"
           description="Open a listing and message the seller. Your conversation will appear here." actionLabel="Find something" actionTo="/" />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="inbox-list">
           {convos.map(c => {
             const other = c.buyer.id === user.id ? c.seller : c.buyer
             const cover = c.listing.images?.[0]
@@ -30,7 +30,7 @@ export default function Inbox() {
                 <span className="convo-thumb">
                   {cover && <img src={imgUrl(cover.url)} alt="" />}
                 </span>
-                <span style={{ minWidth: 0 }}>
+                <span className="convo-summary">
                   <strong>{other.name}</strong>
                   <span className="hint"> · {c.listing.title}</span>
                   <div className="convo-preview">

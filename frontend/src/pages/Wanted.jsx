@@ -43,10 +43,10 @@ export default function Wanted() {
 
   return (
     <div className="container page">
-      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+      <div className="wanted-header">
         <div>
-          <h1 style={{ margin: 0 }}>The Wanted board</h1>
-          <p className="hint" style={{ marginTop: 4 }}>
+          <h1>The Wanted board</h1>
+          <p className="hint">
             Flip the marketplace: post what you're hunting for, and matching listings find you.
           </p>
         </div>
@@ -56,7 +56,7 @@ export default function Wanted() {
       </div>
 
       {showForm && (
-        <form className="panel form" style={{ marginTop: 16, maxWidth: 560 }} onSubmit={create}>
+        <form className="panel form wanted-form" onSubmit={create}>
           {error && <div className="error-msg">{error}</div>}
           <div className="field">
             <label htmlFor="w-title">What are you looking for?</label>
@@ -77,21 +77,21 @@ export default function Wanted() {
         </form>
       )}
 
-      {!posts && <div className="empty" style={{ marginTop: 24 }}>Loading…</div>}
+      {!posts && <div className="empty wanted-loading">Loading…</div>}
       {posts && posts.length === 0 && (
         <EmptyState eyebrow="The board is open" title="What are you looking for?"
           description="Post what you need and let other students come to you." actionLabel="Post a wanted ad"
           onAction={() => user ? setShowForm(true) : navigate('/login')} />
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 20 }}>
+      <div className="wanted-list">
         {posts?.map(p => {
           const mine = user && p.user_id === user.id
           return (
-            <div key={p.id} className="panel" style={{ padding: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            <div key={p.id} className="panel wanted-post">
+              <div className="wanted-post-header">
                 <div>
-                  <strong style={{ fontSize: 16 }}>{p.title}</strong>
+                  <strong>{p.title}</strong>
                   <div className="hint">
                     {CATEGORIES.find(c => c.value === p.category)?.label}
                     {' · '}
@@ -103,12 +103,12 @@ export default function Wanted() {
                   ? <button className="btn btn-ghost" onClick={() => close(p.id)}>Close post</button>
                   : <Link to="/sell" className="btn btn-ghost">I've got one. List it</Link>}
               </div>
-              {p.description && <p style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap' }}>{p.description}</p>}
+              {p.description && <p className="wanted-description">{p.description}</p>}
 
               {mine && p.matches.length > 0 && (
                 <>
-                  <p className="hint" style={{ margin: '14px 0 8px' }}>
-                    <strong style={{ color: 'var(--crimson)' }}>{p.match_count} possible match{p.match_count === 1 ? '' : 'es'}</strong> on the marketplace right now:
+                  <p className="hint wanted-matches">
+                    <strong>{p.match_count} possible match{p.match_count === 1 ? '' : 'es'}</strong> on the marketplace right now:
                   </p>
                   <div className="grid">
                     {p.matches.map(l => <ListingCard key={l.id} listing={l} />)}
@@ -116,12 +116,12 @@ export default function Wanted() {
                 </>
               )}
               {mine && p.matches.length === 0 && (
-                <p className="hint" style={{ margin: '12px 0 0' }}>
+                <p className="hint wanted-summary">
                   No matches yet. We check every new listing automatically.
                 </p>
               )}
               {!mine && p.match_count > 0 && (
-                <p className="hint" style={{ margin: '10px 0 0' }}>
+                <p className="hint wanted-summary">
                   {p.match_count} possible match{p.match_count === 1 ? '' : 'es'} already listed.
                 </p>
               )}

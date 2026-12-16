@@ -217,13 +217,13 @@ export default function ListingDetail() {
 
       <div className="container detail-body">
         <div className="detail-main">
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+          <div className="detail-badges">
             <Pennant type={listing.listing_type} />
             {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
           </div>
           <h1 className="detail-title">{listing.title}</h1>
           <Price listing={listing} className="detail-price" />
-          <p className="hint" style={{ marginTop: 6 }}>
+          <p className="hint detail-meta">
             {CATEGORIES.find(c => c.value === listing.category)?.label} · listed {new Date(listing.created_at).toLocaleDateString()}
           </p>
           <div className="listing-facts">
@@ -250,7 +250,7 @@ export default function ListingDetail() {
             </Link>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 20 }}>
+          <div className="detail-actions">
             {isOwner ? (
               <>
                 {error && <div className="error-msg">{error}</div>}
@@ -260,12 +260,12 @@ export default function ListingDetail() {
                   </button>
                 )}
                 {closing && (
-                  <div className="panel" style={{ padding: 14 }}>
+                  <div className="panel buyer-picker">
                     <strong>Who {listing.listing_type === 'trade' ? 'traded for' : 'bought'} it?</strong>
-                    <p className="hint" style={{ margin: '4px 0 10px' }}>
+                    <p className="hint buyer-instructions">
                       Linking the buyer lets them rate the deal. This keeps ratings honest.
                     </p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="buyer-options">
                       {buyers.map(b => (
                         <button key={b.id} className="btn btn-ghost" disabled={busy}
                           onClick={() => markClosed(b.id)}>{b.name}</button>
@@ -295,7 +295,7 @@ export default function ListingDetail() {
                   </button>
                 )}
                 {listing.expires_at && listing.status === 'available' && (
-                  <p className="hint" style={{ margin: 0 }}>
+                  <p className="hint detail-expiry">
                     Listing expires {new Date(listing.expires_at + 'Z').toLocaleDateString([], { month: 'long', day: 'numeric' })}. Renew it anytime.
                   </p>
                 )}
@@ -356,7 +356,7 @@ export default function ListingDetail() {
 
       {related.length > 0 && (
         <div className="container">
-          <h2 className="section-label" style={{ marginTop: 44 }}>More like this</h2>
+          <h2 className="section-label related-heading">More like this</h2>
           <div className="grid">
             {related.map(l => <ListingCard key={l.id} listing={l} />)}
           </div>
