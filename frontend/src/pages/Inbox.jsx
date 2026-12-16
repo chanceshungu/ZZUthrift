@@ -1,6 +1,7 @@
+import ListingImage from '../components/ListingImage'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, imgUrl } from '../api'
+import { api } from '../api'
 import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
@@ -8,29 +9,36 @@ export default function Inbox() {
   const { user } = useAuth()
   const [convos, setConvos] = useState(null)
 
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    api('/conversations').then(setConvos).catch(() => setConvos([]))
-  }, [])
+    setError(false)
+    api('/conversations').then(setConvos).catch(() => setError(true))
+  }, [retry])
 
-  if (!convos) return <div className="container page"><div className="empty">Loading…</div></div>
+  if (error) return <div className="container page" role="alert">
+    <EmptyState title="We couldn’t load your inbox" description="Check your connection and try again."
+      actionLabel="Try again" onAction={() => setRetry(value => value + 1)} />
+  </div>
+  if (!convos) return <div className="container page"><div className="empty" role="status">Loading conversations…</div></div>
 
   return (
-    <div className="container page" style={{ maxWidth: 760 }}>
+    <div className="container page inbox-page">
       <h1 className="page-title">Inbox</h1>
       {convos.length === 0 ? (
         <EmptyState eyebrow="Your inbox is quiet" title="Start a conversation"
           description="Open a listing and message the seller. Your conversation will appear here." actionLabel="Find something" actionTo="/" />
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="inbox-list">
           {convos.map(c => {
             const other = c.buyer.id === user.id ? c.seller : c.buyer
             const cover = c.listing.images?.[0]
             return (
               <Link to={`/inbox/${c.id}`} className={'convo-row' + (c.unread_count ? ' unread' : '')} key={c.id}>
                 <span className="convo-thumb">
-                  {cover && <img src={imgUrl(cover.url)} alt="" />}
+                  {cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}
                 </span>
-                <span style={{ minWidth: 0 }}>
+                <span className="convo-summary">
                   <strong>{other.name}</strong>
                   <span className="hint"> · {c.listing.title}</span>
                   <div className="convo-preview">

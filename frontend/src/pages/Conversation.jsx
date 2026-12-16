@@ -1,6 +1,7 @@
+import ListingImage from '../components/ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, imgUrl } from '../api'
+import { api } from '../api'
 import { useAuth } from '../auth'
 import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
@@ -55,7 +56,7 @@ export default function Conversation() {
     }
   }), [id])
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [messages.length])
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' }) }, [messages.length])
 
   if (!convo) return <div className="container page"><div className="empty">Loading…</div></div>
 
@@ -137,7 +138,7 @@ export default function Conversation() {
     <div className="container page conversation-page">
       <div className="conversation-pinned">
         <Link to={`/listing/${convo.listing.id}`} className="convo-row">
-          <span className="convo-thumb">{cover && <img src={imgUrl(cover.url)} alt="" />}</span>
+          <span className="convo-thumb">{cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}</span>
           <span><strong>{convo.listing.title}</strong><div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div></span>
           <span className="verified-badge">✓ WSU</span>
         </Link>

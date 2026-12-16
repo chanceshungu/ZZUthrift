@@ -14,14 +14,14 @@ dependencies = [
     "pydantic[email]>=2.9,<3",
     "PyJWT>=2.9,<3",
     "python-multipart>=0.0.12,<1",
-    "pillow>=11,<13",
+    "pillow>=13,<14",
     "sqlalchemy>=2.0,<3",
     "uvicorn[standard]>=0.32,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3,<9",
+    "pytest>=9.0.3,<10",
     "ruff>=0.9,<1",
 ]
 postgres = ["psycopg[binary]>=3.2,<4"]

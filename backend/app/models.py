@@ -23,6 +23,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -126,7 +127,7 @@ class Listing(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
-    # Listings expire at semester scale; owners can renew. Lazy-archived on read.
+    # Listings expire at semester scale; owners can renew. The daily job persists archives.
     expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, index=True)
     # Set when the owner marks sold/traded and picks the buyer from their
     # conversation partners. Links ratings to confirmed transactions.
@@ -149,6 +150,25 @@ class Listing(Base):
     images: Mapped[list["ListingImage"]] = relationship(
         back_populates="listing", cascade="all, delete-orphan", order_by="ListingImage.position"
     )
+
+    @hybrid_property
+    def expired(self) -> bool:
+        """Keep expiry consistent before and after the daily archive job."""
+        if self.status != ListingStatus.available or self.expires_at is None:
+            return False
+        deadline = self.expires_at
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=UTC)
+        return deadline <= utcnow()
+
+    @expired.inplace.expression
+    @classmethod
+    def _expired_expression(cls):
+        return (
+            (cls.status == ListingStatus.available)
+            & cls.expires_at.is_not(None)
+            & (cls.expires_at <= utcnow())
+        )
 
 
 class ListingImage(Base):

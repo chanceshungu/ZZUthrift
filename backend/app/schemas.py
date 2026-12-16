@@ -1,8 +1,9 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
 
 from .models import Category, ItemCondition, ListingStatus, ListingType, OfferStatus, ReportStatus
+from .storage import variant_urls
 
 
 class ORM(BaseModel):
@@ -23,6 +24,11 @@ class VerifyCodeIn(BaseModel):
 class TokenOut(BaseModel):
     token: str
     user: "UserOut"
+
+
+class WebSocketTicket(BaseModel):
+    ticket: str
+    expires_in: int
 
 
 # ---- users ----
@@ -106,9 +112,22 @@ class RatingOut(ORM):
 
 
 # ---- listings ----
-class ImageOut(ORM):
-    id: int
+class ImageVariant(BaseModel):
+    width: int
     url: str
+
+
+class UploadedImage(ORM):
+    url: str
+
+    @computed_field
+    @property
+    def variants(self) -> list[ImageVariant]:
+        return [ImageVariant(width=w, url=u) for w, u in variant_urls(self.url).items()]
+
+
+class ImageOut(UploadedImage):
+    id: int
     position: int
 
 

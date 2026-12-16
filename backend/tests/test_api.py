@@ -67,6 +67,72 @@ def create_listing(client: TestClient, token: str, **overrides):
     return client.post("/listings", headers=headers(token), json=payload)
 
 
+def test_expiry_is_read_only_until_cleanup_and_owners_can_renew(client):
+    from datetime import timedelta
+
+    from sqlalchemy import event
+
+    from app import cleanup
+    from app.database import SessionLocal
+    from app.models import Listing, ListingStatus, utcnow
+
+    owner = register(client)
+    item_id = create_listing(client, owner).json()["id"]
+    ongoing_id = create_listing(client, owner, title="Indefinite listing").json()["id"]
+    sold_id = create_listing(client, owner, title="Already sold").json()["id"]
+    with SessionLocal() as db:
+        for key in (item_id, sold_id):
+            db.get(Listing, key).expires_at = utcnow() - timedelta(minutes=1)
+        db.get(Listing, ongoing_id).expires_at = None
+        db.get(Listing, sold_id).status = ListingStatus.sold
+        db.commit()
+
+    writes = []
+
+    def record_writes(conn, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith(("UPDATE", "INSERT", "DELETE")):
+            writes.append(statement.split()[0])
+
+    event.listen(engine, "before_cursor_execute", record_writes)
+    try:
+        assert [item["id"] for item in client.get("/listings").json()] == [ongoing_id]
+        assert [item["id"] for item in client.get("/listings?status=sold").json()] == [sold_id]
+        items = client.get("/listings/mine", headers=headers(owner)).json()
+        assert next(row for row in items if row["id"] == item_id)["status"] == "archived"
+        assert client.get(f"/listings/{item_id}").json()["status"] == "archived"
+    finally:
+        event.remove(engine, "before_cursor_execute", record_writes)
+    assert not writes
+    with SessionLocal() as db:
+        assert db.get(Listing, item_id).status == ListingStatus.available
+    buyer = register(client, "expiry.buyer@wsu.edu")
+    for path, fields in [("/conversations", {"body": "Still available?"}), ("/offers", {"amount": 10})]:
+        response = client.post(path, json={"listing_id": item_id, **fields}, headers=headers(buyer))
+        assert response.status_code == 400
+    cleanup.run()
+    cleanup.run()
+    with SessionLocal() as db:
+        assert db.get(Listing, item_id).status == ListingStatus.archived
+        assert db.get(Listing, sold_id).status == ListingStatus.sold
+        assert db.get(Listing, ongoing_id).status == ListingStatus.available
+    assert client.post(f"/listings/{item_id}/renew", headers=headers(owner)).status_code == 200
+    assert item_id in {item["id"] for item in client.get("/listings").json()}
+
+
+def test_security_headers_standalone_and_mounted(client, tmp_path):
+    from app.site import create_site
+
+    (tmp_path / "index.html").write_text("ZZU Thrift")
+    with TestClient(create_site(tmp_path)) as site:
+        for response in (client.get("/"), client.get("/auth/me"), site.get("/api/"),
+                         site.get("/api/auth/me"), site.get("/login")):
+            assert response.headers["x-content-type-options"] == "nosniff"
+            assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+            assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+        assert "script-src 'self'" in site.get("/").headers["content-security-policy"]
+        assert client.get("/auth/me").headers["cache-control"] == "no-store"
+
+
 def test_login_code_cannot_be_replayed(client: TestClient):
     issued = client.post(
         "/auth/request-code",
@@ -652,3 +718,234 @@ def test_resend_config_and_private_errors(monkeypatch, caplog):
     assert "HTTP 429" in caplog.text
     for secret in ("fake-secret", "private response", "student@wsu.edu", "123456"):
         assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("size", "orientation", "widths", "ratio"),
+    [
+        ((2048, 1024), 1, [400, 800, 1600], 0.5),
+        ((1920, 960), 6, [400, 800, 960], 2),
+        ((192, 96), 1, [192], 0.5),
+    ],
+)
+def test_responsive_images_round_trip(client, size, orientation, widths, ratio):
+    from datetime import timedelta
+
+    from app import cleanup
+    from app.database import SessionLocal
+    from app.models import MediaAsset, utcnow
+
+    raw = BytesIO()
+    exif = Image.Exif()
+    exif[274] = orientation
+    exif[315] = "Test metadata"
+    Image.new("RGB", size, "crimson").save(raw, format="JPEG", exif=exif)
+    files = {"file": ("item.jpg", raw.getvalue(), "image/jpeg")}
+    assert client.post("/listings/upload", files=files).status_code == 401
+    owner = register(client)
+    response = client.post("/listings/upload", headers=headers(owner), files=files)
+    assert response.status_code == 200
+    image = response.json()
+    assert [variant["width"] for variant in image["variants"]] == widths
+    assert image["variants"][-1]["url"] == image["url"]
+    for variant in image["variants"]:
+        fetched = client.get(variant["url"])
+        assert fetched.status_code == 200
+        with Image.open(BytesIO(fetched.content)) as decoded:
+            assert decoded.format == "WEBP"
+            assert decoded.size == (variant["width"], int(variant["width"] * ratio))
+            assert not decoded.getexif()
+
+    created = create_listing(client, owner, image_urls=[image["url"]])
+    assert created.status_code == 201
+    detail_path = f"/listings/{created.json()['id']}"
+    for listing in (created.json(), client.get(detail_path).json(), client.get("/listings").json()[0]):
+        assert listing["images"][0]["url"] == image["url"]
+        assert listing["images"][0]["variants"] == image["variants"]
+
+    # Unclaiming one media asset must let the daily cleanup remove every size.
+    removed = client.patch(detail_path, headers=headers(owner), json={"image_urls": []})
+    assert removed.status_code == 200
+    with SessionLocal() as db:
+        asset = db.query(MediaAsset).filter_by(url=image["url"]).one()
+        asset.created_at = utcnow() - timedelta(days=2)
+        db.commit()
+    cleanup.run()
+    for variant in image["variants"]:
+        assert client.get(variant["url"]).status_code == 404
+
+
+def test_legacy_listing_image_keeps_its_original_url(client):
+    from app.database import SessionLocal
+    from app.models import ListingImage
+
+    listing = create_listing(client, register(client)).json()
+    original = "/uploads/1234567890abcdef12345678.webp"
+    with SessionLocal() as db:
+        db.add(ListingImage(listing_id=listing["id"], url=original, position=0))
+        db.commit()
+    result = client.get(f"/listings/{listing['id']}").json()["images"][0]
+    assert result["url"] == original
+    assert result["variants"] == []
+
+
+def test_bad_or_oversized_image_rejected(client, monkeypatch):
+    from app.routers import listings
+
+    owner = register(client)
+    monkeypatch.setattr(listings, "MAX_IMAGE_PIXELS", 256)
+    for encoder, size in [("GIF", (8, 8)), ("PNG", (20, 20))]:
+        stream = BytesIO()
+        Image.new("RGB", size).save(stream, format=encoder)
+        response = client.post(
+            "/listings/upload", headers=headers(owner),
+            files={"file": ("photo.png", stream.getvalue(), "image/png")},
+        )
+        assert response.status_code == 400
+
+
+def test_s3_listing_variants_and_partial_rollback():
+    from unittest.mock import Mock
+
+    from app.storage import S3Storage, variant_urls
+
+    store = S3Storage.__new__(S3Storage)
+    store.prefix = "https://example.org/bucket/listings"
+    store.bucket = "example"
+    store.client = Mock()
+    image = Image.new("RGB", (1000, 500))
+    url = store.save_listing(image)
+    writes = [call.kwargs for call in store.client.put_object.call_args_list]
+    assert all(obj["ContentType"] == "image/webp" for obj in writes)
+    assert list(variant_urls(url).values()) == [
+        f"https://example.org/bucket/{obj['Key']}" for obj in writes
+    ]
+    store.delete(url.rsplit("/", 1)[1])
+    store.delete("https://elsewhere.example.org/uploads/old.jpg")
+    store.client.delete_object.assert_not_called()
+    store.delete(url)
+    assert [call.kwargs["Key"] for call in store.client.delete_object.call_args_list] == [
+        obj["Key"] for obj in writes
+    ]
+    store.client.reset_mock()
+    store.client.put_object.side_effect = [None, OSError("interrupted")]
+    with pytest.raises(OSError, match="interrupted"):
+        store.save_listing(image)
+    deleted = {call.kwargs["Key"] for call in store.client.delete_object.call_args_list}
+    assert all(call.kwargs["Key"] in deleted for call in store.client.put_object.call_args_list)
+
+
+def test_web_build_preloads_only_relevant_assets_and_compresses_static_files(tmp_path):
+    from app.site import create_site
+
+    (tmp_path / "index.html").write_text("ZZU Thrift")
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    for name in ("Home", "ListingDetail", "Login"):
+        (assets / f"{name}-abc.js").write_text("const x = 1;" * 120)
+    with TestClient(create_site(tmp_path)) as browser:
+        home = browser.get("/").headers["link"]
+        assert "Home-abc.js" in home and "/api/" not in home and "Login-" not in home
+        assert "listings?limit" not in browser.get("/?q=test").headers["link"]
+        assert "ListingDetail-abc.js" in browser.get("/listing/7").headers["link"]
+        asset = browser.get("/assets/Home-abc.js", headers={"Accept-Encoding": "gzip"})
+        assert asset.headers["content-encoding"] == "gzip"
+        assert "immutable" in asset.headers["cache-control"]
+        assert browser.get("/api/listings").headers["cache-control"] == "no-store"
+
+
+def assert_socket_rejected(client, path, code=4401, **kwargs):
+    from starlette.websockets import WebSocketDisconnect
+
+    with pytest.raises(WebSocketDisconnect) as denied, client.websocket_connect(path, **kwargs):
+        pytest.fail("WebSocket handshake unexpectedly succeeded")
+    assert denied.value.code == code
+
+
+def test_websocket_ticket_requires_bearer_and_trusted_origin(client, monkeypatch):
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    token = register(client)
+    # A valid refresh cookie alone cannot mint a ticket.
+    assert client.post("/auth/ws-ticket").status_code == 401
+    assert client.post("/auth/ws-ticket", headers=headers("invalid")).status_code == 401
+    foreign = {"Origin": "https://other.example.org"}
+    denied = client.post("/auth/ws-ticket", headers={**headers(token), **foreign})
+    assert denied.status_code == 403
+    assert_socket_rejected(client, "/ws")
+    assert_socket_rejected(client, "/ws?token=unsupported")
+    assert_socket_rejected(client, "/ws?ticket=unknown")
+
+    for origin in ["http://localhost:5173", "http://127.0.0.1:5173"]:
+        issued = client.post("/auth/ws-ticket", headers={**headers(token), "Origin": origin})
+        assert issued.status_code == 200
+        assert issued.headers["cache-control"] == "no-store"
+        assert issued.json()["expires_in"] == 30
+        ticket = issued.json()["ticket"]
+        assert len(ticket) >= 32 and "." not in ticket
+        path = f"/ws?ticket={ticket}"
+        assert_socket_rejected(client, path, code=4403, headers=foreign)
+        with client.websocket_connect(path, headers={"Origin": origin}) as socket:
+            socket.send_json({"type": "typing", "conversation_id": 1, "typing": True})
+        assert_socket_rejected(client, path)
+
+
+def test_websocket_ticket_and_access_expiry(client, monkeypatch):
+    from app import ws
+
+    token = register(client)
+    start = ws.monotonic()
+    monkeypatch.setattr(ws, "monotonic", lambda: start)
+    issued = client.post("/auth/ws-ticket", headers=headers(token)).json()
+    monkeypatch.setattr(ws, "monotonic", lambda: start + 30)
+    assert_socket_rejected(client, f"/ws?ticket={issued['ticket']}")
+
+    issued = client.post("/auth/ws-ticket", headers=headers(token)).json()
+    # An access token can expire before its ticket. Advance only the grant clock.
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(auth, "time", SimpleNamespace(time=lambda: ws.time() + 3600))
+    assert_socket_rejected(client, f"/ws?ticket={issued['ticket']}")
+
+
+def test_websocket_logout_closes_socket_and_revokes_pending_ticket(client):
+    token = register(client)
+    issued = client.post("/auth/ws-ticket", headers=headers(token)).json()
+    pending = client.post("/auth/ws-ticket", headers=headers(token)).json()
+    with client.websocket_connect(f"/ws?ticket={issued['ticket']}") as socket:
+        assert client.post("/auth/logout", headers=headers(token)).status_code == 204
+        assert socket.receive()["code"] == 4401
+    assert_socket_rejected(client, f"/ws?ticket={pending['ticket']}")
+    assert client.post("/auth/ws-ticket", headers=headers(token)).status_code == 401
+
+
+def test_websocket_ticket_rechecks_session_expiry(client):
+    from datetime import timedelta
+
+    from app.database import SessionLocal
+    from app.models import AuthSession, utcnow
+
+    token = register(client)
+    issued = client.post("/auth/ws-ticket", headers=headers(token)).json()
+    with SessionLocal() as db:
+        db.query(AuthSession).one().expires_at = utcnow() - timedelta(seconds=1)
+        db.commit()
+    assert_socket_rejected(client, f"/ws?ticket={issued['ticket']}")
+    assert client.post("/auth/ws-ticket", headers=headers(token)).status_code == 401
+
+
+def test_websocket_ticket_is_bounded_and_consumed_atomically(monkeypatch):
+    from collections import OrderedDict
+    from concurrent.futures import ThreadPoolExecutor
+
+    from app import ws
+
+    monkeypatch.setattr(ws, "_tickets", OrderedDict())
+    monkeypatch.setattr(ws, "MAX_TICKETS", 2)
+    grant = auth.AccessGrant(user_id=1, session_id=2, expires_at=ws.time() + 60)
+    oldest, second, newest = (ws.issue_ticket(grant) for _ in range(3))
+    assert ws.consume_ticket(oldest) is None
+    assert ws.consume_ticket(second) == grant
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        attempts = list(workers.map(ws.consume_ticket, [newest] * 8))
+    assert attempts.count(grant) == 1
+    assert attempts.count(None) == 7

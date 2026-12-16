@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 
@@ -25,23 +26,48 @@ class MarketplaceFiles(StaticFiles):
 def create_site(dist: Path) -> FastAPI:
     site = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
+    # Vite hashes the route chunks on each build. Let browsers discover the
+    # initial route while the smaller application shell is still downloading.
+    chunks = {
+        file.stem.split("-", 1)[0]: f"</assets/{file.name}>; rel=modulepreload; crossorigin"
+        for file in (dist / "assets").glob("*.js")
+    }
+
     @site.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' "
-            "https://fonts.googleapis.com; font-src https://fonts.gstatic.com; "
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "font-src 'self'; "
             "img-src 'self' data: blob: https:; connect-src 'self' wss:; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         )
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
+        elif request.url.path.startswith("/assets/") and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif response.headers.get("content-type", "").startswith("text/html"):
+            path = request.url.path
+            links = []
+            if path == "/" or path.startswith("/category/"):
+                routes = ("Home", "discovery", "telemetry")
+            elif path.startswith("/listing/") and path.removeprefix("/listing/").isdigit():
+                routes = ("ListingDetail", "discovery", "telemetry")
+            elif path in {"/login", "/register"}:
+                routes = ("Login", "telemetry")
+            else:
+                routes = ()
+            links.extend(chunks[key] for key in routes if key in chunks)
+            if links:
+                response.headers["Link"] = ", ".join(links)
         return response
 
     site.mount("/api", api)
-    site.mount("/", MarketplaceFiles(directory=dist, html=True))
+    # Compress only the public build. Keep authenticated API responses separate.
+    files = MarketplaceFiles(directory=dist, html=True)
+    site.mount("/", GZipMiddleware(files, minimum_size=1024, compresslevel=5))
     return site
 
 

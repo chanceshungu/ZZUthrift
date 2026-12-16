@@ -1,19 +1,26 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
-import { EmptyState, ListingCard } from '../components/shared'
+import { EmptyState, ListingCard, ListingSkeleton } from '../components/shared'
 
 export default function Saved() {
   const [listings, setListings] = useState(null)
 
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    api('/favorites').then(setListings).catch(() => setListings([]))
-  }, [])
+    setError(false)
+    api('/favorites').then(setListings).catch(() => setError(true))
+  }, [retry])
 
   const onFavoriteChange = (id, fav) => {
     if (!fav) setListings(ls => ls.filter(l => l.id !== id))
   }
 
-  if (!listings) return <div className="container page"><div className="empty">Loading…</div></div>
+  if (error) return <div className="container page" role="alert">
+    <EmptyState title="We couldn’t load your saved listings" description="Check your connection and try again."
+      actionLabel="Try again" onAction={() => setRetry(value => value + 1)} />
+  </div>
+  if (!listings) return <div className="container page"><ListingSkeleton /></div>
 
   return (
     <div className="container page">
