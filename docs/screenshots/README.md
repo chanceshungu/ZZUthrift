@@ -10,7 +10,8 @@ Select a link to open a full-resolution JPEG. The [before](before/) and
 
 Playwright used Chromium with reduced motion, disabled service workers and
 viewports of 390 × 844, 768 × 1024 and 1280 × 900 CSS pixels. Both builds
-used the Vite demo mode and isolated sample data. Home and Login show a
+used the Vite demo mode and isolated sample data. The after set includes
+the safe-area, display preference and text reflow changes. Home and Login show a
 guest session. Avery Chen's sample account shows Sam Okafor's monitor,
 the first listing form step and a conversation with Jordan Reyes.
 
@@ -62,17 +63,17 @@ bottom of the viewport.
 
 ## Lighthouse
 
-Lighthouse 13.8.0 ran once per page with simulated mobile throttling on the
-local production build. The build used `VITE_DEMO=false` and
+The table shows the latest Lighthouse 13.8.0 run for each page, using Chrome
+with simulated mobile throttling on the local production web build. The build used `VITE_DEMO=false` and
 `VITE_API_BASE=/api`. FastAPI served isolated sample listings. Create
 listing and Inbox used an authenticated session cookie.
 
 | Page | Performance / 100 | Accessibility / 100 | Cumulative Layout Shift |
 | --- | ---: | ---: | ---: |
-| Home | 91 | 100 | 0 |
+| Home | 96 | 100 | 0 |
 | Listing detail | 99 | 100 | 0 |
-| Create listing | 95 | 100 | 0.00044 |
-| Inbox | 100 | 100 | 0.00044 |
+| Create listing | 100 | 100 | 0.00076 |
+| Inbox | 100 | 100 | 0.00076 |
 | Login | 99 | 100 | 0 |
 
 All five runs met the targets of at least 90 for performance, at least 95
