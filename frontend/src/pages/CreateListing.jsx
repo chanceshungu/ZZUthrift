@@ -24,7 +24,7 @@ export default function CreateListing() {
       <div className="panel listing-form-panel">
         <h1 className="page-title">List an item</h1>
         <p className="hint form-intro">
-          Sell it, trade it, or give it to another Coug.
+          Sell, trade, or give it away on campus.
         </p>
         <GuidedListingForm onSubmit={submit} busy={busy} />
       </div>

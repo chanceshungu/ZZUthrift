@@ -70,6 +70,7 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   })
 
   await page.goto('/')
+  await page.getByRole('button', { name: 'Open search' }).click()
   await page.getByLabel('Search the marketplace').fill('hoodie')
   await page.getByLabel('Search the marketplace').press('Enter')
   await expect(page).toHaveURL(/q=hoodie/)
@@ -82,7 +83,7 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   await page.getByLabel('Condition').click()
   await page.getByRole('option', { name: 'Like new', exact: true }).click()
   await expect(page).toHaveURL(/condition=like_new/)
-  await page.getByRole('button', { name: /Show 1 listings/ }).click()
+  await page.getByRole('button', { name: /Show 1 listing/ }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).not.toBeVisible()
   await expect(page.locator('.floating-sell')).toBeVisible()
 
@@ -106,9 +107,10 @@ test.describe('V1 features in the unified marketplace', () => {
     }))
     await page.goto('/')
     const photo = page.locator('.campus-photo img')
-    await expect(page.getByRole('button', { name: 'Play slideshow' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Play slideshow' })).toHaveCount(0)
+    await expect(page.locator('#safety .campus-photo')).toBeVisible()
     const firstPhoto = await photo.getAttribute('src')
-    await page.getByRole('button', { name: 'Next campus photo' }).tap()
+    await page.locator('#safety').getByRole('button', { name: 'Next campus photo' }).tap()
     await expect(photo).not.toHaveAttribute('src', firstPhoto)
     await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
     await page.getByRole('button', { name: 'Furniture', exact: true }).tap()
@@ -125,4 +127,40 @@ test.describe('V1 features in the unified marketplace', () => {
     await page.goto('/create')
     await expect(page).toHaveURL(/\/login$/)
   })
+})
+
+test('keyboard search lets students select a suggestion or dismiss and return focus', async ({ page }) => {
+  const listing = {
+    id: 13, title: 'Campus sweatshirt', owner: { id: 2, name: 'Test' },
+    category: 'clothes', images: [], listing_type: 'free', status: 'available',
+    created_at: new Date().toISOString(),
+  }
+  await page.route('http://localhost:8000/**', route => {
+    const path = new URL(route.request().url()).pathname
+    return route.fulfill({ json: path === '/listings' ? [listing] : path === '/listings/13' ? listing : {} })
+  })
+  await page.goto('/')
+  const open = page.getByRole('button', { name: 'Open search' })
+  await open.click()
+  const input = page.getByRole('combobox', { name: 'Search the marketplace' })
+  await expect(input).toBeFocused()
+  await input.press('Escape')
+  await expect(open).toBeFocused()
+  await open.press('Enter')
+  await input.fill('sweat')
+  await expect(page.getByRole('option', { name: /Campus sweatshirt/ })).toBeVisible()
+  await input.press('ArrowDown')
+  await input.press('Enter')
+  await expect(page).toHaveURL(/listing\/13$/)
+  await expect(page.getByRole('heading', { name: 'Campus sweatshirt' })).toBeVisible()
+})
+
+test('invalid student email shows a focused, inline error', async ({ page }) => {
+  await page.goto('/login')
+  const email = page.getByLabel('WSU email')
+  await email.fill('someone@example.org')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  await expect(email).toBeFocused()
+  await expect(email).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toContainText('valid WSU email')
 })

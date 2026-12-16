@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
-import { CheckIcon, ChevronDownIcon, HeartIcon } from '../icons'
+import { ChevronDownIcon, HeartIcon } from '../icons'
 import SelectMenu from './SelectMenu'
+import useFieldErrors, { validateItem } from './useFieldErrors'
 
 export const CATEGORIES = [
   { value: 'clothes', label: 'Clothes' },
@@ -26,8 +27,8 @@ export function EmptyState({ eyebrow, title, description, actionLabel, actionTo,
       {description && <p>{description}</p>}
       {(actionLabel || secondaryLabel) && <div className="empty-state-actions">
         {actionLabel && (actionTo
-          ? <Link className="btn btn-dark" to={actionTo}>{actionLabel}</Link>
-          : <button className="btn btn-dark" type="button" onClick={onAction}>{actionLabel}</button>)}
+          ? <Link className="btn btn-crimson" to={actionTo}>{actionLabel}</Link>
+          : <button className="btn btn-crimson" type="button" onClick={onAction}>{actionLabel}</button>)}
         {secondaryLabel && <Link className="btn btn-ghost" to={secondaryTo}>{secondaryLabel}</Link>}
       </div>}
     </section>
@@ -65,10 +66,20 @@ function postedAgo(value) {
   return `${Math.floor(days / 30)}mo ago`
 }
 
+export function ListingSkeleton() {
+  return (
+    <div className="grid" role="status">
+      <span className="sr-only">Loading listings…</span>
+      {Array.from({ length: 8 }, (_, index) => <div key={index} className="skeleton-card" />)}
+    </div>
+  )
+}
+
 export function ListingCard({ listing, onFavoriteChange }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [fav, setFav] = useState(listing.is_favorited)
+  useEffect(() => setFav(listing.is_favorited), [listing.is_favorited])
   const [preview, setPreview] = useState(false)
   const hoverTimer = useRef()
   const closePreview = () => {
@@ -95,15 +106,10 @@ export function ListingCard({ listing, onFavoriteChange }) {
         <Link to={`/listing/${listing.id}`} aria-label={listing.title}>
           <div className="card-img">
             {cover ? <img src={imgUrl(cover.url)} alt={listing.title} loading="lazy" />
-                   : <span className="noimg">Cougs</span>}
+                   : <span className="noimg">No photo yet</span>}
           </div>
 
-          <div className="pennant-row">
-            <Pennant type={listing.listing_type} />
-            {listing.negotiable && <span className="pennant feature">Offers</span>}
-            {listing.favorite_count >= 3 && <span className="pennant feature">Popular</span>}
-            {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
-          </div>
+          {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
         </Link>
         {listing.description && (
           <div className="card-description"
@@ -120,12 +126,11 @@ export function ListingCard({ listing, onFavoriteChange }) {
             {preview && <p>{listing.description}</p>}
           </div>
         )}
+        <button type="button" className="fav-btn" onClick={toggleFav}
+          aria-label={`${fav ? 'Unsave' : 'Save'} ${listing.title}`} aria-pressed={!!fav}>
+          <HeartIcon size={19} filled={fav} />
+        </button>
       </div>
-
-      <button className="fav-btn" onClick={toggleFav}
-        aria-label={fav ? 'Remove from saved' : 'Save listing'} aria-pressed={fav}>
-        <HeartIcon size={16} filled={fav} />
-      </button>
 
       <Link to={`/listing/${listing.id}`} className="card-body">
         <Price listing={listing} />
@@ -136,16 +141,13 @@ export function ListingCard({ listing, onFavoriteChange }) {
           {listing.size ? ` · ${listing.size}` : ''}
         </span>
         <span className="card-pickup">{listing.pickup_area || 'Campus meetup'} · {postedAgo(listing.created_at)}</span>
-        {listing.owner?.name && <span className="card-verified">
-          {listing.owner.verified_wsu && <span aria-label="Verified WSU email"><CheckIcon size={12} /></span>}
-          {listing.owner.name}
-        </span>}
       </Link>
     </div>
   )
 }
 
 export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
+  const errors = useFieldErrors()
   const [form, setForm] = useState({
     title: initial?.title || '',
     description: initial?.description || '',
@@ -189,10 +191,8 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
   const submit = async (e) => {
     e.preventDefault()
     setError('')
-    if (form.listing_type === 'sell' && (form.price === '' || Number(form.price) < 0)) {
-      setError('Add a price, or switch the type to Trade or Free.')
-      return
-    }
+    errors.clear()
+    if (!validateItem(form, 'lf', errors)) return
     try {
       await onSubmit({
         ...form,
@@ -211,16 +211,17 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
   }
 
   return (
-    <form className="form" onSubmit={submit}>
-      {error && <div className="error-msg">{error}</div>}
+    <form className="form" noValidate onSubmit={submit}>
+      {error && <div className="error-msg" role="alert">{error}</div>}
       <div className="field">
         <label htmlFor="lf-title">Title</label>
         <input id="lf-title" value={form.title} onChange={set('title')} required
-          maxLength={140} placeholder="e.g. WSU crimson hoodie, size M" />
+          minLength={3} maxLength={140} placeholder="WSU crimson hoodie, size M" {...errors.props('lf-title')} />
+        {errors.message('lf-title')}
       </div>
       <div className="field">
         <label htmlFor="lf-desc">Description</label>
-        <textarea id="lf-desc" value={form.description} onChange={set('description')}
+        <textarea id="lf-desc" maxLength={5000} value={form.description} onChange={set('description')}
           placeholder="Condition, pickup spot (CUB? Chinook? Your dorm lobby?), anything a fellow Coug should know." />
       </div>
       <div className="field-grid">
@@ -230,7 +231,7 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
         </div>
         <div className="field">
           <label htmlFor="lf-type">Listing type</label>
-          <SelectMenu id="lf-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => setForm(current => ({ ...current, listing_type: value }))}
+          <SelectMenu id="lf-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => { errors.clear(); setForm(current => ({ ...current, listing_type: value })) }}
             options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} />
         </div>
       </div>
@@ -238,8 +239,9 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
         <div className="field-grid">
           <div className="field">
             <label htmlFor="lf-price">Price (USD)</label>
-            <input id="lf-price" type="number" min="0" step="0.01" value={form.price}
-              onChange={set('price')} placeholder="0.00" />
+            <input id="lf-price" type="number" required min="0" max="100000" step="0.01" inputMode="decimal" value={form.price}
+              onChange={set('price')} placeholder="0.00" {...errors.props('lf-price')} />
+            {errors.message('lf-price')}
           </div>
           <label className="check-field">
             <input type="checkbox" checked={form.negotiable} onChange={setCheck('negotiable')} />
@@ -288,7 +290,7 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
         </div>
       )}
       <div className="field">
-        <label>Photos</label>
+        <label htmlFor="lf-photos">Photos</label>
         <div className="upload-row">
           {images.map((url, i) => (
             <div className="upload-thumb" key={url + i}>
@@ -305,9 +307,9 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
           )}
         </div>
         <p className="hint">Up to 8 photos, 8 MB each. The first one is the cover.</p>
-        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={upload} />
+        <input id="lf-photos" ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={upload} />
       </div>
-      <button className="btn btn-crimson" disabled={busy}>{busy ? 'Saving…' : submitLabel}</button>
+      <button className="btn btn-crimson" disabled={busy || uploading}>{busy ? 'Saving…' : submitLabel}</button>
     </form>
   )
 }

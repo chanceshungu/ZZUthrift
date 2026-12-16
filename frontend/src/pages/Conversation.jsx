@@ -55,7 +55,7 @@ export default function Conversation() {
     }
   }), [id])
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [messages.length])
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' }) }, [messages.length])
 
   if (!convo) return <div className="container page"><div className="empty">Loading…</div></div>
 

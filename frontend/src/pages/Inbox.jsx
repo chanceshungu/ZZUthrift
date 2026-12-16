@@ -8,11 +8,18 @@ export default function Inbox() {
   const { user } = useAuth()
   const [convos, setConvos] = useState(null)
 
+  const [error, setError] = useState(false)
+  const [retry, setRetry] = useState(0)
   useEffect(() => {
-    api('/conversations').then(setConvos).catch(() => setConvos([]))
-  }, [])
+    setError(false)
+    api('/conversations').then(setConvos).catch(() => setError(true))
+  }, [retry])
 
-  if (!convos) return <div className="container page"><div className="empty">Loading…</div></div>
+  if (error) return <div className="container page" role="alert">
+    <EmptyState title="We couldn’t load your inbox" description="Check your connection and try again."
+      actionLabel="Try again" onAction={() => setRetry(value => value + 1)} />
+  </div>
+  if (!convos) return <div className="container page"><div className="empty" role="status">Loading conversations…</div></div>
 
   return (
     <div className="container page inbox-page">
