@@ -40,27 +40,8 @@ router = APIRouter(prefix="/listings", tags=["listings"])
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
-# Listings live one semester by default, then lazy-archive. Renewable.
+# Listings can be renewed after the default semester-long term.
 EXPIRY_DAYS = int(os.getenv("LISTING_EXPIRY_DAYS", "120"))
-
-
-def _archive_expired(db: Session):
-    """Lazy auto-archive: runs on browse, no cron needed. Cheap because
-    the filter hits the expires_at index and usually matches nothing."""
-    now = utcnow()
-    stale = (
-        db.query(Listing)
-        .filter(
-            Listing.status == ListingStatus.available,
-            Listing.expires_at.isnot(None),
-            Listing.expires_at < now,
-        )
-        .all()
-    )
-    if stale:
-        for listing in stale:
-            listing.status = ListingStatus.archived
-        db.commit()
 
 
 def _decorate(listing: Listing, db: Session, viewer: User | None) -> schemas.ListingOut:
@@ -138,6 +119,8 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
     result = []
     for listing in listings:
         out = schemas.ListingOut.model_validate(listing)
+        if listing.expired:
+            out.status = ListingStatus.archived
         if listing.owner:
             pub = schemas.UserPublic.model_validate(listing.owner)
             avg, count = ratings.get(listing.owner_id, (None, 0))
@@ -231,9 +214,8 @@ def browse(
     db: Session = Depends(get_db),
     viewer: User | None = Depends(get_optional_user),
 ):
-    _archive_expired(db)
     query = db.query(Listing).options(joinedload(Listing.images), joinedload(Listing.owner))
-    query = query.filter(Listing.deleted_at.is_(None))
+    query = query.filter(Listing.deleted_at.is_(None), ~Listing.expired)
     if viewer:
         blocked_ids = db.query(Block.blocked_id).filter(Block.blocker_id == viewer.id)
         blocked_by_ids = db.query(Block.blocker_id).filter(Block.blocked_id == viewer.id)
@@ -275,7 +257,6 @@ def browse(
 
 @router.get("/mine", response_model=list[schemas.ListingOut])
 def my_listings(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    _archive_expired(db)
     items = (
         db.query(Listing)
         .options(joinedload(Listing.images), joinedload(Listing.owner))
@@ -315,6 +296,7 @@ def create_listing(
             Listing.owner_id == user.id,
             func.lower(Listing.title) == data.title.strip().lower(),
             Listing.status == ListingStatus.available,
+            ~Listing.expired,
             Listing.deleted_at.is_(None),
         )
         .first()

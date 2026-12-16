@@ -11,12 +11,18 @@ FROM python:3.13-slim
 ENV ENVIRONMENT=production ZZU_DEBUG=false AUTO_CREATE_SCHEMA=false \
     FRONTEND_DIST=/app/dist PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY backend/pyproject.toml backend/alembic.ini ./
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv PATH="/opt/venv/bin:$PATH"
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
+    PIP_CERT=/etc/ssl/certs/ca-certificates.crt pip install --no-cache-dir uv==0.13.9 && \
+    uv sync --locked --system-certs --no-cache --no-python-downloads \
+        --no-install-project --no-dev --extra postgres --extra s3 && \
+    pip uninstall -y uv
+COPY backend/alembic.ini ./
 COPY backend/app ./app
 COPY backend/alembic ./alembic
-RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt PIP_CERT=/etc/ssl/certs/ca-certificates.crt pip install --no-cache-dir ".[postgres,s3]" && mkdir uploads && chown 10001 uploads
 COPY --from=web /web/dist ./dist
-RUN chmod -R a+rX app alembic alembic.ini dist
+RUN mkdir uploads && chown 10001 uploads && chmod -R a+rX app alembic alembic.ini dist
 USER 10001
 EXPOSE 10000
 CMD ["python", "-m", "app.serve"]

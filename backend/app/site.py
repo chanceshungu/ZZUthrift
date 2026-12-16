@@ -52,8 +52,6 @@ def create_site(dist: Path) -> FastAPI:
             path = request.url.path
             links = []
             if path == "/" or path.startswith("/category/"):
-                if path == "/" and not request.url.query:
-                    links.append("</api/listings?limit=30>; rel=preload; as=fetch; crossorigin=use-credentials")
                 routes = ("Home", "discovery", "telemetry")
             elif path.startswith("/listing/") and path.removeprefix("/listing/").isdigit():
                 routes = ("ListingDetail", "discovery", "telemetry")

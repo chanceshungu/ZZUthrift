@@ -26,6 +26,11 @@ class TokenOut(BaseModel):
     user: "UserOut"
 
 
+class WebSocketTicket(BaseModel):
+    ticket: str
+    expires_in: int
+
+
 # ---- users ----
 class UserOut(ORM):
     id: int

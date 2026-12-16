@@ -6,6 +6,7 @@
 !backend/alembic/**
 !backend/alembic.ini
 !backend/pyproject.toml
+!backend/uv.lock
 !frontend/
 !frontend/package.json
 !frontend/package-lock.json
@@ -22,3 +23,4 @@
 **/*.sqlite*
 backend/app/seed.py
 backend/app/demo_images.py
+backend/app/demo_assets/

@@ -32,9 +32,10 @@ function useUnread() {
   const location = useLocation()
 
   useEffect(() => {
-    if (!user) { setUnread(0); disconnectRealtime(); return }
-    connectRealtime(localStorage.getItem('zzu_token'))
-  }, [user])
+    if (!user) { setUnread(0); return }
+    connectRealtime()
+    return disconnectRealtime
+  }, [user?.id])
 
   useEffect(() => onRealtime(evt => {
     if (typeof evt.unread === 'number') setUnread(evt.unread)
@@ -44,17 +45,14 @@ function useUnread() {
   }), [user])
 
   useEffect(() => {
-    const refreshSocket = (event) => connectRealtime(event.detail)
-    window.addEventListener('zzu:token-refreshed', refreshSocket)
-    return () => window.removeEventListener('zzu:token-refreshed', refreshSocket)
-  }, [])
-
-  useEffect(() => {
     if (!user) return
-    const load = () => api('/conversations/unread-count').then(d => setUnread(d.unread)).catch(() => {})
+    let current = true
+    const load = () => api('/conversations/unread-count').then(d => {
+      if (current) setUnread(d.unread)
+    }).catch(() => {})
     load()
     const timer = setInterval(load, 60000)
-    return () => clearInterval(timer)
+    return () => { current = false; clearInterval(timer) }
   }, [user, location])
 
   return unread
@@ -100,7 +98,7 @@ function AccountMenu({ unread, onDismiss }) {
           {user.is_admin && <Link to="/admin">Operations</Link>}
         </nav>
         <Link to="/legal">Terms &amp; Privacy</Link>
-        <button className="btn btn-ghost" onClick={() => { onDismiss(); signOut(); navigate('/') }}>Sign out</button>
+        <button className="btn btn-ghost" onClick={async () => { onDismiss(); if (await signOut()) navigate('/') }}>Sign out</button>
       </div>
     </NavDialog>
   )

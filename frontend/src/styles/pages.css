@@ -289,7 +289,6 @@
 .safe-meetup h2 { font-size: var(--text-body); line-height: var(--leading); }
 .safe-meetup p { font-size: var(--text-small); margin: var(--space-1) 0 0; color: var(--gray); }
 .detail-related { margin-top: var(--section-space); }
-.detail-placeholder { padding-top: var(--detail-tools); }
 .detail-placeholder .detail-panel { height: 20rem; background: var(--band); border-radius: var(--r-card); }
 .detail-dialog {
   width: min(28rem, 92vw);

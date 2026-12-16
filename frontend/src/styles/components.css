@@ -1,6 +1,6 @@
 /* Layout and feedback */
 #root { min-height: 100dvh; display: flex; flex-direction: column; }
-main { flex: 1; min-width: 0; }
+main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .page { padding-block: var(--space-12) var(--section-space); }
 .panel {
   padding: clamp(var(--space-5), 4vw, var(--space-10));

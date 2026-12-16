@@ -1,5 +1,5 @@
-const CACHE_NAME = 'zzu-thrift-v2'
-const APP_SHELL = ['/', '/manifest.webmanifest', '/brand/zzu-thrift-192.png', '/brand/zzu-thrift-512.png', '/brand/zzu-thrift-wordmark.png']
+const CACHE_NAME = 'zzu-thrift-v3'
+const APP_SHELL = ['/', '/manifest.webmanifest', '/brand/zzu-thrift-192.png', '/brand/zzu-thrift-512.png', '/brand/zzu-thrift-mark.png']
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)))
@@ -7,7 +7,10 @@ self.addEventListener('install', event => {
 })
 
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.delete('zzu-thrift-v1').then(() => self.clients.claim()))
+  event.waitUntil(Promise.all([
+    caches.delete('zzu-thrift-v1'),
+    caches.delete('zzu-thrift-v2'),
+  ]).then(() => self.clients.claim()))
 })
 
 self.addEventListener('fetch', event => {
