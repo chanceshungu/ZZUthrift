@@ -23,9 +23,15 @@ message another student or arrange a campus meetup.
   easy to scan. Forms use one column and controls at least 48 px tall.
 - **Color** uses WSU crimson (`#A60F2D`) as the accent against alternating
   neutral bands. Light and dark modes share the same hierarchy.
+- **Materials** use translucent surfaces for navigation and overlays.
+  Solid surfaces take over when blur is unavailable or the browser requests
+  reduced transparency.
 - **Motion** uses opacity and transforms over 0.2–0.6 seconds with
   `cubic-bezier(.32, .72, 0, 1)`. Reduced motion removes section transitions.
   Students control the featured images and scrolling.
+- **Accessibility** includes keyboard navigation, visible focus rings, and
+  inline form errors. Mobile bars account for device safe areas. Browser
+  checks cover narrow layouts, native zoom, and display preferences.
 
 Edit [tokens.css](frontend/src/styles/tokens.css) for shared values.
 [main.jsx](frontend/src/main.jsx) loads tokens, base rules, components and
@@ -34,8 +40,7 @@ page styles in that order.
 ## Run locally
 
 Use Node.js 24, Python 3.12–3.14 and [uv](https://docs.astral.sh/uv/).
-Open two terminals in the repository root. For this upgrade, check out
-`upgrade/apple-ui` until the changes reach `main`.
+Open two terminals in the repository root.
 
 ### API
 
@@ -77,6 +82,8 @@ frontend dev server** for the UI.
 [Marketplace CI](.github/workflows/ci.yml) runs on pull requests and pushes
 to `main`. Run the following after installing dependencies. Use disposable
 test data. The Playwright suite starts Vite on port 4173 and uses API fixtures.
+The zoom test uses Playwright's bundled Chromium and a temporary test extension
+to set native browser zoom.
 
 ```sh
 cd backend
