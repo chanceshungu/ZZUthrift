@@ -45,6 +45,7 @@
   --content: 1160px;
   --nav-height: 48px;
   --bottom-nav: 64px;
+  --nav-offset: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
   --r-card: 20px;
   --r-panel: 24px;
   --r-input: 12px;
@@ -65,6 +66,17 @@
   --z-modal: 50;
   --z-toast: 60;
   --z-skip: 70;
+  --blur-nav: saturate(180%) blur(20px);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    :root {
+      --nav-material: var(--glass);
+      --overlay-material: var(--glass-strong);
+      --material-filter: var(--blur-nav);
+    }
+  }
 }
 
 :root[data-theme='dark'] {
@@ -84,4 +96,12 @@
   --scrim: rgb(0 0 0 / 65%);
   --shadow: 0 6px 24px rgb(0 0 0 / 35%);
   --shadow-raised: 0 12px 32px rgb(0 0 0 / 60%);
+}
+
+@media (prefers-contrast: more) {
+  :root, :root[data-theme='dark'] {
+    --gray: var(--ink);
+    --line: currentColor;
+    --line-strong: currentColor;
+  }
 }
