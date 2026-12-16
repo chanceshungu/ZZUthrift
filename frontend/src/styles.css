@@ -1698,3 +1698,16 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .route-stage.route-in, .route-stage.route-out { animation: none; }
 }
+
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+  background: #69132a;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px 12px;
+}
+.demo-banner a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }

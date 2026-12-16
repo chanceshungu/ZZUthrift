@@ -2,7 +2,7 @@
 
 Flow:
 1. POST /auth/request-code with a @wsu.edu email -> we email a 6-digit code
-   (in dev, the code is printed to the server console and returned in the
+   (in dev, the code is returned in the
    response when DEBUG=true so you can test without an SMTP server).
 2. POST /auth/verify with email + code -> JWT bearer token.
 
@@ -13,10 +13,8 @@ import hashlib
 import hmac
 import os
 import secrets
-import smtplib
 import time
 from datetime import UTC, datetime, timedelta
-from email.message import EmailMessage
 
 import jwt
 from fastapi import Depends, HTTPException, Request, Response
@@ -25,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
+from . import mail
 from .database import engine, get_db
 from .models import AuthSession, RateLimitCounter, User
 
@@ -99,8 +98,7 @@ def validate_production_config() -> None:
         raise RuntimeError("Production must only accept the wsu.edu email domain")
     if JWT_SECRET in {"dev-secret-change-me", "change-me-in-prod"} or len(JWT_SECRET) < 32:
         raise RuntimeError("JWT_SECRET must be a unique value of at least 32 characters")
-    if not os.getenv("SMTP_HOST") or not os.getenv("SMTP_FROM"):
-        raise RuntimeError("SMTP_HOST and SMTP_FROM are required in production")
+    mail.validate_mail_config()
     if not os.getenv("DATABASE_URL", "").startswith("postgresql"):
         raise RuntimeError("Production requires a PostgreSQL DATABASE_URL")
     if os.getenv("STORAGE_BACKEND") != "s3":
@@ -143,51 +141,28 @@ def check_login_code(user: User, code: str) -> bool:
 
 
 def send_code_email(to_email: str, code: str) -> None:
-    """Send the login code. Falls back to console logging in dev."""
-    host = os.getenv("SMTP_HOST")
-    if not host:
-        print(f"\n  [ZZU Thrift] Login code for {to_email}: {code}\n")
+    if not is_wsu_email(to_email):
         return
-    msg = EmailMessage()
-    msg["Subject"] = f"Your ZZU Thrift login code: {code}"
-    msg["From"] = os.getenv("SMTP_FROM", "no-reply@zzuthrift.app")
-    msg["To"] = to_email
-    msg.set_content(
-        f"Go Cougs!\n\nYour one-time login code is: {code}\n"
-        f"It expires in {CODE_TTL_MINUTES} minutes.\n\n"
-        "If you didn't request this, you can ignore this email."
+    mail.deliver(
+        to_email,
+        "Your ZZU Thrift sign-in code",
+        f"Your one-time sign-in code is {code}\nIt expires in {CODE_TTL_MINUTES} minutes.\n"
+        "If you didn't request this code, you can ignore this email.",
     )
-    with smtplib.SMTP(host, int(os.getenv("SMTP_PORT", "587"))) as s:
-        s.starttls()
-        user, pw = os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD")
-        if user and pw:
-            s.login(user, pw)
-        s.send_message(msg)
 
 
 def send_notification_email(to_email: str, subject: str, body: str) -> None:
-    """Deliver an alert when SMTP is configured; in-app alerts remain the source of truth."""
-    host = os.getenv("SMTP_HOST")
-    if not host or not is_wsu_email(to_email):
+    """In-app notifications still work when outbound alerts are disabled."""
+    if os.getenv("EMAIL_NOTIFICATIONS", "true").lower() in {"false", "0", "off"}:
         return
-    # Bound background notifications independently from login-code requests.
-    # This is a per-process safeguard, not a substitute for provider-level limits.
+    if not is_wsu_email(to_email) or (mail.provider() == "smtp" and not os.getenv("SMTP_HOST")):
+        return
     try:
         enforce_rate_limit(f"notify-recipient:{to_email.strip().lower()}", 20, 3600)
         enforce_rate_limit("notify-global", 300, 3600)
     except HTTPException:
         return
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = os.getenv("SMTP_FROM", "no-reply@zzuthrift.app")
-    msg["To"] = to_email
-    msg.set_content(f"Go Cougs!\n\n{body}\n\nOpen ZZU Thrift to see the details.")
-    with smtplib.SMTP(host, int(os.getenv("SMTP_PORT", "587"))) as smtp:
-        smtp.starttls()
-        smtp_user, smtp_password = os.getenv("SMTP_USER"), os.getenv("SMTP_PASSWORD")
-        if smtp_user and smtp_password:
-            smtp.login(smtp_user, smtp_password)
-        smtp.send_message(msg)
+    mail.deliver(to_email, subject, f"{body}\n\nOpen ZZU Thrift to see the details.")
 
 
 def make_token(user: User, session_id: int) -> str:
@@ -230,7 +205,7 @@ def rotate_session(session: AuthSession, user: User) -> tuple[str, str]:
     return make_token(user, session.id), refresh_token
 
 
-def set_refresh_cookie(response: Response, refresh_token: str) -> None:
+def set_refresh_cookie(response: Response, refresh_token: str, request: Request) -> None:
     response.set_cookie(
         "zzu_refresh",
         refresh_token,
@@ -238,7 +213,7 @@ def set_refresh_cookie(response: Response, refresh_token: str) -> None:
         httponly=True,
         secure=os.getenv("ENVIRONMENT", "development").lower() == "production",
         samesite=os.getenv("REFRESH_COOKIE_SAMESITE", "lax"),
-        path="/auth",
+        path=request.scope.get("root_path", "").rstrip("/") + "/auth",
     )
 
 

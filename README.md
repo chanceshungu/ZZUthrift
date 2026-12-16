@@ -99,7 +99,7 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ## Local sign-in
 
-Register with any test address ending in `@wsu.edu`. When local development mode is enabled, the six digit sign-in code appears on the page and in the API terminal.
+Register with any test address ending in `@wsu.edu`. When local development mode is enabled, the six-digit sign-in code appears on the page. Use only test accounts in this mode.
 
 Always use the newest code. Requesting another code replaces the previous one.
 
@@ -138,6 +138,29 @@ If a check fails, its command exits with an error.
 The browser suite uses API fixtures. Before deploying, run a separate live
 test with two accounts, an upload, a saved item, a conversation and a trade.
 Run the API tests against a disposable database only.
+
+## Private preview
+
+The owner-only Cloud preview uses eight sample listings and a separate SQLite
+database under `backend/.preview/`. Select **Try a demo account**, choose Avery
+or Jordan, then select **Get demo code** and **Sign in**. Open the inbox to see
+their existing conversation. No mail leaves the preview. Use only fictional
+data, including photos. This sandbox is not a permanent backup.
+
+The preview launcher requires the authenticated Cloud preview host and the
+separate build below. It is excluded from the production container.
+
+```sh
+cd frontend
+VITE_API_BASE=/api VITE_DEMO=true npm run build -- --outDir dist-demo
+```
+
+## Hosted deployment
+
+The [Render setup guide](docs/hosting.md) covers the single-service Docker build,
+database, image bucket, email verification and checks before inviting students.
+The root Dockerfile builds the production UI with demo mode disabled and mounts
+FastAPI at `/api`. The standalone backend and frontend still work independently.
 
 ## Production
 

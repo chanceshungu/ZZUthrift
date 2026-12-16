@@ -4,12 +4,19 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { track } from '../telemetry'
 
+const demo = import.meta.env.VITE_DEMO === 'true'
+const accounts = [
+  ['avery.chen@wsu.edu', 'Avery Chen'],
+  ['jordan.reyes@wsu.edu', 'Jordan Reyes'],
+  ['sam.okafor@wsu.edu', 'Sam Okafor'],
+]
+
 export function CodeFlow({ register }) {
   const { signIn } = useAuth()
   const navigate = useNavigate()
   const [step, setStep] = useState('email')
-  const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
+  const [email, setEmail] = useState(demo ? (register ? 'demo.student@wsu.edu' : accounts[0][0]) : '')
+  const [name, setName] = useState(demo ? 'Demo Student' : '')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -22,9 +29,10 @@ export function CodeFlow({ register }) {
     setError('')
     try {
       const body = { email }
-      if (register) body.name = name
+      if (register || (demo && email === 'demo.student@wsu.edu')) body.name = name
       const res = await api('/auth/request-code', { method: 'POST', body })
       setDebugCode(res.debug_code || '')
+      if (demo && res.debug_code) setCode(res.debug_code)
       setNotice(res.debug_code
         ? 'Use this development code to continue.'
         : `We emailed a 6-digit code to ${email}. It expires in 10 minutes.`)
@@ -55,9 +63,9 @@ export function CodeFlow({ register }) {
   return (
     <div className="container page">
       <div className="panel panel-narrow">
-        <h1 className="page-title">{register ? 'Join the Cougs' : 'Welcome back, Coug'}</h1>
+        <h1 className="page-title">{demo ? (register ? 'Try registration' : 'Try a demo account') : register ? 'Join the Cougs' : 'Welcome back, Coug'}</h1>
         <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
-          {register
+          {demo ? 'Use a sample account. Your code will appear here, and no email will be sent.' : register
             ? 'ZZU Thrift is for WSU students. Sign up with your @wsu.edu email. No password needed.'
             : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
         </p>
@@ -72,18 +80,25 @@ export function CodeFlow({ register }) {
               </div>
             )}
             <div className="field">
-              <label htmlFor="email">WSU email</label>
-              <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
-                required placeholder="butch.cougar@wsu.edu" />
+              <label htmlFor="email">{demo ? 'Sample account' : 'WSU email'}</label>
+              {demo ? (
+                <select id="email" value={email} onChange={e => setEmail(e.target.value)}>
+                  {!register && accounts.map(([address, display]) => <option key={address} value={address}>{display}</option>)}
+                  <option value="demo.student@wsu.edu">Demo Student</option>
+                </select>
+              ) : (
+                <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                  required placeholder="butch.cougar@wsu.edu" />
+              )}
             </div>
             <button className="btn btn-crimson btn-block" disabled={busy}>
-              {busy ? 'Sending…' : 'Email me a code'}
+              {busy ? 'Sending…' : demo ? 'Get demo code' : 'Email me a code'}
             </button>
           </form>
         ) : (
           <form className="form" onSubmit={verify}>
             {notice && <p className="hint">{notice}</p>}
-            {debugCode && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong><small>No email is needed while running locally.</small></div>}
+            {debugCode && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong>{demo && <small>No email was sent.</small>}</div>}
             <div className="field">
               <label htmlFor="code">6-digit code</label>
               <input id="code" value={code} onChange={e => setCode(e.target.value)}
@@ -103,7 +118,7 @@ export function CodeFlow({ register }) {
         <p className="hint" style={{ marginTop: 18, textAlign: 'center' }}>
           {register
             ? <>Already on ZZU Thrift? <Link to="/login">Log in</Link></>
-            : <>First time here? <Link to="/register">Join with your WSU email</Link></>}
+            : <>First time here? <Link to="/register">{demo ? 'Try registration' : 'Join with your WSU email'}</Link></>}
         </p>
       </div>
     </div>

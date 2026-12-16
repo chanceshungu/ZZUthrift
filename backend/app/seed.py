@@ -3,7 +3,7 @@
     python -m app.seed        (from backend/)
 
 Creates three demo Coug accounts and a handful of listings. Log in as any
-of them with the one-time code printed in the server console.
+of them with the one-time code shown on the development sign-in page.
 """
 
 from datetime import timedelta
@@ -86,7 +86,7 @@ def run():
         Listing(
             owner_id=jordan.id,
             title="Free futon for a good dorm",
-            category=Category.dorm,
+            category=Category.furniture,
             listing_type=ListingType.free,
             price=0,
             pickup_area="Southside residence halls",

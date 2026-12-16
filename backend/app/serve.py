@@ -1,0 +1,28 @@
+"""Single-service production entry point. The private demo has a separate launcher."""
+
+import os
+
+import uvicorn
+from alembic.config import Config
+
+from alembic import command
+
+
+def main():
+    if os.getenv("ENVIRONMENT") != "production":
+        raise RuntimeError("This server requires production settings")
+    if not os.getenv("CORS_ORIGINS") and os.getenv("RENDER_EXTERNAL_URL"):
+        os.environ["CORS_ORIGINS"] = os.environ["RENDER_EXTERNAL_URL"].rstrip("/")
+
+    from .auth import validate_production_config
+    from .site import build_site
+
+    validate_production_config()
+    site = build_site()
+    # Free instances have no separate pre-deploy step. Run one instance only.
+    command.upgrade(Config("alembic.ini"), "head")
+    uvicorn.run(site, host="0.0.0.0", port=int(os.getenv("PORT", "10000")), access_log=False)
+
+
+if __name__ == "__main__":
+    main()

@@ -21,8 +21,10 @@ Before starting a production API set these **in the provider dashboard**, never 
   `20261216_0007` catalog migration.
 - `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL` using HTTPS, and your
   S3-compatible provider's access configuration. No bucket credentials belong in frontend code.
-- `SMTP_HOST`, SMTP account credentials and sender address; restrict email delivery
-  and set quotas in the email provider. No SMS feature is currently present.
+- For HTTPS email, use `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and
+  `RESEND_FROM` on a verified domain. For SMTP, use `EMAIL_PROVIDER=smtp`,
+  `SMTP_HOST`, `SMTP_FROM` and provider credentials. Set provider quotas.
+  `EMAIL_NOTIFICATIONS=false` keeps email for sign-in only.
 - `CORS_ORIGINS`: a comma-separated list of exact HTTPS frontend origins, no wildcard.
 - `ALLOWED_EMAIL_DOMAIN=wsu.edu` (default; enforced in production).
 
@@ -48,7 +50,7 @@ Run `python -m app.cleanup` daily in your backend environment. Verify the
 load balancer forwards correct client IP metadata **only through trusted proxies**,
 otherwise all users could appear to share one IP and exhaust the same quota.
 Implement privileged-user MFA at the identity provider if available.
-The provider should enforce its own SMTP account quota and recipient controls.
+The provider should enforce its own email quota and recipient controls.
 
 ## Operator-only verification for all 20 original audit items
 
@@ -61,7 +63,7 @@ The provider should enforce its own SMTP account quota and recipient controls.
 | 5 | Login throttling | SQL-backed IP/email/OTP attempt limits added; inspect trusted client-IP forwarding and admin MFA. |
 | 6 | Publicly reachable database | Disable public PostgreSQL networking; restrict inbound TCP/5432 and use TLS. Ensure backups are enabled and **perform a restore test**. |
 | 7 | Third-party scripts | Frontend JS is served locally. Google Fonts CSS/font requests remain external; review any future CDN scripts for integrity and maintenance. |
-| 8 | Unlimited send endpoints | Login requests and notification-email sends are rate limited; no SMS provider or phone numbers. Set outbound SMTP quotas and country/recipient policies in the email provider. |
+| 8 | Unlimited send endpoints | Login requests and notification-email sends are rate limited; no SMS provider or phone numbers. Set outbound email quotas and country/recipient policies in the email provider. |
 | 9 | AI with excessive access | Not applicable to current app. Keep any future model tools least-privilege, with secrets outside prompts and approval before irreversible actions. |
 | 10 | Weak JWT secret | Production refuses default/short secrets and missing deployment settings. Confirm `JWT_SECRET` exists in backend environment; **do not share or rotate values as part of this review**. |
 | 11 | Race conditions | OTP consumption and offer-state transitions use conditional DB updates. Run concurrency tests against production-like PostgreSQL before deployment. |

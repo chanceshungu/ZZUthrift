@@ -88,7 +88,7 @@ function ProfileMenu({ unread }) {
           {theme === 'dark' ? <SunIcon size={19} /> : <MoonIcon size={19} />}
         </button>
         <NavLink to="/login" className="nav-link nav-link-desktop">Log in</NavLink>
-        <Link to="/register" className="nav-cta">Join with your WSU email</Link>
+        <Link to="/register" className="nav-cta">{import.meta.env.VITE_DEMO === 'true' ? 'Try registration' : 'Join with your WSU email'}</Link>
       </div>
     )
   }
@@ -135,6 +135,11 @@ function ProfileMenu({ unread }) {
       </div>
     </div>
   )
+}
+
+function DemoLogin() {
+  const { user } = useAuth()
+  return user ? <span>{user.name}</span> : <Link to="/login">Try a demo account →</Link>
 }
 
 function TopNav() {
@@ -400,6 +405,11 @@ export default function App() {
           <ErrorBoundary>
           <BrandIntro />
           <a href="#main" className="skip-link">Skip to content</a>
+          {import.meta.env.VITE_DEMO === 'true' && (
+            <aside className="demo-banner">
+              <span>Private demo · Sample data only</span><DemoLogin />
+            </aside>
+          )}
           <TopNav />
           <main id="main">
             <AnimatedRoutes />

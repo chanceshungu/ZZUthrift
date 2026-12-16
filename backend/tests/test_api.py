@@ -3,7 +3,11 @@ from io import BytesIO
 from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_zzu_thrift.db"
-os.environ["DEBUG"] = "true"
+os.environ["ENVIRONMENT"] = "development"
+os.environ["ZZU_DEBUG"] = "true"
+os.environ["EMAIL_PROVIDER"] = "smtp"
+os.environ["STORAGE_BACKEND"] = "local"
+os.environ.pop("SMTP_HOST", None)
 os.environ["JWT_SECRET"] = "test-secret-that-is-at-least-32-bytes"
 os.environ["UPLOAD_DIR"] = "test_uploads"
 
@@ -564,3 +568,87 @@ def test_v1_catalog_and_search(client: TestClient):
     assert titles(q="futon", sort="price_asc") == ["Sofa", "Blue desk", "Futon"]
     assert titles(q="futon", limit=1, offset=1) == ["Blue desk"]
     assert titles(q="futon", condition="good") == []
+
+
+def test_single_origin_refresh_logout_and_routes(tmp_path: Path):
+    from app.site import create_site
+
+    (tmp_path / "index.html").write_text("ZZU Thrift web")
+    with TestClient(create_site(tmp_path)) as browser:
+        assert browser.get("/listing/12").text == "ZZU Thrift web"
+        assert browser.get("/assets/missing.js").status_code == 404
+        assert browser.get("/api/missing").status_code == 404
+        email = "preview@wsu.edu"
+        issued = browser.post("/api/auth/request-code", json={"email": email, "name": "Test"})
+        verified = browser.post(
+            "/api/auth/verify", json={"email": email, "code": issued.json()["debug_code"]}
+        )
+        assert verified.status_code == 200
+        assert "Path=/api/auth" in verified.headers["set-cookie"]
+        assert verified.headers["cache-control"] == "no-store"
+        renewed = browser.post("/api/auth/refresh")
+        assert renewed.status_code == 200
+        response = browser.post("/api/auth/logout", headers=headers(renewed.json()["token"]))
+        assert response.status_code == 204
+        assert "zzu_refresh" not in browser.cookies
+
+
+def test_resend_sign_in_and_notifications(client, monkeypatch):
+    import httpx
+
+    from app import mail
+
+    calls = []
+
+    def capture(url, **kwargs):
+        calls.append((url, kwargs))
+        return httpx.Response(200, request=httpx.Request("POST", url), json={"id": "test"})
+
+    monkeypatch.setattr(mail.httpx, "post", capture)
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.setenv("RESEND_API_KEY", "fake-key")
+    monkeypatch.setenv("RESEND_FROM", "test@example.org")
+    monkeypatch.setattr(auth, "DEBUG", False)
+    email = "sample@wsu.edu"
+    response = client.post("/auth/request-code", json={"email": email, "name": "Sam"})
+    assert response.status_code == 200 and "debug_code" not in response.json()
+    url, options = calls[0]
+    assert url == "https://api.resend.com/emails"
+    assert options["headers"]["Authorization"] == "Bearer fake-key"
+    assert options["json"]["to"] == [email]
+    assert options["json"]["from"] == "test@example.org"
+    code = next(word for word in options["json"]["text"].split() if word.isdigit())
+    assert code not in options["json"]["subject"]
+    assert client.post("/auth/verify", json={"email": email, "code": code}).status_code == 200
+    monkeypatch.setenv("EMAIL_NOTIFICATIONS", "false")
+    auth.send_notification_email(email, "Test", "Muted")
+    assert len(calls) == 1
+    monkeypatch.setenv("EMAIL_NOTIFICATIONS", "true")
+    auth.send_notification_email(email, "Test", "New match")
+    assert len(calls) == 2 and "New match" in calls[1][1]["json"]["text"]
+
+
+def test_resend_config_and_private_errors(monkeypatch, caplog):
+    import httpx
+
+    from app import mail
+
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="RESEND_API_KEY"):
+        mail.validate_mail_config()
+    monkeypatch.setenv("RESEND_API_KEY", "fake-secret")
+    monkeypatch.setenv("RESEND_FROM", "onboarding@resend.dev")
+    with pytest.raises(RuntimeError, match="verified sending domain"):
+        mail.validate_mail_config()
+    monkeypatch.setenv("RESEND_FROM", "test@example.org")
+    mail.validate_mail_config()
+
+    def reject(url, **kwargs):
+        return httpx.Response(429, request=httpx.Request("POST", url), text="private response")
+
+    monkeypatch.setattr(mail.httpx, "post", reject)
+    auth.send_code_email("student@wsu.edu", "123456")
+    assert "HTTP 429" in caplog.text
+    for secret in ("fake-secret", "private response", "student@wsu.edu", "123456"):
+        assert secret not in caplog.text

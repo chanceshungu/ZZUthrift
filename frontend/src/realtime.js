@@ -10,7 +10,10 @@ let retryTimer = null
 let retryDelay = 2000
 
 function wsUrl(token) {
-  return API_BASE.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}`
+  const url = new URL(API_BASE + '/ws', window.location.origin)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  url.searchParams.set('token', token)
+  return url.href
 }
 
 export function connectRealtime(token) {

@@ -99,7 +99,7 @@ def verify(
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
     token, refresh_token = auth.create_session(user, db)
     db.commit()
-    auth.set_refresh_cookie(response, refresh_token)
+    auth.set_refresh_cookie(response, refresh_token, request)
     return {"token": token, "user": user}
 
 
@@ -114,7 +114,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
         raise HTTPException(401, "Account not found")
     token, refresh_token = auth.rotate_session(session, user)
     db.commit()
-    auth.set_refresh_cookie(response, refresh_token)
+    auth.set_refresh_cookie(response, refresh_token, request)
     return {"token": token, "user": user}
 
 
@@ -131,7 +131,7 @@ def logout(
     if session and session.user_id == user.id:
         session.revoked = True
         db.commit()
-    response.delete_cookie("zzu_refresh", path="/auth")
+    response.delete_cookie("zzu_refresh", path=request.scope.get("root_path", "").rstrip("/") + "/auth")
 
 
 @router.get("/me", response_model=schemas.UserOut)
