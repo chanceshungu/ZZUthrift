@@ -5,10 +5,12 @@ import { useAuth } from '../auth'
 import { EmptyState, ListingCard, Stars } from '../components/shared'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
+import useFieldErrors from '../components/useFieldErrors'
 import { CheckIcon, UserIcon, XIcon } from '../icons'
 import { SCHOOL_YEARS, WSU_MAJORS } from '../profile-options'
 
 function RateForm({ userId, listings, onRated }) {
+  const errors = useFieldErrors()
   const [listingId, setListingId] = useState('')
   const [stars, setStars] = useState(5)
   const [communication, setCommunication] = useState(5)
@@ -24,6 +26,7 @@ function RateForm({ userId, listings, onRated }) {
   const submit = async event => {
     event.preventDefault()
     setError('')
+    if (!listingId) return errors.show('rl', 'Choose the listing you want to review.')
     try {
       await api(`/users/${userId}/ratings`, {
         method: 'POST',
@@ -37,16 +40,17 @@ function RateForm({ userId, listings, onRated }) {
   }
 
   return (
-    <form className="form" onSubmit={submit} style={{ marginTop: 12 }}>
-      {error && <div className="error-msg">{error}</div>}
+    <form className="form rating-form" onSubmit={submit}>
+      {error && <div className="error-msg" role="alert">{error}</div>}
       <div className="field">
         <label htmlFor="rl">Which listing was this about?</label>
-        <SelectMenu id="rl" ariaLabel="Which listing was this about?" value={listingId} onChange={setListingId} required
+        <SelectMenu id="rl" ariaLabel="Which listing was this about?" value={listingId} onChange={value => { errors.clear(); setListingId(value) }} required {...errors.props('rl')}
           options={[{ value: '', label: 'Choose a listing...' }, ...listings.map(listing => ({ value: listing.id, label: listing.title }))]} />
+        {errors.message('rl')}
         <p className="hint">Reviews open after the seller confirms your completed exchange.</p>
       </div>
       <div className="review-score-grid">
-        {[['Overall', stars, setStars], ['Communication', communication, setCommunication], ['Accuracy', accuracy, setAccuracy], ['Reliability', reliability, setReliability]].map(([label, value, setter]) => <div className="field" key={label}><label>{label}</label><SelectMenu ariaLabel={`${label} score`} value={value} onChange={next => setter(Number(next))} options={[5, 4, 3, 2, 1].map(score => ({ value: score, label: `${score} / 5` }))} /></div>)}
+        {[['Overall', stars, setStars], ['Communication', communication, setCommunication], ['Accuracy', accuracy, setAccuracy], ['Reliability', reliability, setReliability]].map(([label, value, setter]) => <div className="field" key={label}><label htmlFor={`rating-${label}`}>{label}</label><SelectMenu id={`rating-${label}`} ariaLabel={`${label} score`} value={value} onChange={next => setter(Number(next))} options={[5, 4, 3, 2, 1].map(score => ({ value: score, label: `${score} / 5` }))} /></div>)}
       </div>
       <div className="field">
         <label htmlFor="rc">Comment (optional)</label>
@@ -59,6 +63,7 @@ function RateForm({ userId, listings, onRated }) {
 }
 
 export default function Profile() {
+  const errors = useFieldErrors()
   const { id } = useParams()
   const { user, setUser } = useAuth()
   const isMe = user && user.id === Number(id)
@@ -108,11 +113,12 @@ export default function Profile() {
   const saveProfile = async event => {
     event.preventDefault()
     setSaveError('')
+    if (!form.name.trim()) return errors.show('pn', 'Enter the name other students will see.')
     setSaving(true)
     try {
       let updated = await api('/users/me', {
         method: 'PATCH',
-        body: { ...form, ...(removeAvatar ? { avatar_url: '' } : {}) },
+        body: { ...form, name: form.name.trim(), ...(removeAvatar ? { avatar_url: '' } : {}) },
       })
       if (avatarFile) {
         const body = new FormData()
@@ -137,12 +143,14 @@ export default function Profile() {
     const file = event.target.files?.[0]
     if (!file) return
     setSaveError('')
+    errors.clear()
+    event.target.value = ''
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setSaveError('Choose a jpg, png, or webp image.')
+      errors.show('choose-avatar', 'Choose a JPG, PNG, or WebP image.')
       return
     }
     if (file.size > 5 * 1024 * 1024) {
-      setSaveError('Choose an image smaller than 5 MB.')
+      errors.show('choose-avatar', 'Choose an image up to 5 MB.')
       return
     }
     setAvatarFile(file)
@@ -154,8 +162,9 @@ export default function Profile() {
     setForm({ name: profile.name, bio: profile.bio || '', major: profile.major || '', school_year: profile.school_year || '', avatar_visibility: profile.avatar_visibility || 'public', bio_visibility: profile.bio_visibility || 'public', major_visibility: profile.major_visibility || 'public', school_year_visibility: profile.school_year_visibility || 'public' })
     setSaveError('')
     setRemoveAvatar(false)
+    errors.clear()
     setEditing(true)
-    requestAnimationFrame(() => document.querySelector('.profile-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    requestAnimationFrame(() => document.getElementById('editor-heading')?.focus())
   }
 
   const cancelEditing = () => {
@@ -195,11 +204,10 @@ export default function Profile() {
     <div className="container page profile-page">
       <section className={'profile-card' + (editing ? ' editing' : '')}>
         {editing ? (
-          <form className="profile-editor" onSubmit={saveProfile}>
+          <form className="profile-editor" noValidate onSubmit={saveProfile}>
             <div className="profile-editor-head">
               <div>
-                <span className="eyebrow">Make it yours</span>
-                <h1>Edit your profile</h1>
+                <h1 id="editor-heading" tabIndex={-1}>Edit your profile</h1>
                 <p>Help other students know who they are meeting.</p>
               </div>
               <button type="button" className="profile-close" onClick={cancelEditing} aria-label="Close profile editor"><XIcon /></button>
@@ -208,44 +216,49 @@ export default function Profile() {
             <div className="profile-editor-layout">
               <div className="avatar-editor">
                 <span className="profile-avatar profile-avatar-edit">
-                  {shownAvatar ? <img src={shownAvatar} alt="Profile preview" /> : <UserIcon size={42} />}
+                  {shownAvatar ? <img width="120" height="120" src={shownAvatar} alt="Profile preview" /> : <UserIcon size={42} />}
                 </span>
                 <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} />
-                <button type="button" className="btn btn-ghost" onClick={() => fileRef.current?.click()}>Choose photo</button>
+                <button type="button" className="btn btn-ghost" id="choose-avatar" {...errors.props('choose-avatar')} onClick={() => fileRef.current?.click()}>Choose photo</button>
+                {errors.message('choose-avatar')}
                 {(profile.avatar_url || avatarFile) && <button type="button" className="link-button danger-link" onClick={() => {
                   setAvatarFile(null)
                   setAvatarPreview('')
                   setRemoveAvatar(true)
                 }}>Remove photo</button>}
-                <p>Optional. Square photos work best. 5 MB maximum.</p>
-                <div className="field privacy-field"><label>Photo visibility</label><SelectMenu ariaLabel="Photo visibility" value={form.avatar_visibility} onChange={value => setForm(current => ({ ...current, avatar_visibility: value }))} options={visibilityOptions} /></div>
+                <p className="hint">Optional. Square photos work best. 5 MB maximum.</p>
+                <div className="field privacy-field"><label htmlFor="photo-visibility">Photo visibility</label><SelectMenu id="photo-visibility" ariaLabel="Photo visibility" value={form.avatar_visibility} onChange={value => setForm(current => ({ ...current, avatar_visibility: value }))} options={visibilityOptions} /></div>
               </div>
 
               <div className="profile-fields">
                 {saveError && <div className="error-msg" role="alert">{saveError}</div>}
                 <div className="field">
                   <label htmlFor="pn">Display name</label>
-                  <input id="pn" value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} maxLength={120} required />
+                  <input id="pn" value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} autoComplete="name" maxLength={120} required {...errors.props('pn')} />
+                  {errors.message('pn')}
                 </div>
                 <div className="profile-field-grid">
                   <div className="field">
                     <label htmlFor="pm">Major</label>
                     <MajorPicker id="pm" value={form.major} options={WSU_MAJORS}
                       onChange={major => setForm(current => ({ ...current, major }))} />
-                    <SelectMenu ariaLabel="Major visibility" value={form.major_visibility} onChange={value => setForm(current => ({ ...current, major_visibility: value }))} options={visibilityOptions} />
+                    <label className="privacy-label" htmlFor="major-visibility">Major visibility</label>
+                    <SelectMenu id="major-visibility" ariaLabel="Major visibility" value={form.major_visibility} onChange={value => setForm(current => ({ ...current, major_visibility: value }))} options={visibilityOptions} />
                   </div>
                   <div className="field">
                     <label htmlFor="py">School year</label>
                     <SelectMenu id="py" ariaLabel="School year" value={form.school_year} onChange={value => setForm(current => ({ ...current, school_year: value }))}
                       options={[{ value: '', label: 'Not listed' }, ...SCHOOL_YEARS.map(year => ({ value: year, label: year }))]} />
-                    <SelectMenu ariaLabel="School year visibility" value={form.school_year_visibility} onChange={value => setForm(current => ({ ...current, school_year_visibility: value }))} options={visibilityOptions} />
+                    <label className="privacy-label" htmlFor="year-visibility">School year visibility</label>
+                    <SelectMenu id="year-visibility" ariaLabel="School year visibility" value={form.school_year_visibility} onChange={value => setForm(current => ({ ...current, school_year_visibility: value }))} options={visibilityOptions} />
                   </div>
                 </div>
                 <div className="field">
                   <div className="field-label-row"><label htmlFor="pb">Bio</label><span>{form.bio.length}/300</span></div>
                   <textarea id="pb" value={form.bio} maxLength={300} onChange={event => setForm(current => ({ ...current, bio: event.target.value }))}
                     placeholder="Share what you study, what you usually list, or where you like to meet." />
-                  <SelectMenu ariaLabel="Bio visibility" value={form.bio_visibility} onChange={value => setForm(current => ({ ...current, bio_visibility: value }))} options={visibilityOptions} />
+                  <label className="privacy-label" htmlFor="bio-visibility">Bio visibility</label>
+                  <SelectMenu id="bio-visibility" ariaLabel="Bio visibility" value={form.bio_visibility} onChange={value => setForm(current => ({ ...current, bio_visibility: value }))} options={visibilityOptions} />
                 </div>
                 <div className="profile-editor-actions">
                   <button className="btn btn-crimson" disabled={saving}>{saving ? 'Saving...' : 'Save profile'}</button>
@@ -258,7 +271,7 @@ export default function Profile() {
           <div className="profile-overview">
             <div className="profile-identity">
               <span className="profile-avatar">
-                {profile.avatar_url ? <img src={imgUrl(profile.avatar_url)} alt={`${profile.name}'s profile`} /> : <span>{profile.name[0]}</span>}
+                {profile.avatar_url ? <img width="120" height="120" src={imgUrl(profile.avatar_url)} alt={`${profile.name}'s profile`} /> : <span>{profile.name[0]}</span>}
               </span>
               <div>
                 <span className="eyebrow">Student profile</span>
@@ -295,9 +308,9 @@ export default function Profile() {
         )}
       </section>
 
-      {isMe && <section className="profile-completion panel">
+      {isMe && !editing && <section className="profile-completion panel">
         <div className="completion-copy"><span className="eyebrow">Profile setup</span><h2>{completion === 100 ? 'Your profile is complete' : `${completion}% complete`}</h2><p>{completion === 100 ? 'Other Cougs have the details they need before meeting.' : `Add ${completionItems.find(([, complete]) => !complete)?.[0].toLowerCase()} to build more trust.`}</p></div>
-        <div className="completion-progress" aria-label={`Profile ${completion}% complete`}><i style={{ width: `${completion}%` }} /></div>
+        <progress className="completion-progress" aria-label="Profile completion" value={completion} max={100} />
         <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
         {completion < 100 && <button className="btn btn-ghost" onClick={startEditing}>Continue profile</button>}
       </section>}

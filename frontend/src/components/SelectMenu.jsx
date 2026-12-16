@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ChevronDownIcon } from '../icons'
 
 export default function SelectMenu({
@@ -10,8 +10,12 @@ export default function SelectMenu({
   className = '',
   disabled = false,
   required = false,
+  ...fieldProps
 }) {
-  const rootRef = useRef(null)
+  const uid = useId()
+  const listId = `${id || uid}-options`
+  const trigger = useRef(null)
+  const activeOption = useRef(null)
   const [open, setOpen] = useState(false)
   const normalized = useMemo(() => options.map(option => (
     typeof option === 'object' ? option : { value: option, label: option }
@@ -19,59 +23,68 @@ export default function SelectMenu({
   const selectedIndex = Math.max(0, normalized.findIndex(option => String(option.value) === String(value)))
   const [highlighted, setHighlighted] = useState(selectedIndex)
   const selected = normalized[selectedIndex]
-  const listId = `${id}-options`
 
   useEffect(() => {
-    if (!open) return
-    setHighlighted(selectedIndex)
-    const close = event => {
-      if (event.key === 'Escape') setOpen(false)
-      if (event.type === 'mousedown' && rootRef.current && !rootRef.current.contains(event.target)) setOpen(false)
-    }
-    document.addEventListener('keydown', close)
-    document.addEventListener('mousedown', close)
-    return () => {
-      document.removeEventListener('keydown', close)
-      document.removeEventListener('mousedown', close)
-    }
-  }, [open, selectedIndex])
+    if (open) activeOption.current?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+  }, [open, highlighted])
 
   const choose = option => {
     onChange(option.value)
     setOpen(false)
+    trigger.current.focus()
   }
 
   const onKeyDown = event => {
-    if (disabled) return
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      if (!open) { setOpen(true); return }
-      const direction = event.key === 'ArrowDown' ? 1 : -1
-      setHighlighted(index => (index + direction + normalized.length) % normalized.length)
-    } else if ((event.key === 'Enter' || event.key === ' ') && open) {
-      event.preventDefault()
-      choose(normalized[highlighted])
-    } else if (event.key === 'Home' && open) {
-      event.preventDefault(); setHighlighted(0)
-    } else if (event.key === 'End' && open) {
-      event.preventDefault(); setHighlighted(normalized.length - 1)
+    if (!normalized.length) return
+    switch (event.key) {
+      case 'Escape':
+        if (!open) return
+        event.stopPropagation()
+        setOpen(false)
+        break
+      case 'Enter':
+      case ' ':
+        if (!open) return // Native button activation opens the list.
+        choose(normalized[highlighted])
+        break
+      case 'ArrowDown':
+      case 'ArrowUp': {
+        const delta = event.key === 'ArrowDown' ? 1 : -1
+        setHighlighted(open ? (highlighted + delta + normalized.length) % normalized.length : selectedIndex)
+        setOpen(true)
+        break
+      }
+      case 'Home':
+      case 'End':
+        setOpen(true)
+        setHighlighted(event.key === 'Home' ? 0 : normalized.length - 1)
+        break
+      default:
+        return
     }
+    event.preventDefault()
   }
 
+  // Focus stays on the combobox while aria-activedescendant follows the highlight.
   return (
-    <div className={`editorial-select ${className}`.trim()} ref={rootRef} onKeyDown={onKeyDown}>
-      <button id={id} type="button" className="editorial-select-trigger" disabled={disabled}
-        aria-label={ariaLabel} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
-        aria-required={required || undefined} onClick={() => setOpen(current => !current)}>
+    <div className={`editorial-select ${className}`.trim()}>
+      <button id={id || uid} ref={trigger} role="combobox" type="button" className="editorial-select-trigger"
+        disabled={disabled} aria-label={ariaLabel} aria-expanded={open} aria-controls={listId}
+        aria-activedescendant={open && normalized.length ? `${listId}-${highlighted}` : undefined}
+        aria-required={required || undefined} {...fieldProps}
+        onKeyDown={onKeyDown} onBlur={() => setOpen(false)}
+        onClick={() => { trigger.current.focus(); setHighlighted(selectedIndex); setOpen(!open) }}>
         <span>{selected?.label || 'Choose an option'}</span>
         <ChevronDownIcon size={17} />
       </button>
       {open && (
-        <div className="editorial-select-menu" id={listId} role="listbox" aria-label={ariaLabel}>
+        <div className="editorial-select-menu" id={listId} role="listbox" aria-label={ariaLabel}
+          onMouseDown={event => event.preventDefault()}>
           {normalized.map((option, index) => {
             const active = String(option.value) === String(value)
             return (
-              <button type="button" role="option" aria-selected={active} key={`${option.value}-${index}`}
+              <button type="button" role="option" tabIndex={-1} aria-selected={active} key={option.value}
+                ref={index === highlighted ? activeOption : null} id={`${listId}-${index}`}
                 className={(active ? 'selected ' : '') + (highlighted === index ? 'highlighted' : '')}
                 onMouseEnter={() => setHighlighted(index)} onClick={() => choose(option)}>
                 <span className="editorial-option-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>

@@ -16,9 +16,16 @@ boto3 is only imported when the S3 backend is selected, so the dependency is
 optional for local dev (`pip install boto3` before enabling it).
 """
 
+import logging
 import os
+import re
 import secrets
+from io import BytesIO
 from pathlib import Path
+
+from PIL import Image
+
+logger = logging.getLogger(__name__)
 
 _CONTENT_TYPES = {
     ".jpg": "image/jpeg",
@@ -29,50 +36,104 @@ _CONTENT_TYPES = {
 }
 
 
-class LocalStorage:
+# The canonical URL carries the actual largest width. Existing unversioned URLs
+# stay valid without a schema migration or a bucket lookup on each page view.
+_V1_IMAGE = re.compile(r"/[a-f0-9]{24}-v1-([1-9][0-9]{0,3})\.webp\Z")
+
+
+def variant_urls(url: str) -> dict[int, str]:
+    match = _V1_IMAGE.search(url)
+    if not match:
+        return {}
+    width = int(match[1])
+    stem = url.rsplit("-", 1)[0]
+    sizes = [size for size in (400, 800) if size < width]
+    return {size: f"{stem}-{size}.webp" for size in [*sizes, width]}
+
+
+class ImageStorage:
+    prefix: str
+
+    def _put(self, name: str, data: bytes) -> None:
+        raise NotImplementedError
+
+    def _delete(self, name: str) -> None:
+        raise NotImplementedError
+
+    def save(self, data: bytes, ext: str) -> str:
+        name = f"{secrets.token_hex(12)}{ext}"
+        self._put(name, data)
+        return f"{self.prefix}/{name}"
+
+    def save_listing(self, image: Image.Image) -> str:
+        url = f"{self.prefix}/{secrets.token_hex(12)}-v1-{image.width}.webp"
+        try:
+            for width, candidate in variant_urls(url).items():
+                resized = image
+                if width < image.width:
+                    height = max(1, round(image.height * width / image.width))
+                    resized = image.resize((width, height), Image.Resampling.LANCZOS)
+                output = BytesIO()
+                resized.save(output, format="WEBP", quality=84, method=4)
+                self._put(candidate.rsplit("/", 1)[1], output.getvalue())
+        except Exception:
+            self.discard(url)
+            raise
+        return url
+
+    def delete(self, url: str) -> None:
+        if not url.startswith(self.prefix + "/"):
+            return
+        for candidate in variant_urls(url).values() or [url]:
+            name = candidate.removeprefix(self.prefix + "/")
+            if name and name not in {".", ".."} and "/" not in name and "\\" not in name:
+                self._delete(name)
+
+    def discard(self, url: str) -> None:
+        """Best effort rollback of a partial upload. Preserve the original error."""
+        try:
+            self.delete(url)
+        except Exception:
+            logger.error("Failed to clean up incomplete image upload")
+
+
+class LocalStorage(ImageStorage):
+    prefix = "/uploads"
+
     def __init__(self):
         self.dir = Path(os.getenv("UPLOAD_DIR", "uploads"))
         self.dir.mkdir(exist_ok=True)
 
-    def save(self, data: bytes, ext: str) -> str:
-        name = f"{secrets.token_hex(12)}{ext}"
+    def _put(self, name: str, data: bytes) -> None:
         (self.dir / name).write_bytes(data)
-        return f"/uploads/{name}"  # relative; frontend prefixes API base
 
-    def delete(self, url: str) -> None:
-        name = Path(url).name
-        target = (self.dir / name).resolve()
-        if target.parent == self.dir.resolve():
-            target.unlink(missing_ok=True)
+    def _delete(self, name: str) -> None:
+        (self.dir / name).unlink(missing_ok=True)
 
 
-class S3Storage:
+class S3Storage(ImageStorage):
     def __init__(self):
         import boto3  # optional dep, imported only when selected
 
         self.bucket = os.environ["S3_BUCKET"]
-        self.public_base = os.environ["S3_PUBLIC_BASE_URL"].rstrip("/")
+        self.prefix = os.environ["S3_PUBLIC_BASE_URL"].rstrip("/") + "/listings"
         self.client = boto3.client(
             "s3",
             region_name=os.getenv("S3_REGION") or None,
             endpoint_url=os.getenv("S3_ENDPOINT_URL") or None,
         )
 
-    def save(self, data: bytes, ext: str) -> str:
-        key = f"listings/{secrets.token_hex(12)}{ext}"
+    def _put(self, name: str, data: bytes) -> None:
         self.client.put_object(
             Bucket=self.bucket,
-            Key=key,
+            Key=f"listings/{name}",
             Body=data,
-            ContentType=_CONTENT_TYPES.get(ext, "application/octet-stream"),
+            ContentType=_CONTENT_TYPES.get(Path(name).suffix, "application/octet-stream"),
             CacheControl="public, max-age=31536000, immutable",
         )
-        return f"{self.public_base}/{key}"  # absolute URL
 
-    def delete(self, url: str) -> None:
-        key = url.removeprefix(self.public_base + "/")
-        if key.startswith("listings/"):
-            self.client.delete_object(Bucket=self.bucket, Key=key)
+    def _delete(self, name: str) -> None:
+        self.client.delete_object(Bucket=self.bucket, Key=f"listings/{name}")
 
 
 _backend = None

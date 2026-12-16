@@ -7,8 +7,11 @@ time. Pure-python, no deps, idempotent.
 """
 
 import os
-import shutil
 from pathlib import Path
+
+from PIL import Image
+
+from .storage import LocalStorage
 
 W = 800  # per-item heights vary below so cards genuinely stagger in the masonry grid
 
@@ -179,7 +182,9 @@ def write_demo_images() -> dict[str, str]:
         (out_dir / name).write_text(svg)
         urls[name] = f"/uploads/{name}"
     asset_dir = Path(__file__).parent / "demo_assets"
+    # Exercise the same responsive output as new marketplace uploads.
+    store = LocalStorage()
     for source in asset_dir.glob("*.webp"):
-        shutil.copyfile(source, out_dir / source.name)
-        urls[source.name] = f"/uploads/{source.name}"
+        with Image.open(source) as photo:
+            urls[source.name] = store.save_listing(photo.convert("RGB"))
     return urls

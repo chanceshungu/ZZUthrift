@@ -4,11 +4,16 @@ FROM python:3.13-slim
 ENV ENVIRONMENT=production
 
 WORKDIR /app
-COPY pyproject.toml .
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv PATH="/opt/venv/bin:$PATH"
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
+    PIP_CERT=/etc/ssl/certs/ca-certificates.crt pip install --no-cache-dir uv==0.13.9 && \
+    uv sync --locked --system-certs --no-cache --no-python-downloads \
+        --no-install-project --no-dev --extra postgres --extra s3 && \
+    pip uninstall -y uv
+COPY alembic.ini ./
 COPY app ./app
-COPY alembic.ini .
 COPY alembic ./alembic
-RUN pip install --no-cache-dir ".[postgres,s3]"
 
 # WebSockets need >=1 persistent worker; a single uvicorn process is right
 # for the in-process ConnectionManager. Scale vertically before horizontally.

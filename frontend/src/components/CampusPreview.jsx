@@ -1,49 +1,57 @@
-import { useEffect, useState } from 'react'
+import ListingImage from './ListingImage'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { imgUrl } from '../api'
-import { ChevronLeftIcon, PauseIcon, PlayIcon } from '../icons'
+import { ChevronLeftIcon } from '../icons'
+import { Price } from './shared'
 
-// V1 campus photos, in web-sized copies. Only request the active slide.
-const photos = [5, 2, 7, 3, 6, 10, 1, 9, 8, 4]
+// A manual gallery keeps a student's place while they read or use a keyboard.
+const campus = [
+  [5, 'Students on a tree-lined path in Pullman'],
+  [3, 'The WSU sign on campus'],
+  [6, 'Campus banners among the trees'],
+  [2, 'Shopping for secondhand clothing'],
+  [10, 'Students studying around a shared table'],
+  [1, 'Crimson siding on a campus building'],
+  [4, 'The university sign outside a campus building'],
+  [7, 'A bronze cougar on campus'],
+  [8, 'Students in crimson and white jerseys'],
+  [9, 'Students gathering on campus in the evening'],
+]
 
-export default function CampusPreview({ listings }) {
-  const [slide, setSlide] = useState(0)
-  const [playing, setPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-
-  useEffect(() => {
-    if (!playing) return
-    const timer = setInterval(() => setSlide(i => (i + 1) % photos.length), 6000)
-    return () => clearInterval(timer)
-  }, [playing])
-
-  function step(delta) {
-    setPlaying(false)
-    setSlide(i => (i + delta + photos.length) % photos.length)
-  }
+export default function CampusPreview({ listings, pending = false }) {
+  const [index, setIndex] = useState(0)
+  const photos = listings?.filter(item => item.images?.length) || []
+  const lead = photos.find(item => item.category === 'clothes' && /WSU/i.test(item.title)) || photos[0]
+  const picks = lead ? [lead, ...photos.filter(item => item !== lead)] : photos
+  const items = picks.length ? picks : campus
+  const slide = index % items.length
+  const item = items[slide]
+  const isFeatured = listings !== undefined
+  const label = picks.length ? 'featured listing' : 'campus photo'
 
   return (
-    <section className="market-preview" aria-label="Around campus">
-      <div className="campus-photo">
-        <img src={`/campus/${photos[slide]}.webp`} alt="" />
-        <div className="campus-controls">
-          <span>WSU · Pullman</span>
-          <button type="button" aria-label="Previous campus photo" onClick={() => step(-1)}><ChevronLeftIcon size={18} /></button>
-          <button type="button" aria-label={playing ? 'Pause slideshow' : 'Play slideshow'} onClick={() => setPlaying(p => !p)}>
-            {playing ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
+    <div className={isFeatured ? 'featured-photo' : 'campus-photo'} role="group"
+      aria-label={picks.length ? 'Featured listings' : 'Around campus'}>
+      {pending ? <div className="photo-placeholder" aria-hidden="true" /> : <>
+        {picks.length ? (
+          <Link to={`/listing/${item.id}`} className="feature-link" key={item.id}>
+            <ListingImage image={item.images[0]} priority sizes="(max-width: 760px) 90vw, (max-width: 1280px) 46vw, 588px" />
+            <span className="feature-caption"><strong><Price listing={item} className="feature-price" /></strong>
+              <span>{item.title}</span>
+            </span>
+          </Link>
+        ) : <img src={`/campus/${item[0]}.webp`} alt={item[1]} width="1200" height="800"
+          loading={isFeatured ? 'eager' : 'lazy'} fetchpriority={isFeatured ? 'high' : undefined} />}
+        {items.length > 1 && <div className="photo-controls">
+          <button type="button" aria-label={`Previous ${label}`} onClick={() => setIndex((slide + items.length - 1) % items.length)}>
+            <ChevronLeftIcon size={20} />
           </button>
-          <button type="button" aria-label="Next campus photo" onClick={() => step(1)}><ChevronLeftIcon className="next-photo" size={18} /></button>
-        </div>
-      </div>
-      {listings.length > 0 && (
-        <div className="campus-latest">
-          <span>Just listed</span>
-          {listings.slice(0, 4).map(listing => (
-            <Link key={listing.id} to={`/listing/${listing.id}`} title={listing.title}>
-              <img src={imgUrl(listing.images[0].url)} alt={listing.title} />
-            </Link>
-          ))}
-        </div>
-      )}
-    </section>
+          <button type="button" aria-label={`Next ${label}`} onClick={() => setIndex((slide + 1) % items.length)}>
+            <ChevronLeftIcon size={20} />
+          </button>
+        </div>}
+        <span className="sr-only" aria-live="polite">{picks.length ? item.title : item[1]}, {slide + 1} of {items.length}</span>
+      </>}
+    </div>
   )
 }

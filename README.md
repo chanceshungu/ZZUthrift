@@ -1,169 +1,150 @@
 # ZZU Thrift
 
-Buy, sell, and trade with WSU students.
+Buy, sell, give away and trade items with other WSU students. Sign in with
+a verified WSU email to save searches, publish a listing, make an offer,
+message another student or arrange a campus meetup.
 
-ZZU Thrift is a campus marketplace for clothes, textbooks, technology, furniture, dorm items, and other student essentials. Accounts require a WSU email address.
+[Compare all five pages](docs/screenshots/README.md) ·
+[Before](docs/screenshots/before/) · [After](docs/screenshots/after/) ·
+[Mobile Lighthouse results](docs/screenshots/README.md#lighthouse)
 
-## Features
+<p>
+  <a href="docs/screenshots/after/listing-detail-1280-light.jpg"><img src="docs/screenshots/after/listing-detail-1280-light.jpg" width="60%" alt="Desktop listing with a monitor photo, price, actions and campus meetup details"></a>
+  <a href="docs/screenshots/after/login-390-dark.jpg"><img src="docs/screenshots/after/login-390-dark.jpg" width="25%" alt="Mobile WSU email sign-in in dark mode"></a>
+</p>
 
-- Create sale, trade, and free listings
-- Search and filter the marketplace
-- Save listings and searches
-- Message buyers and sellers
-- Make offers and arrange campus meetups
-- Post wanted items
-- Rate completed exchanges
+## Design principles
 
-## One codebase
+- **Type** follows the device's system fonts, with self-hosted Inter Variable
+  as the fallback. Headlines scale from 40 to 80 px and section titles from
+  32 to 56 px, with weight 600, 1.05 line height and −0.025 em tracking.
+  Body text uses 17 px at 1.47 line height.
+- **Space** starts with a 4 px unit. Consistent 4∶5 card images make listings
+  easy to scan. Forms use one column and controls at least 48 px tall.
+- **Color** uses WSU crimson (`#A60F2D`) as the accent against alternating
+  neutral bands. Light and dark modes share the same hierarchy.
+- **Motion** uses opacity and transforms over 0.2–0.6 seconds with
+  `cubic-bezier(.32, .72, 0, 1)`. Reduced motion removes section transitions.
+  Students control the featured images and scrolling.
 
-Use **main** for all new development. This repository joins the original hackathon
-project and the later marketplace. Both commit histories are preserved. Use
-`git show 291d8b7:README.md` to read the original project story and
-`git show 8bb0629:README.md` to see the pre-merge FastAPI release.
-
-- **Frontend** — React and Vite. Campus photos rotate on the home page. Use the
-  arrow on any listing photo to preview its description. The carousel starts
-  paused when the device requests reduced motion.
-- **API** — FastAPI, SQLAlchemy and WebSockets. Use SQLite locally and PostgreSQL
-  with Alembic in production. One WSU email code flow handles registration and
-  sign-in. Express, MongoDB and Magic credentials are unnecessary.
-- **Discovery** — Search ranks title and description matches with V1's 60/40
-  weighting and expands common campus synonyms locally. Search works without
-  sending queries or listings to V1's optional external embedding service.
-- **V1 links** — Search links, `/create` and `/profile` open the equivalent
-  current pages. Old conversation links go to the inbox. MongoDB edit links
-  go to the seller dashboard.
-
-### Upgrading
-
-The merge combines code and history. It does not import MongoDB accounts,
-messages, images or listings. Back up any V1 database separately. Users must
-verify their email in this version. Never reuse V1 tokens or assume a MongoDB
-ID identifies an SQL record.
-
-For an existing Alembic-managed SQL installation, back up the database, run
-`alembic upgrade head` from `backend` before deploying the new app, then check
-`alembic current` for `20261216_0007`. This adds Furniture and Poor to the
-PostgreSQL catalog. For new PostgreSQL databases use a direct
-`postgresql+psycopg://` connection that accepts UTC session options. Verify
-the rights to campus photos and university marks before public distribution.
-
-## Open the project
-
-Clone the **main** branch from this repository's **Code** menu. In Visual Studio
-Code, open the directory containing both `frontend` and `backend`. Existing
-contributors should verify `git remote -v` points to the combined repository
-before pulling. Keep any uncommitted work from V1 in its original checkout.
-
-VS Code includes a committed `.vscode/launch.json` for the FastAPI debugger
-and `.vscode/tasks.json` with frontend startup and backend/frontend check
-tasks. The tasks do not install anything automatically. After installing your
-dependencies **on your own computer**, press **F5** and choose **ZZU API:
-FastAPI (local)** to run the backend, then open **Terminal → Run Task → ZZU:
-frontend dev server** to run the React site. Open http://localhost:5173.
-
-If Python cannot find `uvicorn` or Node cannot find `vite`, follow the
-local dependency setup instructions below; nothing is installed by downloading
-the repository.
+Edit [tokens.css](frontend/src/styles/tokens.css) for shared values.
+[main.jsx](frontend/src/main.jsx) loads tokens, base rules, components and
+page styles in that order.
 
 ## Run locally
 
-You need Python 3.12–3.14 and Node.js 20.19 or newer.
+Use Node.js 24, Python 3.12–3.14 and [uv](https://docs.astral.sh/uv/).
+Open two terminals in the repository root. For this upgrade, check out
+`upgrade/apple-ui` until the changes reach `main`.
 
-### Start the API
+### API
 
-Open a terminal in the project folder:
+Use an empty local development database. The optional seed command adds
+fictional accounts and listings the first time you run it.
 
-```powershell
+```sh
 cd backend
-python -m venv .venv
-.venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -m app.seed
-$env:ZZU_DEBUG="true"
-.venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+uv sync --locked --all-extras --no-install-project
+uv run --no-sync python -m app.seed
+uv run --no-sync python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-The seed command is optional and only needs to run once.
+The API defaults to SQLite. [API docs](http://localhost:8000/docs) include
+the upload and sign-in routes. Keep development mode on your own computer.
+It displays the current six-digit code on the sign-in screen. Use only test
+accounts, such as the seeded `avery.chen@wsu.edu`. If you request another
+code, use the newest one.
 
-### Start the website
+### Website
 
-Open a second terminal:
-
-```powershell
+```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173).
+Open [localhost:5173](http://localhost:5173) and keep the default API address
+`http://localhost:8000` for local sign-in. Mixing `localhost` and `127.0.0.1`
+in browser URLs can prevent the browser from sending the refresh cookie.
 
-## Local sign-in
+In VS Code, open the directory containing both apps and select the Python
+interpreter in `backend/.venv`. After installing dependencies, press **F5**
+and choose **ZZU API: FastAPI (local)**. Run **Terminal → Run Task → ZZU:
+frontend dev server** for the UI.
 
-Register with any test address ending in `@wsu.edu`. When local development mode is enabled, the six-digit sign-in code appears on the page. Use only test accounts in this mode.
+## Checks
 
-Always use the newest code. Requesting another code replaces the previous one.
+[Marketplace CI](.github/workflows/ci.yml) runs on pull requests and pushes
+to `main`. Run the following after installing dependencies. Use disposable
+test data. The Playwright suite starts Vite on port 4173 and uses API fixtures.
 
-## Tests
-
-Backend:
-
-```powershell
+```sh
 cd backend
-.venv\Scripts\python -m pytest
-```
+uv run --no-sync python -m ruff check app tests preview.py
+uv run --no-sync python -m pytest
+uv export --locked --all-extras --no-emit-project --format requirements.txt --quiet -o .venv/zzu-audit.txt
+uv tool run --from pip-audit==2.10.1 pip-audit --require-hashes --disable-pip --strict -r .venv/zzu-audit.txt
 
-Frontend:
-
-```powershell
-cd frontend
+cd ../frontend
 npm test
 npm run build
 npx playwright install chromium
 npm run test:e2e
+npm audit
 ```
 
-### Check the checkout before sharing or deploying
-
-Once you have installed the dependencies on **your own computer**, you can run
-all standard local checks in one PowerShell command from the repository root:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/check-local.ps1
-```
-
-Add `-E2E` to run Playwright end-to-end tests as well, if the required browsers
-are already installed. The verification script **never installs dependencies**.
-If a check fails, its command exits with an error.
-
-The browser suite uses API fixtures. Before deploying, run a separate live
-test with two accounts, an upload, a saved item, a conversation and a trade.
-Run the API tests against a disposable database only.
+On Linux, use `npx playwright install --with-deps chromium` if the system
+libraries are missing. For an existing Chromium installation, set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable. On Windows,
+`scripts/check-local.ps1 -E2E` also runs the project checks with installed
+dependencies. Run the dependency audits separately.
 
 ## Private preview
 
-The owner-only Cloud preview uses eight sample listings and a separate SQLite
-database under `backend/.preview/`. Select **Try a demo account**, choose Avery
-or Jordan, then select **Get demo code** and **Sign in**. Open the inbox to see
-their existing conversation. No mail leaves the preview. Use only fictional
-data, including photos. This sandbox is not a permanent backup.
+The owner-only Cloud demo uses eight sample listings and a separate SQLite
+database under `backend/.preview/`. Choose **Try a demo account**, select
+Avery or Jordan, then choose **Get demo code** and **Sign in**. Open the inbox
+to read their sample conversation. No email leaves the demo. Use fictional
+data only. The preview is temporary.
 
-The preview launcher requires the authenticated Cloud preview host and the
-separate build below. It is excluded from the production container.
+The launcher requires an authenticated Cloud preview host and a separate
+build. The production image excludes this launcher and the demo database.
 
 ```sh
 cd frontend
 VITE_API_BASE=/api VITE_DEMO=true npm run build -- --outDir dist-demo
 ```
 
-## Hosted deployment
+## Deploying the upgrade
 
-The [Render setup guide](docs/hosting.md) covers the single-service Docker build,
-database, image bucket, email verification and checks before inviting students.
-The root Dockerfile builds the production UI with demo mode disabled and mounts
-FastAPI at `/api`. The standalone backend and frontend still work independently.
+Follow the [hosting guide](docs/hosting.md) and [security checklist](SECURITY.md).
+Deploy the API and frontend together. The root Dockerfile builds the UI with
+`VITE_API_BASE=/api` and `VITE_DEMO=false`. The server runs Alembic before
+starting one worker. Keep `ZZU_DEBUG=false` and configure exact HTTPS origins.
+For a split deployment use a same-site API origin, configure the frontend's
+`VITE_API_BASE` at build time and run `alembic upgrade head` in the backend
+environment before startup.
 
-## Production
+This upgrade adds no required environment variables or database migration.
+The current Alembic revision is `20261216_0007`. New uploads include WebP
+sizes up to 400, 800 and 1600 px where the source permits. Older listings
+use their original URLs. Run `python -m app.cleanup` daily to archive expired
+listings, remove stale uploads and prune old rate limits.
 
-The local setup is intended for development. A production deployment needs hosted database and file storage, a secure JWT secret, email delivery, and `ZZU_DEBUG=false`.
+The v3 service worker clears the v1 and v2 caches on activation. Reload open
+tabs after deployment. If the old UI persists, unregister the site's worker
+under **DevTools → Application → Service workers**, remove this site's
+`zzu-thrift-*` entries under **Cache storage** and reload.
 
-Review [SECURITY.md](SECURITY.md) before deploying.
+## Project history
+
+The combined repository preserves both original histories. Read the first
+project story with `git show 291d8b7:README.md` and the pre-merge FastAPI
+release with `git show 8bb0629:README.md`. Keep any older MongoDB data
+backed up separately. The code merge did not import accounts, messages,
+images or listings. Users verify their WSU email in the SQL version.
+
+Search still weights title and description 60/40 and expands campus synonyms
+locally. Old search, create and profile links open their current equivalents.
+Legacy conversation and MongoDB edit links lead to the inbox and seller
+dashboard. Verify rights to photos and university marks before public release.

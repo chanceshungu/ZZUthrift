@@ -213,6 +213,8 @@ def make_offer(
     listing = db.get(Listing, data.listing_id)
     if not listing or listing.deleted_at is not None:
         raise HTTPException(404, "Listing not found")
+    if listing.status != ListingStatus.available or listing.expired:
+        raise HTTPException(400, "This listing is no longer available")
     if listing.owner_id == user.id:
         raise HTTPException(400, "You cannot make an offer on your own listing")
     if (
