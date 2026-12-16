@@ -98,12 +98,12 @@ function ProfileMenu({ unread }) {
       <button className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
         {theme === 'dark' ? <SunIcon size={19} /> : <MoonIcon size={19} />}
       </button>
-      <Link to="/inbox" className="icon-btn nav-link-desktop" aria-label="Inbox" style={{ position: 'relative' }}>
+      <Link to="/inbox" className="icon-btn nav-link-desktop nav-inbox" aria-label="Inbox">
         <MessageIcon size={20} />
         {unread > 0 && <span className="unread-dot">{unread}</span>}
       </Link>
       <Link to="/sell" className="nav-cta nav-link-desktop">List an item</Link>
-      <div style={{ position: 'relative' }}>
+      <div className="account-menu">
         <button className="avatar-btn" onClick={() => setOpen(o => !o)}
           aria-haspopup="dialog" aria-expanded={open} aria-label="Account menu">
           <span className="avatar avatar-sm">{user.avatar_url ? <img src={imgUrl(user.avatar_url)} alt="" /> : (user.name?.[0] || 'U')}</span>

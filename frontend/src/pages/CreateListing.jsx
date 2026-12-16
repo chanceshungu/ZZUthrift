@@ -21,9 +21,9 @@ export default function CreateListing() {
 
   return (
     <div className="container page">
-      <div className="panel" style={{ maxWidth: 640, margin: '0 auto' }}>
+      <div className="panel listing-form-panel">
         <h1 className="page-title">List an item</h1>
-        <p className="hint" style={{ marginTop: -10, marginBottom: 18 }}>
+        <p className="hint form-intro">
           Sell it, trade it, or give it to another Coug.
         </p>
         <GuidedListingForm onSubmit={submit} busy={busy} />

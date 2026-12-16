@@ -1,0 +1,87 @@
+:root {
+  color-scheme: light;
+  --canvas: #fbfbfd;
+  --band: #f5f5f7;
+  --surface: #fff;
+  --surface-2: #ececf0;
+  --ink: #1d1d1f;
+  --gray: #595960;
+  --crimson: #a60f2d;
+  --crimson-tint: rgb(166 15 45 / 8%);
+  --accent-text: var(--crimson);
+  --line: rgb(0 0 0 / 12%);
+  --line-strong: rgb(0 0 0 / 32%);
+  --glass: rgb(251 251 253 / 78%);
+  --glass-strong: rgb(255 255 255 / 93%);
+  --scrim: rgb(0 0 0 / 42%);
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", sans-serif;
+  --text-caption: .75rem;
+  --text-small: .875rem;
+  --text-body: 1.0625rem;
+  --text-lead: clamp(1.125rem, 2vw, 1.5rem);
+  --text-title: 1.5rem;
+  --text-page: clamp(2rem, 4vw, 2.75rem);
+  --text-section: clamp(2rem, 4.5vw, 3.5rem);
+  --text-hero: clamp(2.5rem, 7vw, 5rem);
+  --tracking: -.025em;
+  --leading: 1.47;
+  --leading-tight: 1.05;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --gutter: clamp(var(--space-5), 5vw, 64px);
+  --section-space: clamp(60px, 7vw, 104px);
+  --content: 1160px;
+  --nav-height: 48px;
+  --bottom-nav: 64px;
+  --r-card: 20px;
+  --r-panel: 24px;
+  --r-input: 12px;
+  --r-pill: 999px;
+  --shadow: 0 4px 20px rgb(0 0 0 / 8%);
+  --shadow-raised: 0 12px 32px rgb(0 0 0 / 14%);
+
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  --t-fast: .2s;
+  --t-med: .4s;
+  --t-slow: .6s;
+  --z-item: 1;
+  --z-control: 2;
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-overlay: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+  --z-skip: 70;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #000;
+  --band: #1c1c1e;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --ink: #f5f5f7;
+  --gray: #b3b3bb;
+  --crimson-tint: rgb(166 15 45 / 25%);
+  --accent-text: #fff;
+  --line: rgb(255 255 255 / 15%);
+  --line-strong: rgb(255 255 255 / 44%);
+  --glass: rgb(0 0 0 / 72%);
+  --glass-strong: rgb(28 28 30 / 94%);
+  --scrim: rgb(0 0 0 / 65%);
+  --shadow: 0 6px 24px rgb(0 0 0 / 35%);
+  --shadow-raised: 0 12px 32px rgb(0 0 0 / 60%);
+}

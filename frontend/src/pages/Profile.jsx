@@ -37,7 +37,7 @@ function RateForm({ userId, listings, onRated }) {
   }
 
   return (
-    <form className="form" onSubmit={submit} style={{ marginTop: 12 }}>
+    <form className="form rating-form" onSubmit={submit}>
       {error && <div className="error-msg">{error}</div>}
       <div className="field">
         <label htmlFor="rl">Which listing was this about?</label>
@@ -297,7 +297,7 @@ export default function Profile() {
 
       {isMe && <section className="profile-completion panel">
         <div className="completion-copy"><span className="eyebrow">Profile setup</span><h2>{completion === 100 ? 'Your profile is complete' : `${completion}% complete`}</h2><p>{completion === 100 ? 'Other Cougs have the details they need before meeting.' : `Add ${completionItems.find(([, complete]) => !complete)?.[0].toLowerCase()} to build more trust.`}</p></div>
-        <div className="completion-progress" aria-label={`Profile ${completion}% complete`}><i style={{ width: `${completion}%` }} /></div>
+        <progress className="completion-progress" aria-label="Profile completion" value={completion} max={100} />
         <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
         {completion < 100 && <button className="btn btn-ghost" onClick={startEditing}>Continue profile</button>}
       </section>}
