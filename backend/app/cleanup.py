@@ -1,10 +1,10 @@
-"""Remove uploads that were never attached to a listing: `python -m app.cleanup`."""
+"""Archive expired listings and remove stale uploads and rate limits. Run `python -m app.cleanup`."""
 
 from datetime import timedelta
 from time import time
 
 from .database import SessionLocal
-from .models import MediaAsset, RateLimitCounter, utcnow
+from .models import Listing, ListingStatus, MediaAsset, RateLimitCounter, utcnow
 from .storage import storage
 
 
@@ -22,11 +22,15 @@ def run():
         for asset in stale:
             storage().delete(asset.url)
             db.delete(asset)
+        archived = db.query(Listing).filter(Listing.expired).update(
+            {Listing.status: ListingStatus.archived}, synchronize_session=False
+        )
         stale_limits = db.query(RateLimitCounter).filter(
             RateLimitCounter.last_used_at < int(time()) - 14 * 86400
         ).delete(synchronize_session=False)
         db.commit()
-        print(f"removed {len(stale)} unattached upload(s) and {stale_limits} stale rate limits")
+        print(f"Archived {archived} expired listing(s)")
+        print(f"Removed {len(stale)} unattached upload(s) and {stale_limits} stale rate limits")
     finally:
         db.close()
 

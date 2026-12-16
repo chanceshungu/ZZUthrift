@@ -28,7 +28,12 @@ def _matches(post: WantedPost, db: Session) -> list[Listing]:
     q = (
         db.query(Listing)
         .options(joinedload(Listing.images), joinedload(Listing.owner))
-        .filter(Listing.status == ListingStatus.available, Listing.owner_id != post.user_id)
+        .filter(
+            Listing.status == ListingStatus.available,
+            ~Listing.expired,
+            Listing.deleted_at.is_(None),
+            Listing.owner_id != post.user_id,
+        )
     )
     q = search().apply(q, post.title)
     return q.order_by(Listing.created_at.desc()).limit(MAX_MATCHES).all()

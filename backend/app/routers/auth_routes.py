@@ -2,7 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from sqlalchemy import case
 from sqlalchemy.orm import Session
 
-from .. import auth, schemas
+from .. import auth, schemas, ws
 from ..database import get_db
 from ..models import AuthSession, User, utcnow
 
@@ -118,19 +118,31 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
     return {"token": token, "user": user}
 
 
+@router.post("/ws-ticket", response_model=schemas.WebSocketTicket)
+def ws_ticket(
+    request: Request,
+    response: Response,
+    grant: auth.AccessGrant = Depends(auth.get_access_grant),
+):
+    auth.enforce_trusted_origin(request)
+    response.headers["Cache-Control"] = "no-store"
+    return {"ticket": ws.issue_ticket(grant), "expires_in": ws.TICKET_TTL}
+
+
 @router.post("/logout", status_code=204)
 def logout(
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    user: User = Depends(auth.get_current_user),
+    grant: auth.AccessGrant = Depends(auth.get_access_grant),
 ):
     auth.enforce_trusted_origin(request)
-    session_id = auth.session_id_from_request(request)
-    session = db.get(AuthSession, session_id) if session_id else None
-    if session and session.user_id == user.id:
+    session = db.get(AuthSession, grant.session_id)
+    if session and session.user_id == grant.user_id:
         session.revoked = True
         db.commit()
+        background_tasks.add_task(ws.manager.close_session, grant.user_id, grant.session_id)
     response.delete_cookie("zzu_refresh", path=request.scope.get("root_path", "").rstrip("/") + "/auth")
 
 

@@ -153,7 +153,7 @@ def start_conversation(
         raise HTTPException(404, "Listing not found")
     if listing.owner_id == user.id:
         raise HTTPException(400, "That's your own listing")
-    if listing.deleted_at is not None or listing.status != ListingStatus.available:
+    if listing.deleted_at is not None or listing.status != ListingStatus.available or listing.expired:
         raise HTTPException(400, "This listing is no longer available")
     if _blocked(db, user.id, listing.owner_id):
         raise HTTPException(403, "You cannot interact with this seller")

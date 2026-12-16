@@ -1,67 +1,70 @@
-// Live connection to the API. One socket per tab; components subscribe to
-// events. Reconnects with backoff; pages keep a slow polling fallback so a
-// dead socket degrades to "slightly delayed" instead of "silent".
-import { API_BASE } from './api'
+// Each connection, including retries, consumes a new 30-second ticket.
+import { api, API_BASE } from './api'
 
 const subscribers = new Set()
-let socket = null
-let currentToken = null
-let retryTimer = null
-let retryDelay = 2000
+const INITIAL_RETRY = 2000
+const MAX_RETRY = 30000
+let connection = null
 
-function wsUrl(token) {
+function wsUrl(ticket) {
   const url = new URL(API_BASE + '/ws', window.location.origin)
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
-  url.searchParams.set('token', token)
+  url.searchParams.set('ticket', ticket)
   return url.href
 }
 
-export function connectRealtime(token) {
-  if (!token || token === currentToken) return
-  disconnectRealtime()
-  currentToken = token
-  open()
+export function connectRealtime() {
+  if (connection) return
+  connection = { socket: null, timer: null, delay: INITIAL_RETRY }
+  open(connection)
 }
 
-function open() {
-  if (!currentToken) return
+async function open(client) {
   try {
-    socket = new WebSocket(wsUrl(currentToken))
-  } catch {
-    scheduleRetry()
-    return
+    const { ticket } = await api('/auth/ws-ticket', { method: 'POST' })
+    if (connection !== client) return
+    if (!ticket) throw new Error('Missing WebSocket ticket')
+    const socket = new WebSocket(wsUrl(ticket))
+    client.socket = socket
+    socket.onopen = () => { client.delay = INITIAL_RETRY }
+    socket.onmessage = event => {
+      if (connection !== client || client.socket !== socket) return
+      let data
+      try { data = JSON.parse(event.data) } catch { return }
+      subscribers.forEach(fn => fn(data))
+    }
+    socket.onclose = () => {
+      client.socket = null
+      scheduleRetry(client)
+    }
+    socket.onerror = () => socket.close()
+  } catch (err) {
+    if (err.status !== 401) scheduleRetry(client)
   }
-  socket.onopen = () => { retryDelay = 2000 }
-  socket.onmessage = (e) => {
-    let evt
-    try { evt = JSON.parse(e.data) } catch { return }
-    subscribers.forEach(fn => fn(evt))
-  }
-  socket.onclose = () => { socket = null; scheduleRetry() }
-  socket.onerror = () => { try { socket?.close() } catch {} }
 }
 
-function scheduleRetry() {
-  if (!currentToken || retryTimer) return
-  retryTimer = setTimeout(() => {
-    retryTimer = null
-    retryDelay = Math.min(retryDelay * 2, 30000)
-    open()
-  }, retryDelay)
+function scheduleRetry(client) {
+  if (client !== connection || client.timer) return
+  client.timer = setTimeout(() => {
+    client.timer = null
+    client.delay = Math.min(client.delay * 2, MAX_RETRY)
+    open(client)
+  }, client.delay)
 }
 
 export function disconnectRealtime() {
-  currentToken = null
-  if (retryTimer) { clearTimeout(retryTimer); retryTimer = null }
-  if (socket) { try { socket.close() } catch {} socket = null }
+  const previous = connection
+  connection = null
+  clearTimeout(previous?.timer)
+  previous?.socket?.close()
 }
 
-// Returns an unsubscribe function for use inside useEffect.
 export function onRealtime(fn) {
   subscribers.add(fn)
   return () => subscribers.delete(fn)
 }
 
 export function sendRealtime(payload) {
+  const socket = connection?.socket
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload))
 }

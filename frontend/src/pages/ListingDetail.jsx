@@ -147,7 +147,7 @@ function Listing({ id }) {
   )
   if (!listing) return (
     <div className="container detail-page" role="status">
-      <span className="sr-only">Loading listing…</span>
+      <div className="detail-toolbar"><span className="sr-only">Loading listing…</span></div>
       <div className="detail-layout detail-placeholder" aria-hidden="true">
         <div className="detail-photo" /><div className="detail-panel" />
       </div>

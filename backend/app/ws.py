@@ -1,6 +1,7 @@
 """Live notifications over WebSockets.
 
-One socket per signed-in tab at /ws?token=<jwt>. The server pushes small
+Exchange a bearer token at POST /auth/ws-ticket, then connect once at
+/ws?ticket=<opaque>. The server pushes small
 JSON events; the client decides what to refresh:
 
     {"type": "message", "conversation_id": 3, "message": {...MessageOut}}
@@ -10,49 +11,93 @@ Design notes:
 - Connections are held in-process. That's correct for a single backend
   instance (Railway/Render/Fly starter tiers). If you scale to multiple
   instances later, swap ConnectionManager's internals for a Redis pub/sub
-  fan-out. The send_* call sites don't change.
+  fan-out and move ticket consumption to a shared atomic store.
 - The frontend still keeps a slow polling fallback, so a dropped socket
   degrades gracefully instead of silently losing messages.
 """
 
 import asyncio
+import hashlib
 import json
-from collections import defaultdict
-from datetime import UTC, datetime
+import secrets
+from collections import OrderedDict, defaultdict
+from threading import Lock
+from time import monotonic, time
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
-from .auth import decode_token_details
+from .auth import AccessGrant, enforce_trusted_origin
 from .database import SessionLocal
-from .models import AuthSession, Conversation
+from .models import Conversation
 
 router = APIRouter(tags=["realtime"])
 
 
+# Ticket issuance runs on the HTTP threadpool, consumption on the event loop.
+# Keep only digests and protect both operations in this single-worker service.
+TICKET_TTL = 30
+MAX_TICKETS = 4096
+_tickets: OrderedDict[bytes, tuple[float, AccessGrant]] = OrderedDict()
+_ticket_lock = Lock()
+
+
+def issue_ticket(grant: AccessGrant) -> str:
+    ticket = secrets.token_urlsafe(32)
+    with _ticket_lock:
+        now = monotonic()
+        while _tickets and (next(iter(_tickets.values()))[0] <= now or len(_tickets) >= MAX_TICKETS):
+            _tickets.popitem(last=False)
+        _tickets[hashlib.sha256(ticket.encode()).digest()] = (now + TICKET_TTL, grant)
+    return ticket
+
+
+def consume_ticket(ticket: str) -> AccessGrant | None:
+    if not ticket or len(ticket) > 64:
+        return None
+    digest = hashlib.sha256(ticket.encode()).digest()
+    with _ticket_lock:
+        entry = _tickets.pop(digest, None)
+    if not entry or entry[0] <= monotonic():
+        return None
+    return entry[1]
+
+
 class ConnectionManager:
     def __init__(self):
-        self._sockets: dict[int, set[WebSocket]] = defaultdict(set)
+        self._sockets: dict[int, dict[WebSocket, int]] = defaultdict(dict)
         self._loop: asyncio.AbstractEventLoop | None = None
 
     def register_loop(self, loop: asyncio.AbstractEventLoop):
         self._loop = loop
 
-    async def connect(self, user_id: int, ws: WebSocket):
+    async def connect(self, grant: AccessGrant, ws: WebSocket):
         await ws.accept()
-        self._sockets[user_id].add(ws)
+        self._sockets[grant.user_id][ws] = grant.session_id
 
     def disconnect(self, user_id: int, ws: WebSocket):
-        self._sockets[user_id].discard(ws)
+        sockets = self._sockets.get(user_id, {})
+        sockets.pop(ws, None)
+        if not sockets:
+            self._sockets.pop(user_id, None)
+
+    async def close_session(self, user_id: int, session_id: int):
+        for ws, sid in list(self._sockets.get(user_id, {}).items()):
+            if sid == session_id:
+                self.disconnect(user_id, ws)
+                try:
+                    await ws.close(code=4401)
+                except (RuntimeError, WebSocketDisconnect):
+                    pass  # The tab closed during logout.
 
     async def _send(self, user_id: int, payload: dict):
         dead = []
-        for ws in self._sockets.get(user_id, set()):
+        for ws in list(self._sockets.get(user_id, {})):
             try:
                 await ws.send_json(payload)
             except Exception:
                 dead.append(ws)
         for ws in dead:
-            self._sockets[user_id].discard(ws)
+            self.disconnect(user_id, ws)
 
     def send_threadsafe(self, user_id: int, payload: dict):
         """Callable from sync route handlers (which run in a threadpool)."""
@@ -64,24 +109,30 @@ manager = ConnectionManager()
 
 
 @router.websocket("/ws")
-async def websocket_endpoint(ws: WebSocket, token: str = ""):
-    details = decode_token_details(token)
-    if not details:
+async def websocket_endpoint(ws: WebSocket, ticket: str = ""):
+    # Uvicorn logs the ASGI query on accept/reject even with access_log=False.
+    # FastAPI already extracted the ticket, so discard it before the handshake.
+    ws.scope["query_string"] = b""
+    try:
+        enforce_trusted_origin(ws)
+    except HTTPException:
+        await ws.close(code=4403)
+        return
+    grant = consume_ticket(ticket)
+    if not grant:
         await ws.close(code=4401)
         return
-    user_id, session_id, expires_at = details
     with SessionLocal() as db:
-        session = db.get(AuthSession, session_id)
-        if not session or session.revoked or session.user_id != user_id:
-            await ws.close(code=4401)
-            return
+        expires_at = grant.session_deadline(db)
+    if expires_at is None:
+        await ws.close(code=4401)
+        return
+    user_id = grant.user_id
     manager.register_loop(asyncio.get_running_loop())
-    await manager.connect(user_id, ws)
+    await manager.connect(grant, ws)
     try:
         while True:
-            # We don't act on client frames yet; reading keeps the socket
-            # alive and lets us notice disconnects promptly.
-            seconds_left = expires_at - int(datetime.now(UTC).timestamp())
+            seconds_left = expires_at - time()
             if seconds_left <= 0:
                 await ws.close(code=4401)
                 break
@@ -90,7 +141,7 @@ async def websocket_endpoint(ws: WebSocket, token: str = ""):
                 payload = json.loads(raw)
             except (json.JSONDecodeError, TypeError):
                 continue
-            if payload.get("type") == "typing":
+            if isinstance(payload, dict) and payload.get("type") == "typing":
                 with SessionLocal() as db:
                     convo = db.get(Conversation, payload.get("conversation_id"))
                     if convo and user_id in (convo.buyer_id, convo.seller_id):

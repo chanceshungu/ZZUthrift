@@ -14,10 +14,11 @@ import hmac
 import os
 import secrets
 import time
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from fastapi import Depends, HTTPException, Request, Response
+from fastapi import Depends, HTTPException, Request, Response, WebSocket
 from sqlalchemy import case
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -217,55 +218,49 @@ def set_refresh_cookie(response: Response, refresh_token: str, request: Request)
     )
 
 
-def enforce_trusted_origin(request: Request) -> None:
-    origin = request.headers.get("Origin")
-    allowed = {
-        item.strip() for item in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
-    }
-    if origin and origin not in allowed:
+def enforce_trusted_origin(request: Request | WebSocket) -> None:
+    origins = request.headers.getlist("origin")
+    default = "http://localhost:5173,http://127.0.0.1:5173"
+    allowed = {item.strip() for item in os.getenv("CORS_ORIGINS", default).split(",")}
+    if origins and (len(origins) != 1 or not origins[0] or origins[0] not in allowed):
         raise HTTPException(403, "Untrusted request origin")
 
 
-def session_id_from_request(request: Request) -> int | None:
-    auth_header = request.headers.get("Authorization", "")
-    if not auth_header.startswith("Bearer "):
-        return None
-    try:
-        return int(jwt.decode(auth_header[7:], JWT_SECRET, algorithms=[JWT_ALG])["sid"])
-    except (jwt.PyJWTError, KeyError, ValueError):
-        return None
+@dataclass(frozen=True)
+class AccessGrant:
+    user_id: int
+    session_id: int
+    expires_at: float
+
+    def session_deadline(self, db: Session) -> float | None:
+        """Recheck the server-side session even after issuing a WebSocket ticket."""
+        session = db.get(AuthSession, self.session_id)
+        if not session or session.revoked or session.user_id != self.user_id:
+            return None
+        expiry = session.expires_at
+        if expiry.tzinfo is None:
+            expiry = expiry.replace(tzinfo=UTC)
+        deadline = min(self.expires_at, expiry.timestamp())
+        return deadline if deadline > time.time() else None
 
 
-def decode_token(token: str) -> int | None:
-    """Bare token -> user id (or None). Used by the WebSocket endpoint,
-    where there's no Authorization header."""
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALG])
-        return int(payload["sub"])
-    except (jwt.PyJWTError, KeyError, ValueError):
-        return None
-
-
-def decode_token_details(token: str) -> tuple[int, int, int] | None:
-    try:
-        payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALG])
-        return int(payload["sub"]), int(payload["sid"]), int(payload["exp"])
-    except (jwt.PyJWTError, KeyError, ValueError):
-        return None
-
-
-def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+def get_access_grant(request: Request, db: Session = Depends(get_db)) -> AccessGrant:
     auth = request.headers.get("Authorization", "")
     if not auth.startswith("Bearer "):
         raise HTTPException(401, "Not signed in")
     try:
         payload = jwt.decode(auth[7:], JWT_SECRET, algorithms=[JWT_ALG])
-    except jwt.PyJWTError:
+        grant = AccessGrant(int(payload["sub"]), int(payload["sid"]), int(payload["exp"]))
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
         raise HTTPException(401, "Session expired. Sign in again.") from None
-    session = db.get(AuthSession, int(payload.get("sid", 0)))
-    if not session or session.revoked or session.user_id != int(payload["sub"]):
+    if grant.session_deadline(db) is None:
         raise HTTPException(401, "Session expired. Sign in again.")
-    user = db.get(User, int(payload["sub"]))
+    return grant
+
+
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    grant = get_access_grant(request, db)
+    user = db.get(User, grant.user_id)
     if not user:
         raise HTTPException(401, "Account not found")
     return user
