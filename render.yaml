@@ -1,0 +1,43 @@
+# One free instance serves the Vite build, FastAPI and WebSockets.
+# No managed database, disk or other billable resources in this blueprint.
+services:
+  - type: web
+    name: zzu-thrift
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: ZZU_DEBUG
+        value: "false"
+      - key: AUTO_CREATE_SCHEMA
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_NOTIFICATIONS
+        value: "false"
+      - key: RESEND_FROM
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_PUBLIC_BASE_URL
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false

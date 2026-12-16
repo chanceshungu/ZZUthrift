@@ -23,3 +23,7 @@ backend/test_uploads/
 .vscode/settings.json
 .vscode/*.code-workspace
 .DS_Store
+
+# Owner-only demo assets and data
+backend/.preview/
+frontend/dist-demo/
