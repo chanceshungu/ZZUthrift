@@ -40,3 +40,5 @@ export const ArrowRightIcon = (p) => <Icon {...p}><path d="M5 12h14M14 7l5 5-5 5
 export const ArrowUpIcon = (p) => <Icon {...p}><path d="M12 20V4M6.5 9.5 12 4l5.5 5.5" /></Icon>
 export const ShieldCheckIcon = (p) => <Icon {...p}><path d="M12 3 5 6v5c0 4.4 2.8 8 7 10 4.2-2 7-5.6 7-10V6Z" /><path d="m8.8 12 2.1 2.1 4.5-4.5" /></Icon>
 export const MapPinIcon = (p) => <Icon {...p}><path d="M12 21s6-5.5 6-11a6 6 0 1 0-12 0c0 5.5 6 11 6 11Z" /><circle cx="12" cy="10" r="2" /></Icon>
+export const PauseIcon = (p) => <Icon {...p}><path d="M8 5v14M16 5v14" strokeWidth="3" /></Icon>
+export const PlayIcon = (p) => <Icon {...p}><path d="M6 4l13 8-13 8Z" fill="currentColor" /></Icon>

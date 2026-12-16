@@ -20,7 +20,8 @@ function suggestedCategory(title) {
   if (/book|textbook|calculus|chem|math|course|isbn/.test(value)) return 'textbooks'
   if (/laptop|monitor|calculator|phone|keyboard|tech|charger/.test(value)) return 'tech'
   if (/hoodie|shirt|jacket|parka|jeans|shoe|dress/.test(value)) return 'clothes'
-  if (/futon|fridge|lamp|desk|chair|dorm|rug/.test(value)) return 'dorm'
+  if (/\b(futon|couch|sofa|desk|chair|dresser|bookshelf|bed frame|table)s?\b/.test(value)) return 'furniture'
+  if (/fridge|lamp|dorm|rug/.test(value)) return 'dorm'
   return ''
 }
 
@@ -125,7 +126,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         <div className="field"><label htmlFor="gl-desc">Description</label><textarea id="gl-desc" value={form.description} onChange={set('description')} placeholder="Condition, what’s included, and anything another Coug should know." /></div>
         <div className="field-grid"><div className="field"><label htmlFor="gl-cat">Category</label><SelectMenu id="gl-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} /></div>
           <div className="field"><label htmlFor="gl-type">Listing type</label><SelectMenu id="gl-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => setForm(current => ({ ...current, listing_type: value }))} options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} /></div></div>
-        {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" type="number" min="0" step=".01" value={form.price} onChange={set('price')} placeholder="0.00" /><p className="hint">Typical campus range: {PRICE_GUIDE[form.category]}</p></div>
+        {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" type="number" min="0" step=".01" value={form.price} onChange={set('price')} placeholder="0.00" />{PRICE_GUIDE[form.category] && <p className="hint">Typical campus range: {PRICE_GUIDE[form.category]}</p>}</div>
           <label className="check-field"><input type="checkbox" checked={form.negotiable} onChange={event => setForm(value => ({ ...value, negotiable: event.target.checked }))} />Open to offers</label></div>}
       </section>}
 

@@ -90,6 +90,7 @@ def test_profile_edit_cannot_claim_arbitrary_avatar_url(client: TestClient):
 def test_shared_rate_limit_is_persisted_across_database_sessions(client: TestClient):
     """Independent DB sessions consume the same quota, including rejected attempts."""
     from fastapi import HTTPException
+
     from app.database import SessionLocal
     from app.models import RateLimitCounter
 
@@ -538,3 +539,28 @@ def teardown_module():
         for upload in upload_dir.iterdir():
             upload.unlink()
         upload_dir.rmdir()
+
+
+def test_v1_catalog_and_search(client: TestClient):
+    token = register(client)
+    for title, description, price in [
+        ("Futon", "Folds flat", 20),
+        ("Blue desk", "Fits next to a futon", 10),
+        ("Sofa", "Two seats", 5),
+    ]:
+        response = create_listing(
+            client, token, title=title, description=description, category="furniture",
+            price=price, condition="poor",
+        )
+        assert response.status_code == 201
+    create_listing(client, token, title="Futon manual", price=1)
+
+    def titles(**params):
+        response = client.get("/listings", params={"category": "furniture", **params})
+        assert response.status_code == 200
+        return [item["title"] for item in response.json()]
+
+    assert titles(search="futon", condition="poor") == ["Futon", "Blue desk", "Sofa"]
+    assert titles(q="futon", sort="price_asc") == ["Sofa", "Blue desk", "Futon"]
+    assert titles(q="futon", limit=1, offset=1) == ["Blue desk"]
+    assert titles(q="futon", condition="good") == []

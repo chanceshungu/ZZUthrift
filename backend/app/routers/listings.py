@@ -214,11 +214,12 @@ def _claim_images(
 
 @router.get("", response_model=list[schemas.ListingOut])
 def browse(
-    q: str | None = None,
+    q: str | None = Query(None, max_length=256),
+    search_text: str | None = Query(None, alias="search", max_length=256),
     category: Category | None = None,
     listing_type: ListingType | None = Query(None, alias="type"),
     status: ListingStatus | None = ListingStatus.available,
-    sort: str = Query("newest", pattern="^(newest|price_asc|price_desc)$"),
+    sort: str = Query("relevance", pattern="^(relevance|newest|price_asc|price_desc)$"),
     owner_id: int | None = None,
     condition: ItemCondition | None = None,
     max_price: float | None = Query(None, ge=0),
@@ -257,8 +258,9 @@ def browse(
         query = query.filter(Listing.brand.ilike(f"%{brand.strip()}%"))
     if pickup_area:
         query = query.filter(Listing.pickup_area.ilike(f"%{pickup_area.strip()}%"))
+    q = q or search_text
     if q:
-        query = search().apply(query, q)
+        query = search().apply(query, q, rank=sort == "relevance")
 
     if sort == "price_asc":
         query = query.order_by(Listing.price.asc(), Listing.created_at.desc())
@@ -267,7 +269,7 @@ def browse(
     else:
         query = query.order_by(Listing.created_at.desc())
 
-    listings = query.offset(offset).limit(limit).all()
+    listings = query.order_by(Listing.id.desc()).offset(offset).limit(limit).all()
     return _decorate_many(listings, db, viewer)
 
 

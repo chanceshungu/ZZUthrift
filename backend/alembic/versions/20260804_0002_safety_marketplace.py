@@ -13,6 +13,8 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
+    condition = sa.Enum("new", "like_new", "good", "fair", name="itemcondition")
+    condition.create(op.get_bind(), checkfirst=True)
     op.add_column(
         "users", sa.Column("login_code_attempts", sa.Integer(), server_default="0", nullable=False)
     )
@@ -23,7 +25,7 @@ def upgrade() -> None:
         "listings",
         sa.Column(
             "condition",
-            sa.Enum("new", "like_new", "good", "fair", name="itemcondition"),
+            condition,
             nullable=True,
         ),
     )

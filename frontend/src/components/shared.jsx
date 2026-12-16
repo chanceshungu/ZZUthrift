@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
-import { CheckIcon, EyeIcon, HeartIcon, ShareIcon } from '../icons'
+import { CheckIcon, ChevronDownIcon, HeartIcon } from '../icons'
 import SelectMenu from './SelectMenu'
 
 export const CATEGORIES = [
@@ -10,12 +10,13 @@ export const CATEGORIES = [
   { value: 'textbooks', label: 'Textbooks' },
   { value: 'tech', label: 'Tech' },
   { value: 'dorm', label: 'Dorm essentials' },
+  { value: 'furniture', label: 'Furniture' },
   { value: 'other', label: 'Other' },
 ]
 
 export const TYPE_LABEL = { sell: 'Sell', trade: 'Trade', free: 'Free' }
 export const STATUS_LABEL = { available: 'Available', sold: 'Sold', traded: 'Traded', archived: 'Archived' }
-export const CONDITION_LABEL = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair' }
+export const CONDITION_LABEL = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair', poor: 'Poor' }
 
 export function EmptyState({ eyebrow, title, description, actionLabel, actionTo, onAction, secondaryLabel, secondaryTo, compact = false }) {
   return (
@@ -55,6 +56,7 @@ export function Stars({ avg, count }) {
 }
 
 function postedAgo(value) {
+  if (!value) return 'Recently viewed'
   const days = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000))
   if (days === 0) return 'Today'
   if (days === 1) return 'Yesterday'
@@ -67,7 +69,13 @@ export function ListingCard({ listing, onFavoriteChange }) {
   const { user } = useAuth()
   const navigate = useNavigate()
   const [fav, setFav] = useState(listing.is_favorited)
-  const [shared, setShared] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const hoverTimer = useRef()
+  const closePreview = () => {
+    clearTimeout(hoverTimer.current)
+    setPreview(false)
+  }
+  useEffect(() => () => clearTimeout(hoverTimer.current), [])
   const cover = listing.images?.[0]
 
   const toggleFav = async (e) => {
@@ -81,46 +89,38 @@ export function ListingCard({ listing, onFavoriteChange }) {
     } catch (err) { notify(err.message, 'error') }
   }
 
-  const share = async (e) => {
-    e.preventDefault()
-    const url = `${window.location.origin}/listing/${listing.id}`
-    try {
-      if (navigator.share) await navigator.share({ title: listing.title, url })
-      else {
-        await navigator.clipboard.writeText(url)
-        setShared(true)
-        setTimeout(() => setShared(false), 1600)
-      }
-    } catch { /* Share cancelled. */ }
-  }
-
   return (
     <div className="card">
-      <Link to={`/listing/${listing.id}`} className="card-media">
-        <div className="card-img">
-          {cover ? <img src={imgUrl(cover.url)} alt={listing.title} loading="lazy" />
-                 : <span className="noimg">Cougs</span>}
-        </div>
+      <div className="card-media">
+        <Link to={`/listing/${listing.id}`} aria-label={listing.title}>
+          <div className="card-img">
+            {cover ? <img src={imgUrl(cover.url)} alt={listing.title} loading="lazy" />
+                   : <span className="noimg">Cougs</span>}
+          </div>
 
-        <div className="pennant-row">
-          <Pennant type={listing.listing_type} />
-          {listing.negotiable && <span className="pennant feature">Offers</span>}
-          {listing.favorite_count >= 3 && <span className="pennant feature">Popular</span>}
-          {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
-        </div>
-
-        <div className="card-hover-actions">
-          <button className="glass-pill" onClick={toggleFav}>
-            <HeartIcon size={15} filled={fav} /> Save
-          </button>
-          <button className="glass-pill" onClick={share}>
-            <ShareIcon size={15} /> {shared ? 'Copied' : 'Share'}
-          </button>
-          <span className="glass-pill glass-pill-view">
-            <EyeIcon size={15} /> View
-          </span>
-        </div>
-      </Link>
+          <div className="pennant-row">
+            <Pennant type={listing.listing_type} />
+            {listing.negotiable && <span className="pennant feature">Offers</span>}
+            {listing.favorite_count >= 3 && <span className="pennant feature">Popular</span>}
+            {listing.status !== 'available' && <span className="pennant status">{STATUS_LABEL[listing.status]}</span>}
+          </div>
+        </Link>
+        {listing.description && (
+          <div className="card-description"
+            onPointerEnter={event => {
+              if (event.pointerType === 'mouse') hoverTimer.current = setTimeout(() => setPreview(true), 250)
+            }}
+            onPointerLeave={event => { if (event.pointerType === 'mouse') closePreview() }}
+            onKeyDown={event => { if (event.key === 'Escape') closePreview() }}>
+            <button type="button" aria-label={`Preview ${listing.title}`}
+              aria-expanded={preview} onClick={() => { clearTimeout(hoverTimer.current); setPreview(value => !value) }}
+              onBlur={closePreview}>
+              <ChevronDownIcon size={16} />
+            </button>
+            {preview && <p>{listing.description}</p>}
+          </div>
+        )}
+      </div>
 
       <button className="fav-btn" onClick={toggleFav}
         aria-label={fav ? 'Remove from saved' : 'Save listing'} aria-pressed={fav}>
@@ -136,7 +136,10 @@ export function ListingCard({ listing, onFavoriteChange }) {
           {listing.size ? ` · ${listing.size}` : ''}
         </span>
         <span className="card-pickup">{listing.pickup_area || 'Campus meetup'} · {postedAgo(listing.created_at)}</span>
-        {listing.owner?.verified_wsu && <span className="card-verified"><CheckIcon size={12} /> Verified Coug</span>}
+        {listing.owner?.name && <span className="card-verified">
+          {listing.owner.verified_wsu && <span aria-label="Verified WSU email"><CheckIcon size={12} /></span>}
+          {listing.owner.name}
+        </span>}
       </Link>
     </div>
   )

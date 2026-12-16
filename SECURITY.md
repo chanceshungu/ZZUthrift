@@ -17,7 +17,8 @@ Before starting a production API set these **in the provider dashboard**, never 
   it into tickets or chat. Authentication verifies JWT signatures on each protected request.
 - `DATABASE_URL`: PostgreSQL connection with database credentials and TLS as required by
   your provider. Run `cd backend && alembic upgrade head` as part of deployment **before**
-  launching the API. This includes the `20261027_0006` security migration.
+  launching the API. This includes the `20261027_0006` security migration and
+  `20261216_0007` catalog migration.
 - `STORAGE_BACKEND=s3`, `S3_BUCKET`, `S3_PUBLIC_BASE_URL` using HTTPS, and your
   S3-compatible provider's access configuration. No bucket credentials belong in frontend code.
 - `SMTP_HOST`, SMTP account credentials and sender address; restrict email delivery
