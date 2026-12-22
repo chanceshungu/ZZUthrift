@@ -96,7 +96,12 @@ For a split deployment use a same-site API origin, configure the frontend's
 environment before startup.
 
 This upgrade adds no required environment variables or database migration.
-The current Alembic revision is `20261216_0007`. New uploads include WebP
+The current Alembic revision is `20261216_0007`.
+
+The locked `pyvips[binary]` dependency supplies libvips on supported platforms.
+After updating dependencies, run `uv sync --locked --all-extras` from
+`backend/` and rebuild existing container images. The upload handlers accept
+JPEG, PNG and WebP, apply orientation and strip metadata. New uploads include WebP
 sizes up to 400, 800 and 1600 px where the source permits. Older listings
 use their original URLs. Run `python -m app.cleanup` daily to archive expired
 listings, remove stale uploads and prune old rate limits.

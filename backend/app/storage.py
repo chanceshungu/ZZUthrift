@@ -20,10 +20,11 @@ import logging
 import os
 import re
 import secrets
-from io import BytesIO
 from pathlib import Path
 
-from PIL import Image
+from pyvips import Image
+
+from .photos import webp
 
 logger = logging.getLogger(__name__)
 
@@ -65,17 +66,14 @@ class ImageStorage:
         self._put(name, data)
         return f"{self.prefix}/{name}"
 
-    def save_listing(self, image: Image.Image) -> str:
+    def save_listing(self, image: Image) -> str:
         url = f"{self.prefix}/{secrets.token_hex(12)}-v1-{image.width}.webp"
         try:
             for width, candidate in variant_urls(url).items():
                 resized = image
                 if width < image.width:
-                    height = max(1, round(image.height * width / image.width))
-                    resized = image.resize((width, height), Image.Resampling.LANCZOS)
-                output = BytesIO()
-                resized.save(output, format="WEBP", quality=84, method=4)
-                self._put(candidate.rsplit("/", 1)[1], output.getvalue())
+                    resized = image.resize(width / image.width, kernel="lanczos3")
+                self._put(candidate.rsplit("/", 1)[1], webp(resized, quality=84))
         except Exception:
             self.discard(url)
             raise

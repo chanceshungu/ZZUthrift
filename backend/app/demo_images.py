@@ -3,14 +3,13 @@
 Writes flat, minimal SVG illustrations into the uploads dir so seeded
 listings ship with images and the marketplace looks alive on first boot.
 Real user photos replace these organically; delete uploads/demo-*.svg any
-time. Pure-python, no deps, idempotent.
+time. Idempotent.
 """
 
 import os
 from pathlib import Path
 
-from PIL import Image
-
+from .photos import decode_photo
 from .storage import LocalStorage
 
 W = 800  # per-item heights vary below so cards genuinely stagger in the masonry grid
@@ -185,6 +184,5 @@ def write_demo_images() -> dict[str, str]:
     # Exercise the same responsive output as new marketplace uploads.
     store = LocalStorage()
     for source in asset_dir.glob("*.webp"):
-        with Image.open(source) as photo:
-            urls[source.name] = store.save_listing(photo.convert("RGB"))
+        urls[source.name] = store.save_listing(decode_photo(source.read_bytes()))
     return urls

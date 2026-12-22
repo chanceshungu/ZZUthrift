@@ -1,5 +1,4 @@
 import os
-from io import BytesIO
 from pathlib import Path
 
 os.environ["DATABASE_URL"] = "sqlite:///./test_zzu_thrift.db"
@@ -13,7 +12,7 @@ os.environ["UPLOAD_DIR"] = "test_uploads"
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
+from pyvips import GValue, Image
 
 from app import auth
 from app.database import Base, engine
@@ -276,6 +275,10 @@ def test_authenticated_user_can_create_and_browse_listing(client: TestClient):
     assert duplicate.status_code == 409
 
 
+def photo(width, height):
+    return Image.black(width, height, bands=3).new_from_image([152, 30, 50]).copy(interpretation="srgb")
+
+
 def test_student_can_customize_profile_and_upload_photo(client: TestClient):
     token = register(client, "profile.coug@wsu.edu")
     response = client.patch(
@@ -293,13 +296,11 @@ def test_student_can_customize_profile_and_upload_photo(client: TestClient):
     assert response.json()["major"] == "Computer Science"
     assert response.json()["school_year"] == "Junior"
 
-    image = Image.new("RGB", (1200, 800), color=(152, 30, 50))
-    payload = BytesIO()
-    image.save(payload, format="PNG")
+    payload = photo(1200, 800).pngsave_buffer()
     response = client.post(
         "/users/me/avatar",
         headers=headers(token),
-        files={"file": ("profile.png", payload.getvalue(), "image/png")},
+        files={"file": ("profile.png", payload, "image/png")},
     )
 
     assert response.status_code == 200
@@ -589,12 +590,11 @@ def test_basic_text_moderation(client: TestClient):
 def test_uploaded_images_are_decoded_and_owned(client: TestClient):
     owner = register(client, "image.owner@wsu.edu")
     other = register(client, "image.other@wsu.edu")
-    image = BytesIO()
-    Image.new("RGB", (2, 2), "crimson").save(image, format="PNG")
+    image = photo(2, 2).pngsave_buffer()
     uploaded = client.post(
         "/listings/upload",
         headers=headers(owner),
-        files={"file": ("item.png", image.getvalue(), "image/png")},
+        files={"file": ("item.png", image, "image/png")},
     )
     assert uploaded.status_code == 200
     url = uploaded.json()["url"]
@@ -737,12 +737,12 @@ def test_responsive_images_round_trip(client, size, orientation, widths, ratio):
     from app.database import SessionLocal
     from app.models import MediaAsset, utcnow
 
-    raw = BytesIO()
-    exif = Image.Exif()
-    exif[274] = orientation
-    exif[315] = "Test metadata"
-    Image.new("RGB", size, "crimson").save(raw, format="JPEG", exif=exif)
-    files = {"file": ("item.jpg", raw.getvalue(), "image/jpeg")}
+    source = photo(*size)
+    source.set_type(GValue.gint_type, "orientation", orientation)
+    source.set_type(GValue.gstr_type, "exif-ifd0-Artist", "Test metadata")
+    raw = source.jpegsave_buffer()
+    assert b"Test metadata" in raw
+    files = {"file": ("item.jpg", raw, "image/jpeg")}
     assert client.post("/listings/upload", files=files).status_code == 401
     owner = register(client)
     response = client.post("/listings/upload", headers=headers(owner), files=files)
@@ -753,10 +753,11 @@ def test_responsive_images_round_trip(client, size, orientation, widths, ratio):
     for variant in image["variants"]:
         fetched = client.get(variant["url"])
         assert fetched.status_code == 200
-        with Image.open(BytesIO(fetched.content)) as decoded:
-            assert decoded.format == "WEBP"
-            assert decoded.size == (variant["width"], int(variant["width"] * ratio))
-            assert not decoded.getexif()
+        assert fetched.content[8:12] == b"WEBP"
+        decoded = Image.webpload_buffer(fetched.content)
+        assert (decoded.width, decoded.height) == (variant["width"], int(variant["width"] * ratio))
+        assert not decoded.get_typeof("exif-data")
+        assert b"Test metadata" not in fetched.content
 
     created = create_listing(client, owner, image_urls=[image["url"]])
     assert created.status_code == 201
@@ -792,16 +793,15 @@ def test_legacy_listing_image_keeps_its_original_url(client):
 
 
 def test_bad_or_oversized_image_rejected(client, monkeypatch):
-    from app.routers import listings
+    from app import photos
 
     owner = register(client)
-    monkeypatch.setattr(listings, "MAX_IMAGE_PIXELS", 256)
+    monkeypatch.setattr(photos, "MAX_IMAGE_PIXELS", 256)
     for encoder, size in [("GIF", (8, 8)), ("PNG", (20, 20))]:
-        stream = BytesIO()
-        Image.new("RGB", size).save(stream, format=encoder)
+        stream = photo(*size).write_to_buffer("." + encoder.lower())
         response = client.post(
             "/listings/upload", headers=headers(owner),
-            files={"file": ("photo.png", stream.getvalue(), "image/png")},
+            files={"file": ("photo.png", stream, "image/png")},
         )
         assert response.status_code == 400
 
@@ -815,7 +815,7 @@ def test_s3_listing_variants_and_partial_rollback():
     store.prefix = "https://example.org/bucket/listings"
     store.bucket = "example"
     store.client = Mock()
-    image = Image.new("RGB", (1000, 500))
+    image = photo(1000, 500)
     url = store.save_listing(image)
     writes = [call.kwargs for call in store.client.put_object.call_args_list]
     assert all(obj["ContentType"] == "image/webp" for obj in writes)
@@ -971,11 +971,30 @@ def test_readiness_requires_database(client, monkeypatch):
 @pytest.mark.parametrize("endpoint", ["/users/me/avatar", "/listings/upload"])
 def test_uploads_reject_unsupported_format_with_png_name(client, endpoint):
     token = register(client, "image.check@wsu.edu")
-    payload = BytesIO()
-    Image.new("RGB", (8, 8)).save(payload, format="TIFF")
+    payload = photo(8, 8).tiffsave_buffer()
     response = client.post(
         endpoint,
         headers=headers(token),
-        files={"file": ("profile.png", payload.getvalue(), "image/png")},
+        files={"file": ("profile.png", payload, "image/png")},
     )
     assert response.status_code == 400
+
+
+@pytest.mark.parametrize("extension", [".jpg", ".png", ".webp"])
+def test_photo_formats_crop_to_center_and_reject_truncated_files(extension):
+    from fastapi import HTTPException
+
+    from app.photos import decode_photo, webp
+
+    # The middle third should fill the avatar without stretching either outer band.
+    blue = photo(64, 64).new_from_image([0, 0, 255])
+    red = blue.new_from_image([255, 0, 0])
+    source = red.join(blue, "horizontal").join(red, "horizontal")
+    raw = source.write_to_buffer(extension)
+    result = Image.webpload_buffer(webp(decode_photo(raw, avatar=True), quality=86))
+    assert (result.width, result.height) == (800, 800)
+    for x in (80, 400, 720):
+        assert result.getpoint(x, 400)[2] > 220
+    with pytest.raises(HTTPException) as error:
+        decode_photo(raw[:len(raw) // 2])
+    assert error.value.status_code == 400

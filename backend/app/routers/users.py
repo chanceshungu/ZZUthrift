@@ -1,8 +1,6 @@
-from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from PIL import Image, ImageOps
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -20,6 +18,7 @@ from ..models import (
     Rating,
     User,
 )
+from ..photos import decode_photo, webp
 from ..profile_privacy import apply_profile_privacy
 from ..storage import storage
 
@@ -126,20 +125,8 @@ def upload_avatar(
     data = file.file.read(MAX_AVATAR_BYTES + 1)
     if len(data) > MAX_AVATAR_BYTES:
         raise HTTPException(400, "Profile photo is too large (5 MB max)")
-    formats = ("JPEG", "PNG", "WEBP")
-    try:
-        with Image.open(BytesIO(data), formats=formats) as source:
-            if source.width * source.height > 25_000_000:
-                raise HTTPException(400, "Profile photo dimensions are too large")
-            source.verify()
-        with Image.open(BytesIO(data), formats=formats) as source:
-            image = ImageOps.fit(source.convert("RGB"), (800, 800), method=Image.Resampling.LANCZOS)
-            output = BytesIO()
-            image.save(output, format="WEBP", quality=86, method=4)
-    except (Image.DecompressionBombError, OSError, SyntaxError, ValueError):
-        raise HTTPException(400, "The uploaded file is not a valid image") from None
-
-    user.avatar_url = storage().save(output.getvalue(), ".webp")
+    image = decode_photo(data, avatar=True)
+    user.avatar_url = storage().save(webp(image, quality=86), ".webp")
     db.commit()
     db.refresh(user)
     # Do not delete a prior avatar without a verified per-object ownership record.

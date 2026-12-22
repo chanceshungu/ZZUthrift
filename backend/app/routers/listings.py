@@ -1,10 +1,8 @@
 import os
 from datetime import timedelta
-from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, UploadFile
-from PIL import Image, ImageOps
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -31,6 +29,7 @@ from ..models import (
     utcnow,
 )
 from ..moderation import ensure_allowed_text
+from ..photos import decode_photo
 from ..profile_privacy import apply_profile_privacy
 from ..search import search
 from ..storage import storage
@@ -39,7 +38,6 @@ router = APIRouter(prefix="/listings", tags=["listings"])
 
 ALLOWED_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
-MAX_IMAGE_PIXELS = 25_000_000
 # Listings can be renewed after the default semester-long term.
 EXPIRY_DAYS = int(os.getenv("LISTING_EXPIRY_DAYS", "120"))
 
@@ -483,22 +481,7 @@ def upload_image(
     data = file.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(400, "Image too large (8 MB max)")
-    formats = ("JPEG", "PNG", "WEBP")
-    try:
-        with Image.open(BytesIO(data), formats=formats) as source:
-            if source.width * source.height > MAX_IMAGE_PIXELS:
-                raise HTTPException(400, "Image dimensions are too large")
-            source.verify()
-        with Image.open(BytesIO(data), formats=formats) as source:
-            # Normalize phone photos before computing widths. Bound the height as
-            # well to limit memory and output size for unusually tall panoramas.
-            ImageOps.exif_transpose(source, in_place=True)
-            source.thumbnail((1600, 3200), Image.Resampling.LANCZOS)
-            image = source.convert("RGB")
-            image.info.clear()
-    except (Image.DecompressionBombError, OSError, SyntaxError, ValueError):
-        raise HTTPException(400, "The uploaded file is not a valid image") from None
-
+    image = decode_photo(data)
     store = storage()
     url = store.save_listing(image)
     try:
