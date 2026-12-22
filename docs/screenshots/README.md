@@ -83,7 +83,7 @@ baseline was recorded before the redesign.
 
 ## Baseline
 
-The original build used commit `2fa2080`.
+The original build used commit `b35668d`.
 
 | Check | Baseline result |
 | --- | --- |

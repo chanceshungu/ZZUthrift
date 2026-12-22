@@ -138,8 +138,8 @@ page styles in that order.
 ## Project history
 
 The combined repository preserves both original histories. Read the first
-project story with `git show 291d8b7:README.md` and the pre-merge FastAPI
-release with `git show 8bb0629:README.md`. Keep any older MongoDB data
+project story with `git show 3d4afef:README.md` and the pre-merge FastAPI
+release with `git show fc8c79a:README.md`. Keep any older MongoDB data
 backed up separately. The code merge did not import accounts, messages,
 images or listings. Users verify their WSU email in the SQL version.
 
