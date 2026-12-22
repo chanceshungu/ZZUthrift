@@ -10,9 +10,15 @@ script is deliberately dumb and dev-only.)
 
 from sqlalchemy import text
 
-from .database import Base, engine
+from .database import engine
+from .models import Base
 
 ALTERS = [
+    "ALTER TABLE users ADD COLUMN terms_version VARCHAR(32)",
+    "ALTER TABLE users ADD COLUMN terms_accepted_at DATETIME",
+    "ALTER TABLE users ADD COLUMN age_confirmed_at DATETIME",
+    "ALTER TABLE users ADD COLUMN suspended_at DATETIME",
+    "ALTER TABLE users ADD COLUMN anonymized_at DATETIME",
     "ALTER TABLE listings ADD COLUMN expires_at DATETIME",
     "ALTER TABLE listings ADD COLUMN sold_to_user_id INTEGER REFERENCES users(id)",
     "ALTER TABLE users ADD COLUMN login_code_attempts INTEGER NOT NULL DEFAULT 0",

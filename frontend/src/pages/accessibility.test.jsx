@@ -116,6 +116,8 @@ describe('Marketplace page accessibility', () => {
     const check = renderPage('/login')
     await check()
     fireEvent.change(screen.getByLabelText('WSU email'), { target: { value: buyer.email } })
+    fireEvent.click(screen.getByLabelText(/I am 18 years/))
+    fireEvent.click(screen.getByLabelText(/I agree to the/))
     fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
     expect(await screen.findByLabelText('6-digit code')).toHaveFocus()
     await check()

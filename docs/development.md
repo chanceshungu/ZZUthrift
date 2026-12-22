@@ -95,8 +95,9 @@ For a split deployment use a same-site API origin, configure the frontend's
 `VITE_API_BASE` at build time and run `alembic upgrade head` in the backend
 environment before startup.
 
-This upgrade adds no required environment variables or database migration.
-The current Alembic revision is `20261216_0007`.
+The current Alembic revision is `20261222_0008`. Existing accounts must accept the current terms and confirm age at their next sign-in. For an existing local SQLite database created through `create_all`, run `python -m app.migrate` before startup. Use Alembic for deployed databases.
+
+See [legal and safety operations](legal-operations.md) for moderation, account deletion, copyright notices and breach response.
 
 The locked `pyvips[binary]` dependency supplies libvips on supported platforms.
 After updating dependencies, run `uv sync --locked --all-extras` from

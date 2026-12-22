@@ -43,6 +43,15 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
+TERMS_VERSION = "2026-12-22"
+
+
+def eligible(user: User | None) -> bool:
+    return bool(
+        user and user.suspended_at is None and user.anonymized_at is None
+        and user.terms_version == TERMS_VERSION and user.terms_accepted_at
+        and user.age_confirmed_at
+    )
 
 def enforce_rate_limit(
     key: str, limit: int, window_seconds: int, db: Session | None = None
@@ -236,6 +245,8 @@ class AccessGrant:
         """Recheck the server-side session even after issuing a WebSocket ticket."""
         session = db.get(AuthSession, self.session_id)
         if not session or session.revoked or session.user_id != self.user_id:
+            return None
+        if not eligible(db.get(User, self.user_id)):
             return None
         expiry = session.expires_at
         if expiry.tzinfo is None:

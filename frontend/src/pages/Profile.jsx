@@ -189,7 +189,7 @@ export default function Profile() {
   }
 
   const shownAvatar = avatarPreview || (!removeAvatar && profile.avatar_url ? imgUrl(profile.avatar_url) : '')
-  const visibilityOptions = [{ value: 'public', label: 'Public' }, { value: 'wsu', label: 'WSU students only' }, { value: 'hidden', label: 'Hidden' }]
+  const visibilityOptions = [{ value: 'public', label: 'Public' }, { value: 'wsu', label: 'WSU email holders' }, { value: 'hidden', label: 'Hidden' }]
   const completionItems = [
     ['Profile photo', Boolean(profile.avatar_url)],
     ['Bio', Boolean(profile.bio?.trim())],
@@ -274,13 +274,14 @@ export default function Profile() {
                 {profile.avatar_url ? <img width="120" height="120" src={imgUrl(profile.avatar_url)} alt={`${profile.name}'s profile`} /> : <span>{profile.name[0]}</span>}
               </span>
               <div>
-                <span className="eyebrow">Student profile</span>
+                <span className="eyebrow">Member profile</span>
                 <h1>{profile.name}</h1>
                 <div className="profile-badges">
                   {profile.verified_wsu && <span className="verified-badge"><CheckIcon size={13} /> Verified WSU email</span>}
                   {profile.major && <span>{profile.major}</span>}
                   {profile.school_year && <span>{profile.school_year}</span>}
                 </div>
+                {profile.verified_wsu && <p className="hint">Email access verified. Enrollment and identity are self-reported.</p>}
               </div>
             </div>
             <div className="profile-main">
@@ -314,6 +315,7 @@ export default function Profile() {
         <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
         {completion < 100 && <button className="btn btn-ghost" onClick={startEditing}>Continue profile</button>}
       </section>}
+      {isMe && <p className="hint"><a href="mailto:chance.shungu@wsu.edu?subject=ZZU%20Thrift%20account%20deletion">Request account deletion</a></p>}
 
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
       {listings.length === 0 ? (

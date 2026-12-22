@@ -5,6 +5,8 @@
 Do not create a public issue that exposes student data, account tokens, or system secrets.
 Contact the operating team privately with reproducible steps and the affected routes.
 
+Use `chance.shungu@wsu.edu` for private vulnerability reports and follow the [legal and safety operations guide](docs/legal-operations.md#security-incident-and-breach-response) for triage, escalation and breach notification.
+
 ## Sessions and real-time messages
 
 The following paths are relative to the API. The combined server prefixes
@@ -51,7 +53,7 @@ provider's secret manager. Only public build settings belong in Vite.
 - Use a private PostgreSQL `DATABASE_URL` with TLS. Back up the database
   before migrations. The combined container runs `alembic upgrade head` on
   startup. Run it separately before launching a standalone API. The existing
-  head remains `20261216_0007`. There is no schema change for this upgrade.
+  head is `20261222_0008`, which records account consent and moderation actions.
 - Use `STORAGE_BACKEND=s3`, `S3_BUCKET`, an HTTPS `S3_PUBLIC_BASE_URL` and
   scoped credentials. Verify read access to listing variants and deletion of
   every size. Keep writes private.

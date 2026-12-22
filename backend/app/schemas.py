@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, computed_field
 
 from .models import Category, ItemCondition, ListingStatus, ListingType, OfferStatus, ReportStatus
 from .storage import variant_urls
@@ -13,12 +13,30 @@ class ORM(BaseModel):
 # ---- auth ----
 class RequestCodeIn(BaseModel):
     email: EmailStr
-    name: str | None = None  # supplied on register
+    name: str | None = Field(None, max_length=120)  # supplied on register
+    terms_version: str | None = Field(None, max_length=32)
+    age_confirmed: StrictBool = False
 
 
 class VerifyCodeIn(BaseModel):
     email: EmailStr
     code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    terms_version: str | None = Field(None, max_length=32)
+    age_confirmed: StrictBool = False
+
+
+class ModerationIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    reason: str = Field(min_length=3, max_length=1000)
+
+
+class ModerationActionOut(ORM):
+    id: int
+    admin_id: int
+    action: str
+    target_id: int
+    reason: str
+    created_at: datetime
 
 
 class TokenOut(BaseModel):

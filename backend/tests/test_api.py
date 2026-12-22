@@ -18,6 +18,8 @@ from app import auth
 from app.database import Base, engine
 from app.main import app
 
+CONSENT = {"terms_version": auth.TERMS_VERSION, "age_confirmed": True}
+
 
 @pytest.fixture(autouse=True)
 def clean_database():
@@ -36,14 +38,14 @@ def client():
 def register(client: TestClient, email: str = "new.coug@wsu.edu") -> str:
     response = client.post(
         "/auth/request-code",
-        json={"email": email, "name": "New Coug"},
+        json={"email": email, "name": "New Coug", **CONSENT},
     )
     assert response.status_code == 200
     code = response.json()["debug_code"]
 
     response = client.post(
         "/auth/verify",
-        json={"email": email, "code": code},
+        json={"email": email, "code": code, **CONSENT},
     )
     assert response.status_code == 200
     return response.json()["token"]
@@ -137,12 +139,103 @@ def test_security_headers_standalone_and_mounted(client, tmp_path):
 def test_login_code_cannot_be_replayed(client: TestClient):
     issued = client.post(
         "/auth/request-code",
-        json={"email": "once@wsu.edu", "name": "One Time"},
+        json={"email": "once@wsu.edu", "name": "One Time", **CONSENT},
     )
     assert issued.status_code == 200
-    payload = {"email": "once@wsu.edu", "code": issued.json()["debug_code"]}
+    payload = {"email": "once@wsu.edu", "code": issued.json()["debug_code"], **CONSENT}
     assert client.post("/auth/verify", json=payload).status_code == 200
     assert client.post("/auth/verify", json=payload).status_code == 401
+
+
+def test_consent_requires_verified_email_and_current_terms(client):
+    from app.database import SessionLocal
+    from app.models import User
+
+    email = "consent@wsu.edu"
+    registration = {"email": email, "name": "Consent Test"}
+    assert client.post("/auth/request-code", json=registration).status_code == 403
+    assert client.post("/auth/request-code", json={**registration, "terms_version": auth.TERMS_VERSION}).status_code == 403
+    issued = client.post("/auth/request-code", json={**registration, **CONSENT})
+    assert issued.status_code == 200
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=email).one()
+        assert user.terms_accepted_at is None and user.age_confirmed_at is None
+    payload = {"email": email, "code": issued.json()["debug_code"]}
+    assert client.post("/auth/verify", json=payload).status_code == 403
+    assert client.post("/auth/verify", json={**payload, "terms_version": "old", "age_confirmed": True}).status_code == 403
+    verified = client.post("/auth/verify", json={**payload, **CONSENT})
+    assert verified.status_code == 200
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=email).one()
+        assert user.terms_version == auth.TERMS_VERSION
+        assert user.terms_accepted_at and user.age_confirmed_at
+        user.terms_version = "old"
+        db.commit()
+    assert client.get("/auth/me", headers=headers(verified.json()["token"])).status_code == 401
+    assert client.post("/auth/refresh").status_code == 401
+
+
+def test_admin_removal_and_suspension_revoke_access(client):
+    from app.database import SessionLocal
+    from app.models import ModerationAction, User
+
+    admin = register(client, "admin@wsu.edu")
+    seller = register(client, "seller@wsu.edu")
+    buyer = register(client, "buyer@wsu.edu")
+    item_id = create_listing(client, seller).json()["id"]
+    other_id = create_listing(client, seller, title="Other textbook").json()["id"]
+    seller_id = client.get("/auth/me", headers=headers(seller)).json()["id"]
+    case = {"reason": "Safety report 123"}
+    with SessionLocal() as db:
+        db.query(User).filter_by(email="admin@wsu.edu").one().is_admin = True
+        db.commit()
+    report = client.post("/reports", headers=headers(buyer), json={"target_type": "listing", "target_id": item_id, "reason": "Unsafe item"}).json()
+    context_path = f"/admin/reports/{report['id']}/context"
+    assert client.get(context_path, headers=headers(buyer)).status_code == 403
+    assert client.get(context_path, headers=headers(admin)).json()["account_id"] == seller_id
+    path = f"/admin/listings/{item_id}/remove"
+    assert client.post(path, headers=headers(buyer), json=case).status_code == 403
+    assert client.post(path, headers=headers(admin), json=case).status_code == 200
+    assert client.get(f"/listings/{item_id}").status_code == 404
+    assert client.post(f"/listings/{item_id}/renew", headers=headers(seller)).status_code == 404
+    assert client.patch(f"/listings/{item_id}", headers=headers(seller), json={"title": "Repost"}).status_code == 404
+    assert client.post(f"/admin/users/{seller_id}/suspend", headers=headers(admin), json=case).status_code == 200
+    assert client.get("/auth/me", headers=headers(seller)).status_code == 401
+    assert client.get(f"/listings/{other_id}").status_code == 404
+    assert client.get(f"/users/{seller_id}").status_code == 404
+    assert client.post(f"/admin/users/{seller_id}/restore", headers=headers(admin), json=case).status_code == 200
+    assert client.get("/auth/me", headers=headers(seller)).status_code == 401
+    with SessionLocal() as db:
+        assert db.query(ModerationAction).count() == 3
+    assert client.get("/admin/moderation-actions", headers=headers(buyer)).status_code == 403
+    assert len(client.get("/admin/moderation-actions", headers=headers(admin)).json()) == 3
+
+
+def test_verified_account_deletion_preserves_shared_records(client):
+    from app.database import SessionLocal
+    from app.delete_account import anonymize
+    from app.models import Conversation, Listing, Message, User
+
+    register(client, "operator@wsu.edu")
+    token = register(client, "delete@wsu.edu")
+    listing_id = create_listing(client, token).json()["id"]
+    buyer = register(client, "deletion.buyer@wsu.edu")
+    conversation = client.post("/conversations", headers=headers(buyer), json={"listing_id": listing_id, "body": "Can I meet at the CUB?"})
+    assert conversation.status_code == 201
+    with SessionLocal() as db:
+        admin = db.query(User).filter_by(email="operator@wsu.edu").one()
+        admin.is_admin = True
+        user = db.query(User).filter_by(email="delete@wsu.edu").one()
+        user_id = user.id
+        anonymize(db, user, admin, "Deletion case 1")
+        assert db.get(User, user_id).name == "Deleted account"
+        assert db.get(User, user_id).email.endswith("@example.invalid")
+        assert db.get(Listing, listing_id).title == "Removed listing"
+        assert db.get(Listing, listing_id).deleted_at
+        assert db.query(Conversation).filter_by(listing_id=listing_id).one()
+        assert db.query(Message).one().body == "Can I meet at the CUB?"
+    assert client.get("/auth/me", headers=headers(token)).status_code == 401
+    assert client.get(f"/listings/{listing_id}").status_code == 404
 
 
 def test_profile_edit_cannot_claim_arbitrary_avatar_url(client: TestClient):
@@ -205,7 +298,7 @@ def test_wsu_verified_label_requires_completed_email_challenge(client: TestClien
     from app.models import User
 
     pending = client.post(
-        "/auth/request-code", json={"email": email, "name": "Pending Student"}
+        "/auth/request-code", json={"email": email, "name": "Pending Student", **CONSENT}
     )
     assert pending.status_code == 200
     with SessionLocal() as db:
@@ -215,7 +308,7 @@ def test_wsu_verified_label_requires_completed_email_challenge(client: TestClien
     assert before.json()["verified_wsu"] is False
 
     verified = client.post(
-        "/auth/verify", json={"email": email, "code": pending.json()["debug_code"]}
+        "/auth/verify", json={"email": email, "code": pending.json()["debug_code"], **CONSENT}
     )
     assert verified.status_code == 200
     after = client.get(f"/users/{user_id}")
@@ -232,7 +325,7 @@ def test_health(client: TestClient):
 def test_rejects_non_wsu_registration(client: TestClient):
     response = client.post(
         "/auth/request-code",
-        json={"email": "student@example.com", "name": "Not a Coug"},
+        json={"email": "student@example.com", "name": "Not a Coug", **CONSENT},
     )
 
     assert response.status_code == 403
@@ -377,7 +470,7 @@ def test_completed_buyer_can_leave_detailed_review(client: TestClient):
 def test_login_does_not_reveal_unknown_account(client: TestClient):
     known = client.post(
         "/auth/request-code",
-        json={"email": "known@wsu.edu", "name": "Known User"},
+        json={"email": "known@wsu.edu", "name": "Known User", **CONSENT},
     )
     unknown = client.post("/auth/request-code", json={"email": "unknown@wsu.edu"})
     assert known.status_code == unknown.status_code == 200
@@ -388,18 +481,18 @@ def test_login_does_not_reveal_unknown_account(client: TestClient):
 
 def test_login_code_locks_after_five_wrong_attempts(client: TestClient):
     response = client.post(
-        "/auth/request-code", json={"email": "lockout@wsu.edu", "name": "Lock Out"}
+        "/auth/request-code", json={"email": "lockout@wsu.edu", "name": "Lock Out", **CONSENT}
     )
     code = response.json()["debug_code"]
     for _ in range(5):
         assert (
             client.post(
-                "/auth/verify", json={"email": "lockout@wsu.edu", "code": "000000"}
+                "/auth/verify", json={"email": "lockout@wsu.edu", "code": "000000", **CONSENT}
             ).status_code
             == 401
         )
     assert (
-        client.post("/auth/verify", json={"email": "lockout@wsu.edu", "code": code}).status_code
+        client.post("/auth/verify", json={"email": "lockout@wsu.edu", "code": code, **CONSENT}).status_code
         == 401
     )
 
@@ -563,11 +656,11 @@ def test_expiration_sweep_does_not_change_accepted_offers(client: TestClient):
 
 def test_refresh_rotation_and_logout_revocation(client: TestClient):
     response = client.post(
-        "/auth/request-code", json={"email": "session@wsu.edu", "name": "Session Coug"}
+        "/auth/request-code", json={"email": "session@wsu.edu", "name": "Session Coug", **CONSENT}
     )
     client.post(
         "/auth/verify",
-        json={"email": "session@wsu.edu", "code": response.json()["debug_code"]},
+        json={"email": "session@wsu.edu", "code": response.json()["debug_code"], **CONSENT},
     )
     old_refresh = client.cookies.get("zzu_refresh")
     refreshed = client.post("/auth/refresh")
@@ -647,9 +740,9 @@ def test_single_origin_refresh_logout_and_routes(tmp_path: Path):
         assert browser.get("/assets/missing.js").status_code == 404
         assert browser.get("/api/missing").status_code == 404
         email = "preview@wsu.edu"
-        issued = browser.post("/api/auth/request-code", json={"email": email, "name": "Test"})
+        issued = browser.post("/api/auth/request-code", json={"email": email, "name": "Test", **CONSENT})
         verified = browser.post(
-            "/api/auth/verify", json={"email": email, "code": issued.json()["debug_code"]}
+            "/api/auth/verify", json={"email": email, "code": issued.json()["debug_code"], **CONSENT}
         )
         assert verified.status_code == 200
         assert "Path=/api/auth" in verified.headers["set-cookie"]
@@ -678,7 +771,7 @@ def test_resend_sign_in_and_notifications(client, monkeypatch):
     monkeypatch.setenv("RESEND_FROM", "test@example.org")
     monkeypatch.setattr(auth, "DEBUG", False)
     email = "sample@wsu.edu"
-    response = client.post("/auth/request-code", json={"email": email, "name": "Sam"})
+    response = client.post("/auth/request-code", json={"email": email, "name": "Sam", **CONSENT})
     assert response.status_code == 200 and "debug_code" not in response.json()
     url, options = calls[0]
     assert url == "https://api.resend.com/emails"
@@ -687,7 +780,7 @@ def test_resend_sign_in_and_notifications(client, monkeypatch):
     assert options["json"]["from"] == "test@example.org"
     code = next(word for word in options["json"]["text"].split() if word.isdigit())
     assert code not in options["json"]["subject"]
-    assert client.post("/auth/verify", json={"email": email, "code": code}).status_code == 200
+    assert client.post("/auth/verify", json={"email": email, "code": code, **CONSENT}).status_code == 200
     monkeypatch.setenv("EMAIL_NOTIFICATIONS", "false")
     auth.send_notification_email(email, "Test", "Muted")
     assert len(calls) == 1

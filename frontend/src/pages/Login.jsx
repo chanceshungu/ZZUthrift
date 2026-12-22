@@ -8,6 +8,7 @@ import { track } from '../telemetry'
 const demo = import.meta.env.VITE_DEMO === 'true'
 const codeLifetime = 10 * 60 // seconds, matching CODE_TTL_MINUTES on the server
 const resendDelay = 30
+const termsVersion = '2026-12-22'
 const accounts = [
   ['avery.chen@wsu.edu', 'Avery Chen'],
   ['jordan.reyes@wsu.edu', 'Jordan Reyes'],
@@ -21,6 +22,8 @@ export function CodeFlow({ register }) {
   const [email, setEmail] = useState(demo ? (register ? 'demo.student@wsu.edu' : accounts[0][0]) : '')
   const [name, setName] = useState(demo ? 'Demo Student' : '')
   const [code, setCode] = useState('')
+  const [acceptTerms, setAcceptTerms] = useState(false)
+  const [confirmAge, setConfirmAge] = useState(false)
   const [error, setError] = useState('')
   const [sentAt, setSentAt] = useState(0)
   const [seconds, setSeconds] = useState(0)
@@ -59,9 +62,10 @@ export function CodeFlow({ register }) {
     if (!sentAt && !demo && (!e.currentTarget.elements.email.validity.valid || !/@(?:[a-z0-9-]+\.)*wsu\.edu$/i.test(email.trim()))) {
       return errors.show('email', 'Enter a valid WSU email, such as student@wsu.edu.')
     }
+    if (!acceptTerms || !confirmAge) return setError('Confirm your age and accept the terms to continue.')
     setPending('send')
     try {
-      const body = { email: email.trim() }
+      const body = { email: email.trim(), terms_version: acceptTerms ? termsVersion : null, age_confirmed: confirmAge }
       if (register || (demo && email === 'demo.student@wsu.edu')) body.name = name.trim()
       const res = await api('/auth/request-code', { method: 'POST', body })
       setDebugCode(res.debug_code || '')
@@ -83,7 +87,7 @@ export function CodeFlow({ register }) {
     if (!/^[0-9]{6}$/.test(code)) return errors.show('code', 'Enter all six digits of your sign-in code.')
     setPending('verify')
     try {
-      const res = await api('/auth/verify', { method: 'POST', body: { email: email.trim(), code } })
+      const res = await api('/auth/verify', { method: 'POST', body: { email: email.trim(), code, terms_version: acceptTerms ? termsVersion : null, age_confirmed: confirmAge } })
       signIn(res.token, res.user)
       track(register ? 'register' : 'verify', {})
       navigate('/')
@@ -104,6 +108,7 @@ export function CodeFlow({ register }) {
             ? 'ZZU Thrift is for WSU students. Sign up with your @wsu.edu email. No password needed.'
             : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
         </p>
+        <p className="hint">Email verification confirms access to a WSU email address. It does not confirm enrollment, identity, age, or trustworthiness.</p>
         {error && <div role="alert" className="error-msg login-error">{error}</div>}
         {!sentAt ? (
           <form className="form" noValidate onSubmit={requestCode}>
@@ -128,6 +133,8 @@ export function CodeFlow({ register }) {
               )}
               {errors.message('email')}
             </div>
+            <label className="check-field"><input type="checkbox" checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} disabled={busy} required /> I am 18 years of age or older.</label>
+            <label className="check-field"><input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} disabled={busy} required /> <span>I agree to the <Link to="/legal#terms" target="_blank">Terms of Use</Link> and acknowledge the <Link to="/legal#privacy" target="_blank">Privacy Policy</Link>.</span></label>
             <button className="btn btn-crimson btn-block" disabled={busy}>
               {busy ? 'Sending…' : demo ? 'Get demo code' : 'Email me a code'}
             </button>

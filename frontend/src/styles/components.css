@@ -67,7 +67,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .field textarea { resize: vertical; min-height: 7rem; }
 .field [aria-invalid="true"] { border-color: var(--accent-text); }
 .check-field { display: flex; align-items: center; gap: var(--space-2); min-height: var(--space-12); }
-.check-field input { width: var(--space-5); height: var(--space-5); accent-color: var(--crimson); }
+.check-field input { flex-shrink: 0; width: var(--space-5); height: var(--space-5); accent-color: var(--crimson); }
 ::placeholder { opacity: 1; color: var(--gray); }
 .hint { font-size: var(--text-small); color: var(--gray); margin-top: var(--space-1); }
 .compact-form { padding: var(--space-4); }

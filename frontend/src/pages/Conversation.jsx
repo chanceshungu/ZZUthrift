@@ -174,7 +174,7 @@ function Thread({ id }) {
         <Link to={`/listing/${convo.listing.id}`} className="convo-row">
           <span className="convo-thumb">{cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}</span>
           <span><strong>{convo.listing.title}</strong><div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div></span>
-          {other.verified_wsu && <span className="verified-badge">✓ Verified WSU email</span>}
+          {other.verified_wsu && <span className="verified-badge" title="WSU mailbox access verified; identity and enrollment are self-reported.">✓ Verified WSU email</span>}
         </Link>
         {user.id === convo.seller.id && convo.listing.status === 'available' && <button className="btn btn-ghost convo-sold" onClick={markSold}>Mark sold to {convo.buyer.name.split(' ')[0]}</button>}
       </div>

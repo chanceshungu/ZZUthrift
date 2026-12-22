@@ -14,6 +14,8 @@ unless the owner approves. A domain may cost money. If none is available,
 keep using the private preview. Free services can sleep and have limited
 backup and recovery options.
 
+Review the [legal and safety operations guide](legal-operations.md), verify the monitored support mailbox, complete the designated-agent filing, and review the public policies before inviting students.
+
 ## Set secrets in the service dashboard
 
 1. Create a dedicated [Supabase](https://supabase.com/dashboard) PostgreSQL

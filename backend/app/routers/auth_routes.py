@@ -22,8 +22,12 @@ def request_code(
     auth.enforce_rate_limit(f"otp-email:{email}", 4, 600, db=db)
     if not auth.is_wsu_email(email):
         raise HTTPException(403, "ZZU Thrift is Cougs-only. Use your @wsu.edu email.")
+    if data.name and (data.terms_version != auth.TERMS_VERSION or not data.age_confirmed):
+        raise HTTPException(403, "Confirm you are 18 or older and accept the current terms to register.")
 
     user = db.query(User).filter(User.email == email).first()
+    if user and (user.suspended_at or user.anonymized_at):
+        return {"ok": True, "message": "If this address can sign in, a code will be sent."}
     if not user:
         if not data.name or not data.name.strip():
             # Login attempt for an account that doesn't exist yet.
@@ -78,6 +82,22 @@ def verify(
             )
             db.commit()
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
+    if user.suspended_at or user.anonymized_at:
+        raise HTTPException(403, "This account is unavailable. Contact support.")
+    changes = {
+        User.login_code_hash: None,
+        User.login_code_expires: None,
+        User.login_code_attempts: 0,
+        User.email_verified_at: utcnow(),
+    }
+    if not auth.eligible(user):
+        if data.terms_version != auth.TERMS_VERSION or not data.age_confirmed:
+            raise HTTPException(403, "Confirm you are 18 or older and accept the current terms to continue.")
+        changes.update({
+            User.terms_version: auth.TERMS_VERSION,
+            User.terms_accepted_at: utcnow(),
+            User.age_confirmed_at: utcnow(),
+        })
     # Consume the exact OTP hash in one conditional UPDATE. A concurrent
     # verification request cannot reuse a code already consumed by another.
     consumed = db.query(User).filter(
@@ -85,13 +105,10 @@ def verify(
         User.login_code_hash == user.login_code_hash,
         User.login_code_attempts < auth.MAX_CODE_ATTEMPTS,
         User.login_code_expires >= utcnow(),
+        User.suspended_at.is_(None),
+        User.anonymized_at.is_(None),
     ).update(
-        {
-            User.login_code_hash: None,
-            User.login_code_expires: None,
-            User.login_code_attempts: 0,
-            User.email_verified_at: utcnow(),
-        },
+        changes,
         synchronize_session=False,
     )
     if consumed != 1:
@@ -110,8 +127,8 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
     if not session:
         raise HTTPException(401, "Session expired. Sign in again.")
     user = db.get(User, session.user_id)
-    if not user:
-        raise HTTPException(401, "Account not found")
+    if not auth.eligible(user):
+        raise HTTPException(401, "Sign in again to confirm your eligibility and terms.")
     token, refresh_token = auth.rotate_session(session, user)
     db.commit()
     auth.set_refresh_cookie(response, refresh_token, request)

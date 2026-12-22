@@ -397,6 +397,7 @@ function Footer() {
             <Link to="/legal#terms">Terms of use</Link>
             <Link to="/legal#privacy">Privacy</Link>
             <Link to="/legal#items">Prohibited items</Link>
+            <Link to="/legal#copyright">Copyright notices</Link>
           </div>
         </nav>
         <div className="footer-note">

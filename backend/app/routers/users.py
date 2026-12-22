@@ -12,6 +12,7 @@ from ..models import (
     Favorite,
     Listing,
     ListingStatus,
+    MediaAsset,
     Message,
     Notification,
     ProductEvent,
@@ -68,7 +69,7 @@ def get_user(
     viewer: User | None = Depends(get_optional_user),
 ):
     user = db.get(User, user_id)
-    if not user:
+    if not user or user.suspended_at:
         raise HTTPException(404, "User not found")
     return _public(user, db, viewer)
 
@@ -127,6 +128,7 @@ def upload_avatar(
         raise HTTPException(400, "Profile photo is too large (5 MB max)")
     image = decode_photo(data, avatar=True)
     user.avatar_url = storage().save(webp(image, quality=86), ".webp")
+    db.add(MediaAsset(owner_id=user.id, url=user.avatar_url))
     db.commit()
     db.refresh(user)
     # Do not delete a prior avatar without a verified per-object ownership record.
@@ -215,7 +217,7 @@ def my_favorites(db: Session = Depends(get_db), user: User = Depends(get_current
     listings = (
         db.query(Listing)
         .options(joinedload(Listing.images), joinedload(Listing.owner))
-        .filter(Listing.id.in_(ids))
+        .filter(Listing.id.in_(ids), Listing.deleted_at.is_(None), Listing.owner.has(User.suspended_at.is_(None)))
         .all()
     )
     by_id = {listing.id: listing for listing in listings}

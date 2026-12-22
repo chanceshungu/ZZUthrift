@@ -187,7 +187,7 @@ def _claim_images(
         if url in existing_urls:
             continue
         asset = by_url.get(url)
-        if not asset or asset.owner_id != user.id or asset.listing_id is not None:
+        if not asset or asset.owner_id != user.id or asset.listing_id is not None or url == user.avatar_url:
             raise HTTPException(400, "Every image must be uploaded through your ZZU Thrift account")
         asset.listing_id = listing.id
 
@@ -212,7 +212,7 @@ def browse(
     viewer: User | None = Depends(get_optional_user),
 ):
     query = db.query(Listing).options(joinedload(Listing.images), joinedload(Listing.owner))
-    query = query.filter(Listing.deleted_at.is_(None), ~Listing.expired)
+    query = query.filter(Listing.deleted_at.is_(None), ~Listing.expired, Listing.owner.has(User.suspended_at.is_(None)))
     if viewer:
         blocked_ids = db.query(Block.blocked_id).filter(Block.blocker_id == viewer.id)
         blocked_by_ids = db.query(Block.blocker_id).filter(Block.blocked_id == viewer.id)
@@ -271,7 +271,7 @@ def get_listing(
     listing = (
         db.query(Listing)
         .options(joinedload(Listing.images), joinedload(Listing.owner))
-        .filter(Listing.id == listing_id, Listing.deleted_at.is_(None))
+        .filter(Listing.id == listing_id, Listing.deleted_at.is_(None), Listing.owner.has(User.suspended_at.is_(None)))
         .first()
     )
     if not listing:
@@ -286,7 +286,7 @@ def create_listing(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    ensure_allowed_text(data.title, data.description)
+    ensure_allowed_text(data.title, data.description, data.brand, data.pickup_area, data.size)
     duplicate = (
         db.query(Listing)
         .filter(
@@ -343,11 +343,11 @@ def update_listing(
     user: User = Depends(get_current_user),
 ):
     listing = db.get(Listing, listing_id)
-    if not listing:
+    if not listing or listing.deleted_at is not None:
         raise HTTPException(404, "Listing not found")
     if listing.owner_id != user.id:
         raise HTTPException(403, "You can only edit your own listings")
-    ensure_allowed_text(data.title, data.description)
+    ensure_allowed_text(data.title, data.description, data.brand, data.pickup_area, data.size)
 
     old_price = listing.price
 
@@ -423,7 +423,7 @@ def renew_listing(
 ):
     """Bring an archived (or soon-to-expire) listing back for another term."""
     listing = db.get(Listing, listing_id)
-    if not listing:
+    if not listing or listing.deleted_at is not None:
         raise HTTPException(404, "Listing not found")
     if listing.owner_id != user.id:
         raise HTTPException(403, "You can only renew your own listings")

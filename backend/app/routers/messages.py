@@ -157,6 +157,8 @@ def start_conversation(
         raise HTTPException(400, "This listing is no longer available")
     if _blocked(db, user.id, listing.owner_id):
         raise HTTPException(403, "You cannot interact with this seller")
+    if db.get(User, listing.owner_id).suspended_at:
+        raise HTTPException(403, "This account is unavailable")
 
     convo = db.query(Conversation).filter_by(listing_id=listing.id, buyer_id=user.id).first()
     if not convo:
@@ -254,6 +256,8 @@ def send_message(
         raise HTTPException(404, "Conversation not found")
     other_id = convo.seller_id if user.id == convo.buyer_id else convo.buyer_id
     if _blocked(db, user.id, other_id):
+        raise HTTPException(403, "Messaging is unavailable for this conversation")
+    if db.get(User, other_id).suspended_at:
         raise HTTPException(403, "Messaging is unavailable for this conversation")
     msg = Message(conversation_id=convo_id, sender_id=user.id, body=data.body)
     db.add(msg)

@@ -32,6 +32,7 @@ def _matches(post: WantedPost, db: Session) -> list[Listing]:
             Listing.status == ListingStatus.available,
             ~Listing.expired,
             Listing.deleted_at.is_(None),
+            Listing.owner.has(User.suspended_at.is_(None)),
             Listing.owner_id != post.user_id,
         )
     )
@@ -69,7 +70,7 @@ def board(
     q = (
         db.query(WantedPost)
         .options(joinedload(WantedPost.user))
-        .filter(WantedPost.active.is_(True))
+        .filter(WantedPost.active.is_(True), WantedPost.user.has(User.suspended_at.is_(None)))
     )
     if mine:
         if not viewer:
@@ -90,7 +91,7 @@ def get_post(
     post = (
         db.query(WantedPost)
         .options(joinedload(WantedPost.user))
-        .filter(WantedPost.id == post_id)
+        .filter(WantedPost.id == post_id, WantedPost.user.has(User.suspended_at.is_(None)))
         .first()
     )
     if not post:

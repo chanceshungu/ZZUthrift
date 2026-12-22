@@ -325,7 +325,7 @@ function Listing({ id }) {
               </span>
               <span>
                 <strong>{seller.name}</strong>
-                {seller.verified_wsu && <span className="seller-verified">✓ Verified WSU email</span>}
+                {seller.verified_wsu && <span className="seller-verified">✓ Verified WSU email <span className="hint">(mailbox access)</span></span>}
                 <Stars avg={seller.rating_avg} count={seller.rating_count} />
                 <span className="seller-stats">{seller.response_time_label || 'New seller'} · {seller.completed_sales || 0} completed</span>
               </span>

@@ -1,18 +1,21 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import schemas
+from .. import schemas, ws
 from ..auth import enforce_rate_limit, get_current_user, get_optional_user
 from ..database import get_db
 from ..models import (
+    AuthSession,
     Block,
+    Conversation,
     Listing,
     ListingStatus,
     ListingType,
     Message,
+    ModerationAction,
     Notification,
     Offer,
     OfferStatus,
@@ -20,8 +23,10 @@ from ..models import (
     Report,
     SavedSearch,
     User,
+    WantedPost,
     utcnow,
 )
+from ..moderation import ensure_allowed_text
 
 router = APIRouter(tags=["trust and activity"])
 OFFER_EXPIRY_HOURS = 48
@@ -63,8 +68,13 @@ def create_report(
 ):
     enforce_rate_limit(f"report:{user.id}", 10, 3600, db=db)
     models = {"listing": Listing, "user": User, "message": Message}
-    if not db.get(models[data.target_type], data.target_id):
+    target = db.get(models[data.target_type], data.target_id)
+    if not target:
         raise HTTPException(404, "Reported item not found")
+    if data.target_type == "message":
+        conversation = db.get(Conversation, target.conversation_id)
+        if not conversation or user.id not in (conversation.buyer_id, conversation.seller_id):
+            raise HTTPException(404, "Reported item not found")
     report = Report(reporter_id=user.id, **data.model_dump())
     db.add(report)
     db.commit()
@@ -85,6 +95,33 @@ def reports(
     return query.order_by(Report.created_at.desc()).limit(200).all()
 
 
+@router.get("/admin/reports/{report_id}/context")
+def report_context(report_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _require_admin(user)
+    report = db.get(Report, report_id)
+    if not report:
+        raise HTTPException(404, "Report not found")
+    if report.target_type == "message":
+        message = db.get(Message, report.target_id)
+        if message:
+            return {"account_id": message.sender_id, "content": message.body}
+    elif report.target_type == "listing":
+        listing = db.get(Listing, report.target_id)
+        if listing:
+            return {"account_id": listing.owner_id, "listing_id": listing.id, "content": f"{listing.title}\n{listing.description}"}
+    elif report.target_type == "user":
+        account = db.get(User, report.target_id)
+        if account:
+            return {"account_id": account.id, "content": f"{account.name}\n{account.bio}"}
+    raise HTTPException(404, "Reported content is unavailable")
+
+
+@router.get("/admin/moderation-actions", response_model=list[schemas.ModerationActionOut])
+def moderation_actions(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    _require_admin(user)
+    return db.query(ModerationAction).order_by(ModerationAction.id.desc()).limit(100).all()
+
+
 @router.patch("/admin/reports/{report_id}", response_model=schemas.ReportOut)
 def update_report(
     report_id: int,
@@ -100,6 +137,71 @@ def update_report(
     db.commit()
     db.refresh(report)
     return report
+
+
+@router.post("/admin/listings/{listing_id}/remove")
+def remove_listing(
+    listing_id: int, data: schemas.ModerationIn,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    _require_admin(user)
+    listing = db.get(Listing, listing_id)
+    if not listing:
+        raise HTTPException(404, "Listing not found")
+    if listing.deleted_at is None:
+        listing.deleted_at = utcnow()
+    if listing.status == ListingStatus.available:
+        listing.status = ListingStatus.archived
+    # Unpublish photos from conversation previews as well as the public catalog.
+    # Owned media is subsequently removed by the cleanup job.
+    listing.images.clear()
+    db.query(Offer).filter(
+        Offer.listing_id == listing.id, Offer.status.in_([OfferStatus.pending, OfferStatus.accepted]),
+    ).update({Offer.status: OfferStatus.expired}, synchronize_session=False)
+    db.add(ModerationAction(admin_id=user.id, action="remove_listing", target_id=listing.id, reason=data.reason))
+    db.commit()
+    return {"removed": True}
+
+
+@router.post("/admin/users/{user_id}/{action}")
+def moderate_user(
+    user_id: int, action: str, data: schemas.ModerationIn, background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+):
+    _require_admin(user)
+    target = db.query(User).filter(User.id == user_id).with_for_update().first()
+    if not target:
+        raise HTTPException(404, "Account not found")
+    if target.is_admin or target.anonymized_at:
+        raise HTTPException(403, "This account cannot be moderated here")
+    if action not in {"suspend", "restore"}:
+        raise HTTPException(400, "Unknown account action")
+    if action == "restore":
+        target.suspended_at = None
+        target.login_code_hash = None
+        target.login_code_expires = None
+    else:
+        target.suspended_at = target.suspended_at or utcnow()
+        target.login_code_hash = None
+        target.login_code_expires = None
+        db.flush()
+        sessions = db.query(AuthSession).filter_by(user_id=target.id, revoked=False).all()
+        for session in sessions:
+            session.revoked = True
+            background_tasks.add_task(ws.manager.close_session, target.id, session.id)
+        db.query(Listing).filter_by(owner_id=target.id, status=ListingStatus.available).update(
+            {Listing.status: ListingStatus.archived}, synchronize_session=False,
+        )
+        db.query(WantedPost).filter_by(user_id=target.id).update(
+            {WantedPost.active: False}, synchronize_session=False,
+        )
+        db.query(Offer).filter(
+            (Offer.buyer_id == target.id) | (Offer.seller_id == target.id),
+            Offer.status.in_([OfferStatus.pending, OfferStatus.accepted]),
+        ).update({Offer.status: OfferStatus.expired}, synchronize_session=False)
+    db.add(ModerationAction(admin_id=user.id, action=action, target_id=target.id, reason=data.reason))
+    db.commit()
+    return {"suspended": target.suspended_at is not None}
 
 
 @router.get("/admin/events/summary")
@@ -210,6 +312,7 @@ def make_offer(
     user: User = Depends(get_current_user),
 ):
     enforce_rate_limit(f"offer:{user.id}", 10, 3600, db=db)
+    ensure_allowed_text(data.message)
     listing = db.get(Listing, data.listing_id)
     if not listing or listing.deleted_at is not None:
         raise HTTPException(404, "Listing not found")
@@ -217,6 +320,8 @@ def make_offer(
         raise HTTPException(400, "This listing is no longer available")
     if listing.owner_id == user.id:
         raise HTTPException(400, "You cannot make an offer on your own listing")
+    if db.get(User, listing.owner_id).suspended_at:
+        raise HTTPException(403, "This account is unavailable")
     if (
         db.query(Block)
         .filter(
@@ -279,6 +384,11 @@ def update_offer(
         raise HTTPException(404, "Offer not found")
     if action not in {"accept", "decline", "withdraw", "counter", "confirm"}:
         raise HTTPException(400, "Unknown offer action")
+    other_id = offer.seller_id if offer.buyer_id == user.id else offer.buyer_id
+    if db.get(User, other_id).suspended_at:
+        raise HTTPException(403, "This account is unavailable")
+    if action == "counter" and data:
+        ensure_allowed_text(data.message)
 
     last_offerer_id = offer.buyer_id if offer.last_offered_by == "buyer" else offer.seller_id
     receiving_user_id = offer.seller_id if last_offerer_id == offer.buyer_id else offer.buyer_id
