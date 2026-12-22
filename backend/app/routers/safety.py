@@ -1,16 +1,17 @@
 from datetime import timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import schemas, ws
-from ..auth import enforce_rate_limit, get_current_user, get_optional_user
+from ..auth import ENVIRONMENT, client_ip, enforce_rate_limit, get_current_user, get_optional_user
 from ..database import get_db
 from ..models import (
     AuthSession,
     Block,
     Conversation,
+    JobRun,
     Listing,
     ListingStatus,
     ListingType,
@@ -21,12 +22,14 @@ from ..models import (
     OfferStatus,
     ProductEvent,
     Report,
+    ReportStatus,
     SavedSearch,
     User,
     WantedPost,
     utcnow,
 )
 from ..moderation import ensure_allowed_text
+from .listings import close_offers
 
 router = APIRouter(tags=["trust and activity"])
 OFFER_EXPIRY_HOURS = 48
@@ -204,6 +207,20 @@ def moderate_user(
     return {"suspended": target.suspended_at is not None}
 
 
+@router.get("/admin/status")
+def operations_status(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Say which system this is and whether scheduled deletion still works."""
+    _require_admin(user)
+    runs = db.query(JobRun).filter_by(name="cleanup").order_by(JobRun.id.desc())
+    last_ok = runs.filter_by(ok=True).first()
+    return {
+        "environment": ENVIRONMENT,
+        "open_reports": db.query(Report).filter(Report.status != ReportStatus.resolved).count(),
+        "last_cleanup": last_ok.finished_at if last_ok else None,
+        "cleanup_overdue": not last_ok or last_ok.finished_at < (utcnow() - timedelta(hours=36)).replace(tzinfo=None),
+    }
+
+
 @router.get("/admin/events/summary")
 def event_summary(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     _require_admin(user)
@@ -250,6 +267,8 @@ def save_search(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    if db.query(SavedSearch).filter_by(user_id=user.id).count() >= 50:
+        raise HTTPException(409, "You can keep up to 50 saved searches. Delete one first.")
     item = SavedSearch(user_id=user.id, **data.model_dump())
     db.add(item)
     db.commit()
@@ -313,7 +332,8 @@ def make_offer(
 ):
     enforce_rate_limit(f"offer:{user.id}", 10, 3600, db=db)
     ensure_allowed_text(data.message)
-    listing = db.get(Listing, data.listing_id)
+    # Lock the listing so two quick taps cannot both pass the duplicate check below.
+    listing = db.query(Listing).filter_by(id=data.listing_id).with_for_update().first()
     if not listing or listing.deleted_at is not None:
         raise HTTPException(404, "Listing not found")
     if listing.status != ListingStatus.available or listing.expired:
@@ -331,6 +351,12 @@ def make_offer(
         .first()
     ):
         raise HTTPException(403, "You cannot interact with this seller")
+    if db.query(Offer.id).filter(
+        Offer.listing_id == listing.id, Offer.buyer_id == user.id,
+        Offer.status == OfferStatus.pending,
+        Offer.expires_at.is_(None) | (Offer.expires_at > utcnow()),
+    ).first():
+        raise HTTPException(409, "You already have an open offer on this listing. See it in Activity.")
     offer = Offer(
         listing_id=listing.id,
         buyer_id=user.id,
@@ -459,6 +485,8 @@ def update_offer(
                 if reserved != 1:
                     db.rollback()
                     raise HTTPException(409, "Listing is no longer available")
+                db.refresh(listing)
+                close_offers(db, listing)
                 db.add(
                     ProductEvent(
                         user_id=user.id,
@@ -537,9 +565,11 @@ def update_offer(
 @router.post("/events", status_code=202)
 def record_event(
     data: schemas.EventIn,
+    request: Request,
     db: Session = Depends(get_db),
     user: User | None = Depends(get_optional_user),
 ):
+    enforce_rate_limit(f"event:{user.id if user else client_ip(request)}", 240, 60, db=db)
     # Keep properties bounded and first-party; never accept arbitrary large payloads.
     safe_properties = {str(k)[:60]: str(v)[:300] for k, v in list(data.properties.items())[:20]}
     db.add(

@@ -11,7 +11,8 @@ from app.database import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    # The default silences every logger the app created before migrating.
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # The env var is the source of truth so dev/prod use the same commands.
 db_url = os.getenv("DATABASE_URL")

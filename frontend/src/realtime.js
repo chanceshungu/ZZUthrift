@@ -49,7 +49,7 @@ function scheduleRetry(client) {
     client.timer = null
     client.delay = Math.min(client.delay * 2, MAX_RETRY)
     open(client)
-  }, client.delay)
+  }, client.delay * (0.5 + Math.random() / 2)) // Spread reconnections out after a restart.
 }
 
 export function disconnectRealtime() {

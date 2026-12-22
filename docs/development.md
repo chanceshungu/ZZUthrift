@@ -51,7 +51,7 @@ to set native browser zoom.
 ```sh
 cd backend
 uv run --no-sync python -m ruff check app tests preview.py
-uv run --no-sync python -m pytest
+uv run --no-sync python -m pytest  # Or run each file in its own terminal. Every process has its own database.
 uv export --locked --all-extras --no-emit-project --format requirements.txt --quiet -o .venv/zzu-audit.txt
 uv tool run --from pip-audit==2.10.1 pip-audit --require-hashes --disable-pip --strict -r .venv/zzu-audit.txt
 
@@ -95,7 +95,7 @@ For a split deployment use a same-site API origin, configure the frontend's
 `VITE_API_BASE` at build time and run `alembic upgrade head` in the backend
 environment before startup.
 
-The current Alembic revision is `20261222_0008`. Existing accounts must accept the current terms and confirm age at their next sign-in. For an existing local SQLite database created through `create_all`, run `python -m app.migrate` before startup. Use Alembic for deployed databases.
+The current Alembic revision is `20261222_0009`. Existing accounts must accept the current terms and confirm age at their next sign-in. For an existing local SQLite database created through `create_all`, run `python -m app.migrate` before startup. Use Alembic for deployed databases.
 
 See [legal and safety operations](legal-operations.md) for moderation, account deletion, copyright notices and breach response.
 
@@ -104,8 +104,7 @@ After updating dependencies, run `uv sync --locked --all-extras` from
 `backend/` and rebuild existing container images. The upload handlers accept
 JPEG, PNG and WebP, apply orientation and strip metadata. New uploads include WebP
 sizes up to 400, 800 and 1600 px where the source permits. Older listings
-use their original URLs. Run `python -m app.cleanup` daily to archive expired
-listings, remove stale uploads and prune old rate limits.
+use their original URLs. See [cleanup](../SECURITY.md#rate-limits-and-cleanup).
 
 The v3 service worker clears the v1 and v2 caches on activation. Reload open
 tabs after deployment. If the old UI persists, unregister the site's worker

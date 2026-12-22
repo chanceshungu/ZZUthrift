@@ -112,6 +112,7 @@ class LocalStorage(ImageStorage):
 class S3Storage(ImageStorage):
     def __init__(self):
         import boto3  # optional dep, imported only when selected
+        from botocore.config import Config
 
         self.bucket = os.environ["S3_BUCKET"]
         self.prefix = os.environ["S3_PUBLIC_BASE_URL"].rstrip("/") + "/listings"
@@ -119,6 +120,7 @@ class S3Storage(ImageStorage):
             "s3",
             region_name=os.getenv("S3_REGION") or None,
             endpoint_url=os.getenv("S3_ENDPOINT_URL") or None,
+            config=Config(connect_timeout=5, read_timeout=20, retries={"mode": "standard", "total_max_attempts": 3}),
         )
 
     def _put(self, name: str, data: bytes) -> None:

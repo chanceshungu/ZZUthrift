@@ -14,7 +14,7 @@ export function setSession(token, user) {
   refreshPromise = null
 }
 
-function expireSession() {
+export function expireSession() {
   setSession(null, null)
   window.dispatchEvent(new Event('zzu:auth-expired'))
 }
@@ -22,6 +22,24 @@ function expireSession() {
 export function imgUrl(url) {
   if (!url) return null
   return url.startsWith('http') ? url : API_BASE + url
+}
+
+// Free hosting can be slow to answer. Photos also need time on a weak connection.
+const TIMEOUT = 30000
+const UPLOAD_TIMEOUT = 120000
+
+// The server stores one message per ID, so sending again after a lost reply is safe.
+export function messageId() {
+  return globalThis.crypto?.randomUUID?.()
+}
+
+async function send(url, options) {
+  try {
+    return await fetch(url, options)
+  } catch (err) {
+    if (err.name === 'TimeoutError') throw new Error('The server took too long to answer. Check whether your change was saved before trying again.')
+    throw new TypeError('Check your connection and try again.')
+  }
 }
 
 async function request(path, { method = 'GET', body, form }, token) {
@@ -34,7 +52,10 @@ async function request(path, { method = 'GET', body, form }, token) {
     headers['Content-Type'] = 'application/json'
     payload = JSON.stringify(body)
   }
-  const res = await fetch(API_BASE + path, { method, headers, body: payload, credentials: 'include' })
+  const res = await send(API_BASE + path, {
+    method, headers, body: payload, credentials: 'include',
+    signal: AbortSignal.timeout(form ? UPLOAD_TIMEOUT : TIMEOUT),
+  })
   if (res.status === 204) return null
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {

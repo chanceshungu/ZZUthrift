@@ -11,14 +11,16 @@ export default function Dashboard() {
   const [conversations, setConversations] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(null)
+  const [deleted, setDeleted] = useState([])
 
   const load = () => Promise.all([api('/listings/mine'), api('/offers'), api('/conversations')])
     .then(([nextListings, nextOffers, nextConversations]) => {
       setListings(nextListings); setOffers(nextOffers); setConversations(nextConversations)
     })
     .catch(err => { setListings([]); setError(err.message) })
+  const loadDeleted = () => api('/listings/deleted').then(setDeleted).catch(err => setError(err.message))
 
-  useEffect(load, [])
+  useEffect(() => { load(); loadDeleted() }, [])
 
   const stats = useMemo(() => {
     const mine = listings || []
@@ -35,6 +37,16 @@ export default function Dashboard() {
     try {
       const updated = await api(`/listings/${listing.id}/renew`, { method: 'POST' })
       setListings(current => current.map(item => item.id === listing.id ? updated : item))
+    } catch (err) { setError(err.message) }
+    finally { setBusy(null) }
+  }
+
+  const restore = async item => {
+    setBusy(item.id); setError('')
+    try {
+      const listing = await api(`/listings/${item.id}/restore`, { method: 'POST' })
+      setListings(current => [listing, ...current])
+      setDeleted(current => current.filter(value => value.id !== item.id))
     } catch (err) { setError(err.message) }
     finally { setBusy(null) }
   }
@@ -58,6 +70,13 @@ export default function Dashboard() {
           {listings.length === 0 && <EmptyState compact eyebrow="Start selling" title="No listings yet" description="Your listings will be managed here." actionLabel="List an item" actionTo="/sell" />}
           {listings.map(listing => <div className="dashboard-listing" key={listing.id}><div><Link to={`/listing/${listing.id}`}><strong>{listing.title}</strong></Link><span><Price listing={listing} className="" /> · {STATUS_LABEL[listing.status] || listing.status} · {listing.favorite_count || 0} saves</span></div><div className="dashboard-row-actions"><Link className="btn btn-ghost" to={`/listing/${listing.id}/edit`}>Edit</Link>{listing.status === 'archived' && <button className="btn btn-ghost" disabled={busy === listing.id} onClick={() => renew(listing)}>Renew</button>}</div></div>)}
         </div>
+        {deleted.length > 0 && <>
+          <h2 className="section-label">Recently deleted</h2>
+          <div className="panel dashboard-list">{deleted.map(item => <div className="dashboard-listing" key={item.id}>
+            <div><strong>{item.title}</strong><span>Restore by {new Date(item.restore_until + 'Z').toLocaleString([], { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
+            <div className="dashboard-row-actions"><button className="btn btn-ghost" disabled={busy === item.id} aria-label={`Restore ${item.title}`} onClick={() => restore(item)}>Restore</button></div>
+          </div>)}</div>
+        </>}
       </section>
 
       <aside><div className="dashboard-section-head"><div><span className="eyebrow">Needs attention</span><h2>Recent offers</h2></div><Link to="/activity">View all</Link></div>

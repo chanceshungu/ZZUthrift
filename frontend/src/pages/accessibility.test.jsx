@@ -10,6 +10,9 @@ import CreateListing from './CreateListing'
 import Inbox from './Inbox'
 import Login from './Login'
 import Profile from './Profile'
+import Admin from './Admin'
+import Dashboard from './Dashboard'
+import Legal from './Legal'
 
 vi.mock('../auth', () => ({ useAuth: vi.fn() }))
 vi.mock('../api', async importOriginal => ({ ...await importOriginal(), api: vi.fn() }))
@@ -39,6 +42,9 @@ function renderPage(url, user = null) {
           <Route path="/sell" element={<CreateListing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/inbox" element={<Inbox />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/legal" element={<Legal />} />
         </Routes>
       </main>
     </MemoryRouter>,
@@ -57,6 +63,14 @@ beforeEach(() => {
     }]
     if (path === '/users/8') return seller
     if (path === '/users/8/ratings') return []
+    if (path === '/listings/mine' || path === '/offers' || path.startsWith('/admin/')) {
+      if (path === '/admin/status') return { environment: 'production', open_reports: 0, last_cleanup: null, cleanup_overdue: true }
+      return []
+    }
+    if (path === '/listings/deleted') return [{ id: 40, title: 'Desk lamp', restore_until: '2026-12-29T10:00:00' }]
+    if (path === '/listings/40/restore') return { ...listing, id: 40, title: 'Desk lamp' }
+    if (path === '/users/me/delete-code') return { ok: true }
+    if (path === '/users/me/delete') return { deleted: false }
     if (path === '/events' || path === '/auth/request-code') return { ok: true }
     throw Error(`Unexpected request for ${path}`)
   })
@@ -131,6 +145,38 @@ describe('Marketplace page accessibility', () => {
     expect(screen.getByLabelText('Display name')).toHaveValue(seller.name)
     fireEvent.change(screen.getByLabelText('Major'), { target: { value: 'bio' } })
     expect(screen.getByRole('listbox', { name: 'WSU majors' })).toBeVisible()
+    await check()
+  })
+
+  it('requires a code and typed confirmation before deleting an account', async () => {
+    const check = renderPage('/profile/8', seller)
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
+    const code = await screen.findByLabelText('Code from the email')
+    expect(code).toHaveFocus()
+    await check()
+    fireEvent.change(code, { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }))
+    expect(screen.getByLabelText('Type DELETE to confirm')).toHaveAccessibleDescription(/capital letters/)
+    expect(api).not.toHaveBeenCalledWith('/users/me/delete', expect.anything())
+    fireEvent.change(screen.getByLabelText('Type DELETE to confirm'), { target: { value: 'DELETE' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }))
+    expect(await screen.findByText(/operator needs to review/)).toBeVisible()
+    expect(api).toHaveBeenCalledWith('/users/me/delete', { method: 'POST', body: { code: '123456', confirm: 'DELETE' } })
+  })
+
+  it('restores a recently deleted listing from the dashboard', async () => {
+    const check = renderPage('/dashboard', seller)
+    const restore = await screen.findByRole('button', { name: 'Restore Desk lamp' })
+    await check()
+    fireEvent.click(restore)
+    expect(await screen.findByRole('link', { name: 'Desk lamp' })).toHaveAttribute('href', '/listing/40')
+    expect(screen.queryByRole('button', { name: 'Restore Desk lamp' })).toBeNull()
+  })
+
+  it('warns operators that they are on the live system', async () => {
+    const check = renderPage('/admin', seller)
+    expect(await screen.findByText(/LIVE PRODUCTION/)).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent('cleanup has not succeeded')
     await check()
   })
 })

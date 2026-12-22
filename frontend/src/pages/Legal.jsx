@@ -1,10 +1,13 @@
-const supportEmail = 'chance.shungu@wsu.edu'
+import { Link } from 'react-router-dom'
+import { supportEmail, termsVersion } from '../policy'
+
+const effective = new Date(`${termsVersion}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 
 export default function Legal() {
   return (
     <div className="container page legal">
       <h1>Terms &amp; Privacy</h1>
-      <p className="hint">Effective December 22, 2026</p>
+      <p className="hint">Effective {effective}</p>
 
       <h2 id="terms">Terms of use</h2>
       <p>
@@ -17,6 +20,7 @@ export default function Legal() {
         <li><strong>Your listings.</strong> Only list items you own and may legally sell. Describe their condition accurately, use photos you have permission to share, and remove items that are unavailable or unsafe.</li>
         <li><strong>Transactions are between users.</strong> ZZU Thrift doesn't process payments, hold funds, or guarantee any item or trade. Inspect items in person before paying, meet in busy public places, and avoid advance payments.</li>
         <li><strong>Conduct.</strong> No harassment, threats, stalking, discrimination, spam, scams, impersonation or misrepresentation. Ratings must reflect real transactions. We may remove content, restrict access or suspend accounts for violations or safety concerns. Contact support to appeal a moderation decision.</li>
+        <li><strong>Changes.</strong> If these terms or the privacy policy change, we publish a new effective date and ask you to accept the new version the next time you sign in. If you don't agree, you can delete your account.</li>
         <li><strong>No warranty.</strong> The service is provided as-is. To the fullest extent permitted by law, ZZU Thrift isn't liable for disputes, losses, or damages arising from transactions between users.</li>
       </ul>
 
@@ -33,15 +37,47 @@ export default function Legal() {
       <p>Use the in-app report option or email support if you find prohibited content. Automated text checks may flag some content, and the operating team reviews reports.</p>
 
       <h2 id="privacy">Privacy</h2>
-      <p>We collect the minimum needed to run a campus marketplace:</p>
+      <h3>What we collect and why</h3>
       <ul>
-        <li><strong>What we store.</strong> Your WSU email, display name, optional profile details, listings and photos, messages, favorites, ratings, offers, reports, blocks, saved searches, security sessions, terms version and acceptance time, age confirmation time, and limited product-usage events.</li>
-        <li><strong>What we don't.</strong> No passwords, payment information, precise location tracking, third-party advertising trackers, or sale of personal data.</li>
-        <li><strong>Who sees what.</strong> You choose whether your photo, bio, major, and school year are public, visible to signed-in WSU email holders, or hidden. Your email is not shown to other users. Messages are accessible to conversation participants and may be reviewed by authorized operators when necessary for safety, support or legal obligations. Public listing photos can be accessed using their image URLs.</li>
-        <li><strong>Service providers.</strong> Hosting, database, image storage and email providers process information needed to operate the service. Information may be disclosed when legally required or necessary to address safety, fraud or security incidents.</li>
-        <li><strong>Deletion and retention.</strong> Email support from your account email to request deletion. We aim to respond within 30 days and may ask you to verify control of the account. We remove or de-identify account information and public listings, subject to necessary safety, legal and transaction records, other users' conversation history and limited backup retention. Security and usage records are periodically reviewed and expired records deleted.</li>
-        <li><strong>Security.</strong> The hosted service uses HTTPS and access controls. We investigate suspected security incidents and provide notices when legally required.</li>
+        <li><strong>Your account.</strong> Your WSU email, display name, and the date you accepted these terms and confirmed your age. We use them to sign you in, check eligibility and keep a record of what you agreed to.</li>
+        <li><strong>Your optional profile.</strong> Your photo, bio, major and school year help other students know who they are meeting. You can leave them blank.</li>
+        <li><strong>What you post and send.</strong> Listings, photos, wanted posts, messages, offers, ratings, reports and blocks run the marketplace and help keep it safe. We remove location and camera details from uploaded photos.</li>
+        <li><strong>What you save.</strong> Favorites, saved searches, notifications and alert settings.</li>
+        <li><strong>Usage records.</strong> Page visits, listing views, sign-ins, completed exchanges and searches that found nothing, linked to your account when you are signed in. We use them to find problems and improve the marketplace.</li>
+        <li><strong>Security records.</strong> Sign-in sessions, scrambled counters that limit repeated attempts, and technical logs. Our hosting providers may log IP addresses.</li>
       </ul>
+      <p>We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or use third-party trackers. ZZU Thrift has no AI features, and we don't use your content to train AI models.</p>
+
+      <h3>Cookies and storage on your device</h3>
+      <p>One essential cookie keeps you signed in for up to 30 days. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.</p>
+
+      <h3>Who can see it</h3>
+      <ul>
+        <li><strong>Other people.</strong> Your name, listings, ratings and completed-sale count are public. You choose whether your photo, bio, major and school year are public, visible to signed-in WSU email holders, or hidden. Other users don't see your email. Anyone with a photo's link can open it.</li>
+        <li><strong>Messages and offers.</strong> The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.</li>
+        <li><strong>Service providers.</strong> Our hosting, database, image storage and email providers process information to run the service.</li>
+        <li><strong>Legal and safety needs.</strong> We may disclose information when the law requires it or to address safety, fraud or security incidents.</li>
+      </ul>
+
+      <h3>How long we keep it</h3>
+      <ul>
+        <li>Deleted listings can be restored for 7 days. After that we erase their photos. We keep the listing's text for related conversations and ratings until you delete your account.</li>
+        <li>Messages are deleted after 1 year. Safety reports are deleted after 1 year once they are resolved. We keep an open report, and any message it is about, until the review ends.</li>
+        <li>Usage records are deleted after 90 days.</li>
+        <li>Sign-in sessions end after 30 days, and expired ones are deleted. Attempt counters are deleted after 14 days without use.</li>
+        <li>Sign-ups that never confirm their email are deleted after 7 days.</li>
+        <li>Other account data stays until you delete it or your account. Backup copies can remain for a limited time.</li>
+      </ul>
+
+      <h3>Your choices</h3>
+      <ul>
+        <li><strong>Get a copy.</strong> Choose <strong>Download my data</strong> on <Link to="/profile">your profile</Link>.</li>
+        <li><strong>Correct it.</strong> Edit your profile and listings at any time. Email support about anything you can't change yourself.</li>
+        <li><strong>Delete your account.</strong> Choose <strong>Delete my account</strong> on your profile. We remove your email, profile, listings, photos, wanted posts, saved items and usage records. Messages you sent, offers, and ratings you gave or received stay as part of other people's records under the name “Deleted account”. We also keep moderation records and the terms you accepted. Messages and reports are still deleted after the periods above. If a safety report is open, an operator reviews the request first.</li>
+        <li><strong>Can't sign in?</strong> Email support from your account address. We aim to respond within 30 days and may ask you to prove you control the account. Never send us a sign-in code.</li>
+      </ul>
+      <p>ZZU Thrift is only for people aged 18 or older. If you believe someone younger has an account, tell us and we will review and remove it.</p>
+      <p>The hosted service uses HTTPS and access controls. No service is completely secure. We investigate suspected incidents and notify people when the law requires it.</p>
 
       <h2 id="copyright">Copyright and takedown requests</h2>
       <p>Respect other people's intellectual property. We review copyright complaints, act promptly on valid notices, notify affected users, and may terminate accounts of repeat infringers in appropriate circumstances.</p>

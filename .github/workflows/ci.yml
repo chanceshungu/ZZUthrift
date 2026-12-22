@@ -12,6 +12,13 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -30,6 +37,12 @@ jobs:
         run: uv run --no-sync python -m ruff check app tests preview.py
       - name: Pytest
         run: uv run --no-sync python -m pytest
+      - name: Migrate PostgreSQL and preview cleanup
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost:5432/postgres
+        run: |
+          uv run --no-sync python -m alembic upgrade head
+          uv run --no-sync python -m app.cleanup --dry-run
       - name: Audit locked Python dependencies
         run: |
           uv export --locked --all-extras --no-emit-project --format requirements.txt --quiet -o "$RUNNER_TEMP/zzu-audit.txt"

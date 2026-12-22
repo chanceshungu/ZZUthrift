@@ -1,0 +1,111 @@
+Terms & Privacy
+
+Effective December 22, 2026
+
+Terms of use
+
+ZZU Thrift is a marketplace for Washington State University students to buy, sell, trade, and give away items to each other. By creating an account you agree to the following.
+
+Eligibility. You must be at least 18, be a current WSU student, and control a valid WSU email address. Email verification confirms access to that mailbox. Enrollment, identity, age and trustworthiness are not independently verified. Keep your account secure and report unauthorized access.
+
+Your listings. Only list items you own and may legally sell. Describe their condition accurately, use photos you have permission to share, and remove items that are unavailable or unsafe.
+
+Transactions are between users. ZZU Thrift doesn't process payments, hold funds, or guarantee any item or trade. Inspect items in person before paying, meet in busy public places, and avoid advance payments.
+
+Conduct. No harassment, threats, stalking, discrimination, spam, scams, impersonation or misrepresentation. Ratings must reflect real transactions. We may remove content, restrict access or suspend accounts for violations or safety concerns. Contact support to appeal a moderation decision.
+
+Changes. If these terms or the privacy policy change, we publish a new effective date and ask you to accept the new version the next time you sign in. If you don't agree, you can delete your account.
+
+No warranty. The service is provided as-is. To the fullest extent permitted by law, ZZU Thrift isn't liable for disputes, losses, or damages arising from transactions between users.
+
+Prohibited items and content
+
+These rules apply to listings, wanted posts, offers, messages and uploaded images, including free items and trades.
+
+Firearms, ammunition, explosives, dangerous weapons and weapon components.
+
+Alcohol, tobacco, nicotine products, vapes, cannabis, controlled substances, drug paraphernalia, prescription medications and regulated medical products.
+
+Stolen or counterfeit goods, fake IDs, unauthorized access credentials, financial accounts or personal information.
+
+Recalled, banned or dangerously defective products, hazardous materials and unsafe food. Check the CPSC recall database before listing an item.
+
+Pirated copies, unauthorized digital materials, completed assignments, exam answers and services that facilitate academic dishonesty.
+
+Sexual services, exploitation, intimate content shared without consent, live animals, and anything prohibited by law or applicable WSU policy.
+
+Use the in-app report option or email support if you find prohibited content. Automated text checks may flag some content, and the operating team reviews reports.
+
+Privacy
+
+What we collect and why
+
+Your account. Your WSU email, display name, and the date you accepted these terms and confirmed your age. We use them to sign you in, check eligibility and keep a record of what you agreed to.
+
+Your optional profile. Your photo, bio, major and school year help other students know who they are meeting. You can leave them blank.
+
+What you post and send. Listings, photos, wanted posts, messages, offers, ratings, reports and blocks run the marketplace and help keep it safe. We remove location and camera details from uploaded photos.
+
+What you save. Favorites, saved searches, notifications and alert settings.
+
+Usage records. Page visits, listing views, sign-ins, completed exchanges and searches that found nothing, linked to your account when you are signed in. We use them to find problems and improve the marketplace.
+
+Security records. Sign-in sessions, scrambled counters that limit repeated attempts, and technical logs. Our hosting providers may log IP addresses.
+
+We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or use third-party trackers. ZZU Thrift has no AI features, and we don't use your content to train AI models.
+
+Cookies and storage on your device
+
+One essential cookie keeps you signed in for up to 30 days. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.
+
+Who can see it
+
+Other people. Your name, listings, ratings and completed-sale count are public. You choose whether your photo, bio, major and school year are public, visible to signed-in WSU email holders, or hidden. Other users don't see your email. Anyone with a photo's link can open it.
+
+Messages and offers. The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.
+
+Service providers. Our hosting, database, image storage and email providers process information to run the service.
+
+Legal and safety needs. We may disclose information when the law requires it or to address safety, fraud or security incidents.
+
+How long we keep it
+
+Deleted listings can be restored for 7 days. After that we erase their photos. We keep the listing's text for related conversations and ratings until you delete your account.
+
+Messages are deleted after 1 year. Safety reports are deleted after 1 year once they are resolved. We keep an open report, and any message it is about, until the review ends.
+
+Usage records are deleted after 90 days.
+
+Sign-in sessions end after 30 days, and expired ones are deleted. Attempt counters are deleted after 14 days without use.
+
+Sign-ups that never confirm their email are deleted after 7 days.
+
+Other account data stays until you delete it or your account. Backup copies can remain for a limited time.
+
+Your choices
+
+Get a copy. Choose Download my data on your profile.
+
+Correct it. Edit your profile and listings at any time. Email support about anything you can't change yourself.
+
+Delete your account. Choose Delete my account on your profile. We remove your email, profile, listings, photos, wanted posts, saved items and usage records. Messages you sent, offers, and ratings you gave or received stay as part of other people's records under the name “Deleted account”. We also keep moderation records and the terms you accepted. Messages and reports are still deleted after the periods above. If a safety report is open, an operator reviews the request first.
+
+Can't sign in? Email support from your account address. We aim to respond within 30 days and may ask you to prove you control the account. Never send us a sign-in code.
+
+ZZU Thrift is only for people aged 18 or older. If you believe someone younger has an account, tell us and we will review and remove it.
+
+The hosted service uses HTTPS and access controls. No service is completely secure. We investigate suspected incidents and notify people when the law requires it.
+
+Copyright and takedown requests
+
+Respect other people's intellectual property. We review copyright complaints, act promptly on valid notices, notify affected users, and may terminate accounts of repeat infringers in appropriate circumstances.
+
+Send copyright complaints to chance.shungu@wsu.edu. Include your signature, the copyrighted work, the material and its location, contact information, a good-faith statement that the use is unauthorized, and a statement under penalty of perjury that the notice is accurate and you are authorized to act.
+
+If your content was removed in error, you can send a counter-notice with your signature, identification and former location of the content, a statement under penalty of perjury that removal resulted from mistake or misidentification, your name, address and phone, and consent to the applicable federal court jurisdiction and acceptance of service of process from the complainant or their agent. We will process qualifying counter-notices under 17 U.S.C. § 512. See the U.S. Copyright Office notice and counter-notice resources.
+
+Contact
+
+For legal notices, safety concerns, support, privacy questions or account deletion, email chance.shungu@wsu.edu.
+
+ZZU Thrift is a student-run project and is not an official Washington State University service. Use of university marks requires separate authorization.

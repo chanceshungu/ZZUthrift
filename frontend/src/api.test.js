@@ -92,4 +92,10 @@ describe('API client', () => {
     notify('Saved')
     expect(listener.mock.calls[0][0].detail.message).toBe('Saved')
   })
+
+  it('gives up on a silent server with a message the student can act on', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new DOMException('timed out', 'TimeoutError'))
+    await expect(api('/listings')).rejects.toThrow('took too long')
+    expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
+  })
 })

@@ -6,6 +6,7 @@ Creates three demo Coug accounts and a handful of listings. Log in as any
 of them with the one-time code shown on the development sign-in page.
 """
 
+import os
 from datetime import timedelta
 
 from .database import Base, SessionLocal, engine
@@ -25,6 +26,8 @@ from .models import (
 
 
 def run():
+    if os.getenv("ENVIRONMENT", "development").lower() == "production":
+        raise SystemExit("Refusing to add demo accounts to production")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     if db.query(User).first():

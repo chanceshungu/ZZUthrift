@@ -3,12 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import useFieldErrors from '../components/useFieldErrors'
+import { termsVersion } from '../policy'
 import { track } from '../telemetry'
 
 const demo = import.meta.env.VITE_DEMO === 'true'
 const codeLifetime = 10 * 60 // seconds, matching CODE_TTL_MINUTES on the server
 const resendDelay = 30
-const termsVersion = '2026-12-22'
 const accounts = [
   ['avery.chen@wsu.edu', 'Avery Chen'],
   ['jordan.reyes@wsu.edu', 'Jordan Reyes'],

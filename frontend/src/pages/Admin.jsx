@@ -13,10 +13,11 @@ export default function Admin() {
   const [notice, setNotice] = useState('')
   const [history, setHistory] = useState([])
   const [context, setContext] = useState(null)
+  const [status, setSystem] = useState(null)
 
   const load = () => {
-    Promise.all([api('/admin/reports'), api('/admin/events/summary'), api('/admin/moderation-actions')])
-      .then(([nextReports, nextEvents, nextHistory]) => { setReports(nextReports); setEvents(nextEvents); setHistory(nextHistory) })
+    Promise.all([api('/admin/reports'), api('/admin/events/summary'), api('/admin/moderation-actions'), api('/admin/status')])
+      .then(([nextReports, nextEvents, nextHistory, nextStatus]) => { setSystem(nextStatus); setReports(nextReports); setEvents(nextEvents); setHistory(nextHistory) })
       .catch(err => { setReports([]); setError(err.message) })
   }
 
@@ -56,6 +57,12 @@ export default function Admin() {
   if (!reports) return <div className="container page"><div className="empty">Loading moderation queue…</div></div>
   return <div className="container page">
     <h1 className="page-title">Operations</h1>
+    {status && <p className={status.environment === 'production' ? 'environment live' : 'environment'}>
+      {status.environment === 'production' ? 'LIVE PRODUCTION: actions affect real students.' : `Test system (${status.environment})`}
+    </p>}
+    {status?.cleanup_overdue && <p className="error-msg" role="alert">
+      Daily cleanup has not succeeded in the last 36 hours, so expired data is not being deleted. {status.last_cleanup ? `Last success: ${new Date(status.last_cleanup + 'Z').toLocaleString()}.` : 'It has never succeeded here.'}
+    </p>}
     {error && <div className="error-msg" role="alert">{error}</div>}
     {notice && <div className="success-msg" role="status">{notice}</div>}
     <h2 className="section-label">Marketplace funnel</h2>

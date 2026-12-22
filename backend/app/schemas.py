@@ -44,6 +44,11 @@ class TokenOut(BaseModel):
     user: "UserOut"
 
 
+class DeleteAccountIn(BaseModel):
+    code: str = Field(pattern=r"^\d{6}$")
+    confirm: str = Field(pattern="^DELETE$")
+
+
 class WebSocketTicket(BaseModel):
     ticket: str
     expires_in: int
@@ -172,7 +177,7 @@ class ListingUpdate(BaseModel):
     listing_type: ListingType | None = None
     price: float | None = Field(None, ge=0, le=100000, allow_inf_nan=False)
     status: ListingStatus | None = None
-    image_urls: list[str] | None = None
+    image_urls: list[str] | None = Field(None, max_length=8)
     # When marking sold/traded: which conversation partner got it.
     sold_to_user_id: int | None = None
     condition: ItemCondition | None = None
@@ -209,6 +214,12 @@ class ListingOut(ORM):
     negotiable: bool = False
 
 
+class DeletedListingOut(BaseModel):
+    id: int
+    title: str
+    restore_until: datetime
+
+
 # ---- wanted posts ----
 class WantedIn(BaseModel):
     title: str = Field(min_length=3, max_length=140)
@@ -232,6 +243,7 @@ class WantedOut(ORM):
 # ---- messaging ----
 class MessageIn(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
+    client_id: str | None = Field(None, pattern=r"^[0-9a-f-]{36}$")
 
 
 class MessageOut(ORM):
@@ -255,6 +267,7 @@ class ConversationOut(ORM):
 class StartConversationIn(BaseModel):
     listing_id: int
     body: str = Field(min_length=1, max_length=4000)
+    client_id: str | None = Field(None, pattern=r"^[0-9a-f-]{36}$")
 
 
 class ReportIn(BaseModel):
@@ -283,7 +296,7 @@ class SavedSearchIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     query: str = Field("", max_length=140)
     category: Category | None = None
-    max_price: float | None = Field(None, ge=0)
+    max_price: float | None = Field(None, ge=0, le=100000, allow_inf_nan=False)
 
 
 class SavedSearchOut(ORM):

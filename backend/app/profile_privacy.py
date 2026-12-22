@@ -1,3 +1,10 @@
+def hide_buyer(public_listing, viewer=None):
+    """Only the seller and the buyer may see who bought an item."""
+    if viewer is None or viewer.id not in (public_listing.owner_id, public_listing.sold_to_user_id):
+        public_listing.sold_to_user_id = None
+    return public_listing
+
+
 def apply_profile_privacy(public_user, user, viewer=None):
     """Remove profile fields the current viewer is not allowed to see."""
 

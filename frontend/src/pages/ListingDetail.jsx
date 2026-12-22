@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
+import useRetryId from '../components/useRetryId'
 import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
 import { CATEGORIES, CONDITION_LABEL, ListingCard, Price, STATUS_LABEL, Stars } from '../components/shared'
 import { track } from '../telemetry'
@@ -109,6 +110,7 @@ function Listing({ id }) {
   const [buyers, setBuyers] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const retryId = useRetryId()
 
   useEffect(() => {
     if (loading) return
@@ -219,7 +221,7 @@ function Listing({ id }) {
     event.preventDefault()
     perform(async () => {
       const convo = await api('/conversations', {
-        method: 'POST', body: { listing_id: listing.id, body: msg.trim() },
+        method: 'POST', body: { listing_id: listing.id, body: msg.trim(), client_id: retryId(msg.trim()) },
       })
       track('message', { listing_id: listing.id })
       navigate(`/inbox/${convo.id}`)
@@ -260,7 +262,7 @@ function Listing({ id }) {
   }
 
   function removeListing() {
-    if (!confirm('Remove this listing from the marketplace?')) return
+    if (!confirm('Delete this listing? Open offers on it will end. You can restore the listing from your dashboard for 7 days.')) return
     perform(async () => {
       await api(`/listings/${id}`, { method: 'DELETE' })
       navigate('/')

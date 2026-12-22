@@ -1,13 +1,27 @@
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import func
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+)
+from sqlalchemy import func, inspect
 from sqlalchemy.orm import Session, joinedload
 
-from .. import schemas
+from .. import auth, schemas, ws
 from ..auth import get_current_user, get_optional_user
+from ..cleanup import remove_account_media
 from ..database import get_db
+from ..delete_account import needs_review, self_delete
 from ..models import (
+    AuthSession,
+    Block,
+    ConsentRecord,
     Conversation,
     Favorite,
     Listing,
@@ -15,12 +29,17 @@ from ..models import (
     MediaAsset,
     Message,
     Notification,
+    Offer,
     ProductEvent,
     Rating,
+    Report,
+    ReportStatus,
+    SavedSearch,
     User,
+    WantedPost,
 )
 from ..photos import decode_photo, webp
-from ..profile_privacy import apply_profile_privacy
+from ..profile_privacy import apply_profile_privacy, hide_buyer
 from ..storage import storage
 
 router = APIRouter(tags=["users"])
@@ -123,6 +142,7 @@ def upload_avatar(
     ext = Path(file.filename or "profile.jpg").suffix.lower()
     if ext not in ALLOWED_AVATAR_EXT:
         raise HTTPException(400, "Profile photos must be jpg, png, or webp")
+    auth.enforce_rate_limit(f"upload:{user.id}", 80, 3600, db=db)
     data = file.file.read(MAX_AVATAR_BYTES + 1)
     if len(data) > MAX_AVATAR_BYTES:
         raise HTTPException(400, "Profile photo is too large (5 MB max)")
@@ -134,6 +154,95 @@ def upload_avatar(
     # Do not delete a prior avatar without a verified per-object ownership record.
     # A legacy avatar_url could reference another user's uploaded listing image.
     return user
+
+
+def _rows(query, *hidden: str) -> list[dict]:
+    return [
+        {column.key: getattr(row, column.key) for column in inspect(row).mapper.column_attrs
+         if column.key not in hidden}
+        for row in query
+    ]
+
+
+@router.get("/users/me/export")
+def export_my_data(
+    response: Response, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Everything this account stored or wrote, without other people's private content."""
+    auth.enforce_rate_limit(f"export:{user.id}", 5, 3600, db=db)
+    response.headers["Content-Disposition"] = 'attachment; filename="zzu-thrift-data.json"'
+    mine = {"user_id": user.id}
+    listings = db.query(Listing).filter_by(owner_id=user.id)
+    return {
+        "account": _rows([user], "login_code_hash", "login_code_expires", "login_code_attempts")[0],
+        "consents": _rows(db.query(ConsentRecord).filter_by(**mine)),
+        "sessions": _rows(db.query(AuthSession).filter_by(**mine), "refresh_token_hash"),
+        "listings": _rows(listings, "ai_meta"),
+        "photos": _rows(db.query(MediaAsset).filter_by(owner_id=user.id)),
+        "messages_sent": _rows(db.query(Message).filter_by(sender_id=user.id), "client_id"),
+        "offers": _rows(db.query(Offer).filter((Offer.buyer_id == user.id) | (Offer.seller_id == user.id))),
+        "ratings_written": _rows(db.query(Rating).filter_by(rater_id=user.id)),
+        "ratings_received": _rows(db.query(Rating).filter_by(ratee_id=user.id), "rater_id"),
+        "favorites": _rows(db.query(Favorite).filter_by(**mine)),
+        "wanted_posts": _rows(db.query(WantedPost).filter_by(**mine)),
+        "saved_searches": _rows(db.query(SavedSearch).filter_by(**mine)),
+        "notifications": _rows(db.query(Notification).filter_by(**mine)),
+        "blocked_users": _rows(db.query(Block).filter_by(blocker_id=user.id)),
+        "reports_filed": _rows(db.query(Report).filter_by(reporter_id=user.id)),
+        "usage_events": _rows(db.query(ProductEvent).filter_by(**mine)),
+    }
+
+
+@router.post("/users/me/delete-code")
+def request_deletion_code(
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    auth.enforce_rate_limit(f"delete-code:{user.id}", 4, 600, db=db)
+    code = auth.issue_login_code(user, "delete:")
+    db.commit()
+    background_tasks.add_task(auth.send_deletion_email, user.email, code)
+    return {"ok": True, **({"debug_code": code} if auth.DEBUG else {})}
+
+
+@router.post("/users/me/delete")
+def delete_my_account(
+    data: schemas.DeleteAccountIn,
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    auth.enforce_trusted_origin(request)
+    auth.enforce_rate_limit(f"delete:{user.id}", 8, 600, db=db)
+    user = db.query(User).filter_by(id=user.id).populate_existing().with_for_update().one()
+    if not auth.check_login_code(user, data.code, "delete:"):
+        auth.count_failed_code(user, db)
+        raise HTTPException(400, "That code is wrong or expired. Request a new one.")
+    user.login_code_hash = None
+    user.login_code_expires = None
+    if user.is_admin:
+        db.commit()
+        raise HTTPException(409, "Remove operations access before deleting this account.")
+    if needs_review(db, user):
+        # Use the operators' existing queue. The request itself then holds the account until resolved.
+        request_reason = "account deletion request"
+        if not db.query(Report.id).filter(
+            Report.reporter_id == user.id, Report.reason == request_reason,
+            Report.status != ReportStatus.resolved,
+        ).first():
+            db.add(Report(reporter_id=user.id, target_type="user", target_id=user.id, reason=request_reason))
+        db.commit()
+        return {"deleted": False}
+    sessions = [row.id for row in db.query(AuthSession.id).filter_by(user_id=user.id, revoked=False)]
+    self_delete(db, user)
+    for session_id in sessions:
+        background_tasks.add_task(ws.manager.close_session, user.id, session_id)
+    background_tasks.add_task(remove_account_media, user.id)
+    auth.clear_refresh_cookie(response, request)
+    return {"deleted": True}
 
 
 @router.get("/users/{user_id}/ratings", response_model=list[schemas.RatingOut])
@@ -225,7 +334,7 @@ def my_favorites(db: Session = Depends(get_db), user: User = Depends(get_current
     for lid in ids:
         listing = by_id.get(lid)
         if listing:
-            item = schemas.ListingOut.model_validate(listing)
+            item = hide_buyer(schemas.ListingOut.model_validate(listing), user)
             item.owner = _public(listing.owner, db, user)
             item.is_favorited = True
             out.append(item)

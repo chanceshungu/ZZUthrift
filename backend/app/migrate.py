@@ -49,6 +49,8 @@ ALTERS = [
     "ALTER TABLE ratings ADD COLUMN reliability INTEGER",
     "ALTER TABLE offers ADD COLUMN expires_at DATETIME",
     "CREATE INDEX IF NOT EXISTS ix_offers_expires_at ON offers (expires_at)",
+    "ALTER TABLE messages ADD COLUMN client_id VARCHAR(36)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_messages_sender_client ON messages (sender_id, client_id)",
 ]
 
 

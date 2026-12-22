@@ -1,6 +1,7 @@
-"""Process a verified deletion request after checking for legal or safety holds."""
+"""Delete an account, on request in the app or by an operator after a hold review."""
 
 import argparse
+import os
 import secrets
 
 from sqlalchemy.orm import Session
@@ -11,11 +12,14 @@ from .models import (
     Favorite,
     Listing,
     ListingStatus,
+    Message,
     ModerationAction,
     Notification,
     Offer,
     OfferStatus,
     ProductEvent,
+    Report,
+    ReportStatus,
     SavedSearch,
     User,
     WantedPost,
@@ -29,6 +33,29 @@ def anonymize(db: Session, user: User, admin: User, case: str) -> None:
         raise ValueError("An active administrator must process a non-admin account")
     if not case.strip():
         raise ValueError("A verified deletion case reference is required")
+    _anonymize(db, user, admin, "anonymize", case)
+
+
+def self_delete(db: Session, user: User) -> None:
+    """Delete an account whose owner just confirmed a code sent to their mailbox."""
+    if user.is_admin:
+        raise ValueError("Remove operations access before deleting this account")
+    _anonymize(db, user, user, "self_delete", "Confirmed in the app with an emailed code")
+
+
+def needs_review(db: Session, user: User) -> bool:
+    """Whether an unresolved report concerns this account, its listings or its messages."""
+    listings = db.query(Listing.id).filter_by(owner_id=user.id)
+    messages = db.query(Message.id).filter_by(sender_id=user.id)
+    return db.query(Report.id).filter(
+        Report.status != ReportStatus.resolved,
+        ((Report.target_type == "user") & (Report.target_id == user.id))
+        | ((Report.target_type == "listing") & Report.target_id.in_(listings))
+        | ((Report.target_type == "message") & Report.target_id.in_(messages)),
+    ).first() is not None
+
+
+def _anonymize(db: Session, user: User, actor: User, action: str, reason: str) -> None:
     if user.anonymized_at:
         return
     now = utcnow()
@@ -69,7 +96,7 @@ def anonymize(db: Session, user: User, admin: User, case: str) -> None:
         (Offer.buyer_id == user.id) | (Offer.seller_id == user.id),
         Offer.status.in_([OfferStatus.pending, OfferStatus.accepted]),
     ).update({Offer.status: OfferStatus.expired}, synchronize_session=False)
-    db.add(ModerationAction(admin_id=admin.id, action="anonymize", target_id=user.id, reason=case))
+    db.add(ModerationAction(admin_id=actor.id, action=action, target_id=user.id, reason=reason))
     db.commit()
 
 
@@ -86,7 +113,11 @@ def main() -> None:
         if not user or not admin:
             raise SystemExit("Account or administrator not found")
         if not args.confirm:
-            print(f"Dry run: account {user.id}; add --confirm after case review")
+            listings = db.query(Listing).filter_by(owner_id=user.id).count()
+            print(f"Dry run in {os.getenv('ENVIRONMENT', 'development').upper()}: account {user.id}, "
+                  f"joined {user.created_at:%Y-%m-%d}, {listings} listing(s), "
+                  f"open reports: {'yes' if needs_review(db, user) else 'no'}. "
+                  "Add --confirm after case review. This cannot be undone.")
             return
         anonymize(db, user, admin, args.case)
         print(f"Account {user.id} de-identified. Run media cleanup and verify retained records.")

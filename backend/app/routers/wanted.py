@@ -12,11 +12,11 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
-from ..auth import get_current_user, get_optional_user
+from ..auth import enforce_rate_limit, get_current_user, get_optional_user
 from ..database import get_db
 from ..models import Listing, ListingStatus, Rating, User, WantedPost
 from ..moderation import ensure_allowed_text
-from ..profile_privacy import apply_profile_privacy
+from ..profile_privacy import apply_profile_privacy, hide_buyer
 from ..search import search
 
 router = APIRouter(prefix="/wanted", tags=["wanted"])
@@ -57,7 +57,9 @@ def _out(
     found = _matches(post, db)
     out.match_count = len(found)
     if with_matches:
-        out.matches = [schemas.ListingOut.model_validate(listing) for listing in found]
+        out.matches = [
+            hide_buyer(schemas.ListingOut.model_validate(listing), viewer) for listing in found
+        ]
     return out
 
 
@@ -103,6 +105,7 @@ def get_post(
 def create_post(
     data: schemas.WantedIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
+    enforce_rate_limit(f"wanted:{user.id}", 20, 3600, db=db)
     ensure_allowed_text(data.title, data.description)
     post = WantedPost(
         user_id=user.id, title=data.title, description=data.description, category=data.category

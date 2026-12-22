@@ -1,10 +1,9 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
-from sqlalchemy import case
 from sqlalchemy.orm import Session
 
 from .. import auth, schemas, ws
 from ..database import get_db
-from ..models import AuthSession, User, utcnow
+from ..models import AuthSession, ConsentRecord, User, utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -17,7 +16,7 @@ def request_code(
     db: Session = Depends(get_db),
 ):
     email = data.email.strip().lower()
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = auth.client_ip(request)
     auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600, db=db)
     auth.enforce_rate_limit(f"otp-email:{email}", 4, 600, db=db)
     if not auth.is_wsu_email(email):
@@ -56,31 +55,13 @@ def verify(
     db: Session = Depends(get_db),
 ):
     email = data.email.strip().lower()
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = auth.client_ip(request)
     auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600, db=db)
     auth.enforce_rate_limit(f"verify-email:{email}", 8, 600, db=db)
     user = db.query(User).filter(User.email == email).first()
     if not user or not auth.check_login_code(user, data.code.strip()):
-        if user and user.login_code_hash:
-            # Count failed OTP attempts atomically, even under concurrent requests.
-            next_attempt = User.login_code_attempts + 1
-            locked_out = next_attempt >= auth.MAX_CODE_ATTEMPTS
-            db.query(User).filter(
-                User.id == user.id,
-                User.login_code_hash == user.login_code_hash,
-            ).update(
-                {
-                    User.login_code_attempts: next_attempt,
-                    User.login_code_hash: case(
-                        (locked_out, None), else_=User.login_code_hash
-                    ),
-                    User.login_code_expires: case(
-                        (locked_out, None), else_=User.login_code_expires
-                    ),
-                },
-                synchronize_session=False,
-            )
-            db.commit()
+        if user:
+            auth.count_failed_code(user, db)
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
     if user.suspended_at or user.anonymized_at:
         raise HTTPException(403, "This account is unavailable. Contact support.")
@@ -90,7 +71,8 @@ def verify(
         User.login_code_attempts: 0,
         User.email_verified_at: utcnow(),
     }
-    if not auth.eligible(user):
+    newly_accepted = not auth.eligible(user)
+    if newly_accepted:
         if data.terms_version != auth.TERMS_VERSION or not data.age_confirmed:
             raise HTTPException(403, "Confirm you are 18 or older and accept the current terms to continue.")
         changes.update({
@@ -114,6 +96,8 @@ def verify(
     if consumed != 1:
         db.rollback()
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
+    if newly_accepted:
+        db.add(ConsentRecord(user_id=user.id, version=auth.TERMS_VERSION, method="checkbox_and_email_code"))
     token, refresh_token = auth.create_session(user, db)
     db.commit()
     auth.set_refresh_cookie(response, refresh_token, request)
@@ -160,7 +144,25 @@ def logout(
         session.revoked = True
         db.commit()
         background_tasks.add_task(ws.manager.close_session, grant.user_id, grant.session_id)
-    response.delete_cookie("zzu_refresh", path=request.scope.get("root_path", "").rstrip("/") + "/auth")
+    auth.clear_refresh_cookie(response, request)
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(
+    request: Request,
+    response: Response,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    user: User = Depends(auth.get_current_user),
+):
+    """End every session, for a lost phone or a shared computer left signed in."""
+    auth.enforce_trusted_origin(request)
+    ids = [row.id for row in db.query(AuthSession.id).filter_by(user_id=user.id, revoked=False)]
+    db.query(AuthSession).filter_by(user_id=user.id).update({AuthSession.revoked: True}, synchronize_session=False)
+    db.commit()
+    for session_id in ids:
+        background_tasks.add_task(ws.manager.close_session, user.id, session_id)
+    auth.clear_refresh_cookie(response, request)
 
 
 @router.get("/me", response_model=schemas.UserOut)

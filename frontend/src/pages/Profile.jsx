@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
 import { EmptyState, ListingCard, Stars } from '../components/shared'
+import AccountPrivacy from '../components/AccountPrivacy'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
 import useFieldErrors from '../components/useFieldErrors'
@@ -315,7 +316,7 @@ export default function Profile() {
         <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
         {completion < 100 && <button className="btn btn-ghost" onClick={startEditing}>Continue profile</button>}
       </section>}
-      {isMe && <p className="hint"><a href="mailto:chance.shungu@wsu.edu?subject=ZZU%20Thrift%20account%20deletion">Request account deletion</a></p>}
+      {isMe && !editing && <AccountPrivacy />}
 
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
       {listings.length === 0 ? (

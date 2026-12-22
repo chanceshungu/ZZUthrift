@@ -7,7 +7,7 @@ from ..auth import enforce_rate_limit, get_current_user
 from ..database import get_db
 from ..models import Block, Conversation, Listing, ListingStatus, Message, Notification, User
 from ..moderation import ensure_allowed_text
-from ..profile_privacy import apply_profile_privacy
+from ..profile_privacy import apply_profile_privacy, hide_buyer
 from ..ws import manager
 
 router = APIRouter(prefix="/conversations", tags=["messaging"])
@@ -52,6 +52,13 @@ def _push_message(recipient_id: int, msg: Message, db: Session):
     )
 
 
+def _already_sent(db: Session, user: User, client_id: str | None) -> Message | None:
+    """Find the first copy of a message the browser is retrying."""
+    if not client_id:
+        return None
+    return db.query(Message).filter_by(sender_id=user.id, client_id=client_id).first()
+
+
 def _conversation_out(
     c: Conversation,
     viewer: User,
@@ -65,7 +72,7 @@ def _conversation_out(
         unread = sum(1 for m in c.messages if not m.read and m.sender_id != viewer.id)
     return schemas.ConversationOut(
         id=c.id,
-        listing=schemas.ListingOut.model_validate(c.listing),
+        listing=hide_buyer(schemas.ListingOut.model_validate(c.listing), viewer),
         buyer=apply_profile_privacy(
             schemas.UserPublic.model_validate(db.get(User, c.buyer_id)),
             db.get(User, c.buyer_id),
@@ -159,13 +166,16 @@ def start_conversation(
         raise HTTPException(403, "You cannot interact with this seller")
     if db.get(User, listing.owner_id).suspended_at:
         raise HTTPException(403, "This account is unavailable")
+    sent = _already_sent(db, user, data.client_id)
+    if sent:
+        return _conversation_out(sent.conversation, user, db)
 
     convo = db.query(Conversation).filter_by(listing_id=listing.id, buyer_id=user.id).first()
     if not convo:
         convo = Conversation(listing_id=listing.id, buyer_id=user.id, seller_id=listing.owner_id)
         db.add(convo)
         db.flush()
-    msg = Message(conversation_id=convo.id, sender_id=user.id, body=data.body)
+    msg = Message(conversation_id=convo.id, sender_id=user.id, body=data.body, client_id=data.client_id)
     db.add(msg)
     recipient = db.get(User, listing.owner_id)
     if recipient.notify_messages:
@@ -259,7 +269,12 @@ def send_message(
         raise HTTPException(403, "Messaging is unavailable for this conversation")
     if db.get(User, other_id).suspended_at:
         raise HTTPException(403, "Messaging is unavailable for this conversation")
-    msg = Message(conversation_id=convo_id, sender_id=user.id, body=data.body)
+    sent = _already_sent(db, user, data.client_id)
+    if sent:
+        if sent.conversation_id != convo_id:
+            raise HTTPException(409, "This message was already sent")
+        return sent
+    msg = Message(conversation_id=convo_id, sender_id=user.id, body=data.body, client_id=data.client_id)
     db.add(msg)
     recipient = db.get(User, other_id)
     if recipient.notify_messages:

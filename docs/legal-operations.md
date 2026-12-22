@@ -5,8 +5,8 @@ The initial contact is `chance.shungu@wsu.edu`. The operator should monitor this
 ## Registration and release
 
 - Accept only eligible adults with WSU email access. A verified email badge establishes mailbox access at verification time. The user self-attests to age and student status.
-- The current terms version is `2026-12-22`. The server records the version and timestamps after successful OTP verification. Existing sessions require a fresh sign-in. Update `app/auth.py`, `Login.jsx` and `Legal.jsx` together for future revisions and retain a copy of every accepted policy version.
-- Run Alembic upgrade `20261222_0008` after backing up the database. Grant administrator access only to the operator accounts that need it using `python -m app.admin <email>`.
+- The current terms version is `2026-12-22`. The server adds a row to `consent_records` after each acceptance and never overwrites earlier rows. Existing sessions require a fresh sign-in. To publish a revision, edit `Legal.jsx`, then change `TERMS_VERSION` in `backend/app/auth.py` and `termsVersion` in `frontend/src/policy.js`. The tests write the new text to `docs/policies/`. Never edit an archived file after launch.
+- Run Alembic upgrade `20261222_0009` after backing up the database. Grant administrator access only to the operator accounts that need it using `python -m app.admin <email>`.
 - Review the terms and policies with a Washington attorney, confirm contact coverage, review WSU branding permission and complete the DMCA designation below before public launch.
 
 ## Moderation
@@ -19,13 +19,17 @@ The initial contact is `chance.shungu@wsu.edu`. The operator should monitor this
 
 ## Account deletion and retention
 
+Students delete their own account from their profile with an emailed code. The app records `self_delete` in `moderation_actions`. If an unresolved report concerns the account, the app files an **account deletion request** in the moderation queue instead. Review the reports, resolve them and the request, then ask the student to delete the account again. Students can also download their data from their profile.
+
+Use the steps below for people who cannot sign in, or when you must process a request yourself.
+
 1. Receive requests through the support mailbox, confirm receipt and aim to respond within 30 days. Verify control of the account using a reply/challenge sent to the registered email or an authenticated request. Never ask for a sign-in code or password. Record the verification and case reference securely.
 2. Check unresolved reports, legal holds, transaction disputes and other legitimate reasons to retain information. Determine what must be retained and for how long with counsel as needed. Explain any applicable limitations to the requester.
 3. With production access, preview the intended account operation from `backend/` using `python -m app.delete_account USER_ID --admin-id ADMIN_ID --case CASE_ID`. Use actual numeric IDs and a non-sensitive case identifier. Confirm the correct user and the completed hold review before adding `--confirm`. Schedule the operation during maintenance or restart the service immediately afterward to end live connections. The command de-identifies the account, revokes sessions, removes preferences, wanted posts and profile information, hides and redacts listings, and expires outstanding offers; it retains necessary shared history and audit references. Anonymization is irreversible.
 4. Run `python -m app.cleanup`, verify that the account cannot sign in, and inspect storage for any legacy images or avatars without ownership records. Remove confirmed account-owned objects after checking other references. Scrub unnecessary personal information from retained shared records where permitted and document the remaining data and justification. Respect legal holds and verify backup expiration with the hosting provider. If a backup is restored, reapply deletion and moderation decisions before reopening service.
 5. Tell the requester what was removed, what was retained and why, and how to follow up. Do not re-create their account without renewed consent.
 
-Run the cleanup job daily. It removes expired authentication sessions, 14-day-unused rate limits, product events older than 90 days, and unreferenced uploads older than one day; media associated with removed listings can be cleaned as soon as it has no remaining references. Set short access-log and backup retention appropriate to the provider. Review inactive accounts, transaction and message history, moderation cases and consent records periodically; remove or de-identify information no longer required, subject to any legal holds. Document retention decisions, provider limits and backup expiry in the operator records.
+The hosted app runs cleanup daily (`AUTO_CLEANUP=true`). It removes messages and resolved reports older than one year, but keeps an unresolved report and the message it concerns. To hold a message as evidence, keep its report open. It also removes expired authentication sessions, 14-day-unused rate limits, product events older than 90 days, and unreferenced uploads older than one day; media associated with removed listings can be cleaned as soon as it has no remaining references. Set short access-log and backup retention appropriate to the provider. Review inactive accounts, transaction and message history, moderation cases and consent records periodically; remove or de-identify information no longer required, subject to any legal holds. Document retention decisions, provider limits and backup expiry in the operator records.
 
 ## Copyright and designated agent
 

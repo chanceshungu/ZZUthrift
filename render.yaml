@@ -15,6 +15,13 @@ services:
         value: "false"
       - key: AUTO_CREATE_SCHEMA
         value: "false"
+      # Apply the privacy policy's retention periods once a day.
+      - key: AUTO_CLEANUP
+        value: "true"
+      # Without this, every visitor shares the proxy's address and one rate limit.
+      # Verify it as docs/hosting.md describes before inviting students.
+      - key: CLIENT_IP_HEADER
+        value: CF-Connecting-IP
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL

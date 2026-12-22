@@ -1,5 +1,6 @@
 """Single-service production entry point. The private demo has a separate launcher."""
 
+import logging
 import os
 
 import uvicorn
@@ -21,6 +22,8 @@ def main():
     site = build_site()
     # Free instances have no separate pre-deploy step. Run one instance only.
     command.upgrade(Config("alembic.ini"), "head")
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s", force=True)
+    logging.getLogger("app").setLevel(logging.INFO)
     uvicorn.run(site, host="0.0.0.0", port=int(os.getenv("PORT", "10000")), access_log=False)
 
 

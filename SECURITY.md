@@ -53,7 +53,8 @@ provider's secret manager. Only public build settings belong in Vite.
 - Use a private PostgreSQL `DATABASE_URL` with TLS. Back up the database
   before migrations. The combined container runs `alembic upgrade head` on
   startup. Run it separately before launching a standalone API. The existing
-  head is `20261222_0008`, which records account consent and moderation actions.
+  head is `20261222_0009`, which adds consent history, job history and message
+  retry IDs.
 - Use `STORAGE_BACKEND=s3`, `S3_BUCKET`, an HTTPS `S3_PUBLIC_BASE_URL` and
   scoped credentials. Verify read access to listing variants and deletion of
   every size. Keep writes private.
@@ -72,13 +73,25 @@ provider's secret manager. Only public build settings belong in Vite.
 ## Rate limits and cleanup
 
 SQL-backed atomic rate limits use HMAC digests of email addresses and IPs.
-Trust forwarded client addresses only from known proxies. Verify that separate
+Behind a proxy, set `CLIENT_IP_HEADER` to a header that the proxy always
+overwrites. Without it, all visitors share one IP quota and sign-in stops for
+everyone after 10 code requests in 10 minutes. Verify that separate
 clients have separate quotas. Configure provider quotas and admin MFA.
 
-Run `python -m app.cleanup` daily with the backend environment. Browse queries
-exclude expired listings immediately. Cleanup archives those listings,
-removes unattached uploads older than one day and clears rate limits unused
-for 14 days. Monitor job failures and verify backup restores.
+With `AUTO_CLEANUP=true` the app runs cleanup once a day while it is awake. Or
+schedule `python -m app.cleanup` yourself. Preview the counts with `--dry-run`.
+Cleanup applies the periods in the privacy policy: it archives expired listings,
+erases photos of listings deleted more than 7 days ago, removes unattached
+uploads after one day, messages and resolved reports after one year, usage events after 90 days, unconfirmed sign-ups after
+7 days, expired sessions, and rate limits unused for 14 days. Operations shows a
+warning when cleanup has not succeeded for 36 hours.
+
+## Logs and errors
+
+Each API response carries an `X-Request-ID`. The app logs that ID with the method,
+route pattern, status and duration. It never logs real paths, queries, bodies,
+addresses or codes. A failed request shows its ID to the student as a reference.
+Search the host's logs for it.
 
 ## Operator-only verification for all 20 original audit items
 

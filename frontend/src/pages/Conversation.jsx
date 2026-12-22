@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import useRetryId from '../components/useRetryId'
 import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
@@ -41,6 +42,7 @@ function Thread({ id }) {
   const [meetupSpot, setMeetupSpot] = useState(MEETUP_SPOTS[0])
   const [counter, setCounter] = useState(null)
   const [offerBusy, setOfferBusy] = useState(null)
+  const retryId = useRetryId()
   const endRef = useRef()
   const typingTimer = useRef()
 
@@ -102,7 +104,8 @@ function Thread({ id }) {
     if (sending || !draft.trim()) return
     setSending(true); setError('')
     try {
-      const message = await api(`/conversations/${id}/messages`, { method: 'POST', body: { body: draft.trim() } })
+      const message = await api(`/conversations/${id}/messages`, { method: 'POST', body: { body: draft.trim(), client_id: retryId(draft.trim()) } })
+      retryId.done()
       setMessages(current => mergeMessages(current, [message]))
       setDraft(current => current === draft ? '' : current)
       sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false })

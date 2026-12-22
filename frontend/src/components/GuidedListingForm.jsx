@@ -7,7 +7,6 @@ import useFieldErrors, { validateItem } from './useFieldErrors'
 import { useAuth } from '../auth'
 
 const STEPS = ['Item', 'Details', 'Photos', 'Preview']
-const PRICE_GUIDE = { clothes: '$12 to $35', textbooks: '$20 to $60', tech: '$40 to $150', dorm: '$15 to $75', other: '$10 to $50' }
 const EMPTY_FORM = {
   title: '', description: '', category: 'clothes', listing_type: 'sell', price: '',
   condition: '', size: '', course_code: '', isbn: '', brand: '', pickup_area: '', negotiable: false,
@@ -189,8 +188,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         <div className="field-grid"><div className="field"><label htmlFor="gl-cat">Category</label><SelectMenu id="gl-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} /></div>
           <div className="field"><label htmlFor="gl-type">Listing type</label><SelectMenu id="gl-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => { errors.clear(); setForm(current => ({ ...current, listing_type: value })) }} options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} /></div></div>
         {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" required type="number" min="0" max="100000" step=".01" inputMode="decimal" value={form.price} onChange={set('price')} placeholder="0.00" {...errors.props('gl-price')} />
-          {errors.message('gl-price')}
-          {PRICE_GUIDE[form.category] && <p className="hint">Typical campus prices range from {PRICE_GUIDE[form.category]}.</p>}</div>
+          {errors.message('gl-price')}</div>
           <label className="check-field"><input type="checkbox" checked={form.negotiable} onChange={event => setForm(value => ({ ...value, negotiable: event.target.checked }))} />Open to offers</label></div>}
       </section>}
 

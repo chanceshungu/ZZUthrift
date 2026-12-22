@@ -398,6 +398,7 @@ function Footer() {
             <Link to="/legal#privacy">Privacy</Link>
             <Link to="/legal#items">Prohibited items</Link>
             <Link to="/legal#copyright">Copyright notices</Link>
+            <a href="/licenses.txt">Open-source licenses</a>
           </div>
         </nav>
         <div className="footer-note">
@@ -417,7 +418,7 @@ class ErrorBoundary extends Component {
   static getDerivedStateFromError() { return { failed: true } }
   render() {
     if (this.state.failed) return <div className="container page"><div className="empty">
-      <div className="big">Something went wrong</div><p>Your data is safe. Reload the page to try again.</p>
+      <div className="big">Something went wrong</div><p>Reload the page to try again.</p>
       <button className="btn btn-crimson" onClick={() => window.location.reload()}>Reload</button>
     </div></div>
     return this.props.children

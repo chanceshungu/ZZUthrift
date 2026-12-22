@@ -7,7 +7,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
-from ..auth import get_current_user, get_optional_user, send_notification_email
+from ..auth import enforce_rate_limit, get_current_user, get_optional_user, send_notification_email
+from ..cleanup import RESTORE_DAYS
 from ..database import get_db
 from ..models import (
     Block,
@@ -21,7 +22,10 @@ from ..models import (
     ListingType,
     MediaAsset,
     Message,
+    ModerationAction,
     Notification,
+    Offer,
+    OfferStatus,
     Rating,
     SavedSearch,
     User,
@@ -30,7 +34,7 @@ from ..models import (
 )
 from ..moderation import ensure_allowed_text
 from ..photos import decode_photo
-from ..profile_privacy import apply_profile_privacy
+from ..profile_privacy import apply_profile_privacy, hide_buyer
 from ..search import search
 from ..storage import storage
 
@@ -116,7 +120,7 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
         }
     result = []
     for listing in listings:
-        out = schemas.ListingOut.model_validate(listing)
+        out = hide_buyer(schemas.ListingOut.model_validate(listing), viewer)
         if listing.expired:
             out.status = ListingStatus.archived
         if listing.owner:
@@ -131,6 +135,26 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
         out.favorite_count = favorite_counts.get(listing.id, 0)
         result.append(out)
     return result
+
+
+def close_offers(db: Session, listing: Listing) -> None:
+    """End offers that can no longer be completed. Keep the confirmed buyer's own offer."""
+    query = db.query(Offer).filter(
+        Offer.listing_id == listing.id, Offer.status.in_([OfferStatus.pending, OfferStatus.accepted])
+    )
+    if listing.deleted_at is None and listing.sold_to_user_id is not None:
+        query = query.filter(Offer.buyer_id != listing.sold_to_user_id)
+    query.update({Offer.status: OfferStatus.expired}, synchronize_session=False)
+
+
+def _restorable(db: Session, user: User):
+    """The owner's recent deletions, without anything a moderator removed."""
+    removed = db.query(ModerationAction.target_id).filter_by(action="remove_listing")
+    return db.query(Listing).filter(
+        Listing.owner_id == user.id,
+        Listing.deleted_at > utcnow() - timedelta(days=RESTORE_DAYS),
+        ~Listing.id.in_(removed),
+    )
 
 
 def _notify_matches(listing: Listing, db: Session) -> list[str]:
@@ -206,8 +230,8 @@ def browse(
     course_code: str | None = None,
     brand: str | None = None,
     pickup_area: str | None = None,
-    limit: int = Query(60, le=100),
-    offset: int = 0,
+    limit: int = Query(60, ge=1, le=100),
+    offset: int = Query(0, ge=0, le=100_000),
     db: Session = Depends(get_db),
     viewer: User | None = Depends(get_optional_user),
 ):
@@ -264,6 +288,16 @@ def my_listings(db: Session = Depends(get_db), user: User = Depends(get_current_
     return _decorate_many(items, db, user)
 
 
+@router.get("/deleted", response_model=list[schemas.DeletedListingOut])
+def deleted_listings(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return [
+        schemas.DeletedListingOut(
+            id=item.id, title=item.title, restore_until=item.deleted_at + timedelta(days=RESTORE_DAYS)
+        )
+        for item in _restorable(db, user).order_by(Listing.deleted_at.desc()).limit(100)
+    ]
+
+
 @router.get("/{listing_id}", response_model=schemas.ListingOut)
 def get_listing(
     listing_id: int, db: Session = Depends(get_db), viewer: User | None = Depends(get_optional_user)
@@ -286,6 +320,7 @@ def create_listing(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    enforce_rate_limit(f"listing:{user.id}", 30, 3600, db=db)
     ensure_allowed_text(data.title, data.description, data.brand, data.pickup_area, data.size)
     duplicate = (
         db.query(Listing)
@@ -389,6 +424,8 @@ def update_listing(
         # Relisting clears the buyer link and refreshes expiry.
         listing.sold_to_user_id = None
         listing.expires_at = utcnow() + timedelta(days=EXPIRY_DAYS)
+    elif data.status in (ListingStatus.sold, ListingStatus.traded):
+        close_offers(db, listing)
     if data.price is not None and listing.price < old_price:
         for (user_id,) in db.query(Favorite.user_id).filter_by(listing_id=listing.id).all():
             db.add(
@@ -464,9 +501,23 @@ def delete_listing(
         raise HTTPException(404, "Listing not found")
     if listing.owner_id != user.id:
         raise HTTPException(403, "You can only delete your own listings")
-    listing.deleted_at = utcnow()
-    listing.status = ListingStatus.archived
+    if listing.deleted_at is None:  # A repeated request must not extend the restore period.
+        listing.deleted_at = utcnow()
+        close_offers(db, listing)
+        db.commit()
+
+
+@router.post("/{listing_id}/restore", response_model=schemas.ListingOut)
+def restore_listing(
+    listing_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    listing = _restorable(db, user).filter(Listing.id == listing_id).with_for_update().first()
+    if not listing:
+        raise HTTPException(404, "This listing can no longer be restored")
+    listing.deleted_at = None
     db.commit()
+    db.refresh(listing)
+    return _decorate(listing, db, user)
 
 
 @router.post("/upload", response_model=schemas.UploadedImage)
@@ -475,6 +526,7 @@ def upload_image(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    enforce_rate_limit(f"upload:{user.id}", 80, 3600, db=db)
     ext = Path(file.filename or "img.jpg").suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(400, "Images only (jpg, png, webp)")

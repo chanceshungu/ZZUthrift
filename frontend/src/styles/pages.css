@@ -712,6 +712,7 @@
 .rating-row:first-child { border-top: none; }
 .legal { max-width: 720px; }
 .legal h2 { font-size: 1.375rem; letter-spacing: -0.02em; margin: var(--space-9) 0 10px; }
+.legal h3 { font-size: 1.0625rem; margin: var(--space-6) 0 var(--space-2); }
 .legal p, .legal li { color: var(--gray); font-size: .9375rem; line-height: 1.65; }
 .legal ul { padding-left: var(--space-5); }
 .activity-list { padding: 0 var(--space-4); }
@@ -889,3 +890,10 @@ progress.completion-progress { width: 100%; border: none; accent-color: var(--cr
   .marketplace > .applied-filters button { min-height: 44px; }
   .marketplace > .applied-filters > span { display: none; }
 }
+
+.account-privacy { margin-top: var(--space-5); }
+.account-privacy h2 { margin: 0 0 var(--space-4); font-size: var(--text-title); }
+.account-privacy .form { max-width: 32rem; }
+.account-privacy-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.environment { padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--r-input); font-weight: 600; }
+.environment.live { border-color: var(--crimson); background: var(--crimson); color: white; }

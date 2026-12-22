@@ -11,6 +11,7 @@ Only wsu.edu addresses may register/log in. No passwords stored, ever.
 
 import hashlib
 import hmac
+import ipaddress
 import os
 import secrets
 import time
@@ -125,19 +126,33 @@ def is_wsu_email(email: str) -> bool:
     return email.endswith("@" + ALLOWED_DOMAIN) or email.endswith("." + ALLOWED_DOMAIN)
 
 
-def _hash_code(code: str) -> str:
-    return hmac.new(JWT_SECRET.encode(), code.encode(), hashlib.sha256).hexdigest()
+def client_ip(request: Request) -> str:
+    """Identify the visitor behind the host's proxy, for rate limits only.
+
+    Name the proxy's header only where the proxy always overwrites it. Otherwise
+    a visitor could send their own value.
+    """
+    name = os.getenv("CLIENT_IP_HEADER", "").strip()
+    try:
+        return str(ipaddress.ip_address(request.headers.get(name, "").strip())) if name else request.client.host
+    except (AttributeError, ValueError):
+        return request.client.host if request.client else "unknown"
 
 
-def issue_login_code(user: User) -> str:
+def _hash_code(code: str, purpose: str = "") -> str:
+    # A code emailed for one purpose never works for another.
+    return hmac.new(JWT_SECRET.encode(), f"{purpose}{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def issue_login_code(user: User, purpose: str = "") -> str:
     code = f"{secrets.randbelow(1_000_000):06d}"
-    user.login_code_hash = _hash_code(code)
+    user.login_code_hash = _hash_code(code, purpose)
     user.login_code_expires = datetime.now(UTC) + timedelta(minutes=CODE_TTL_MINUTES)
     user.login_code_attempts = 0
     return code
 
 
-def check_login_code(user: User, code: str) -> bool:
+def check_login_code(user: User, code: str, purpose: str = "") -> bool:
     if not user.login_code_hash or not user.login_code_expires:
         return False
     expires = user.login_code_expires
@@ -147,7 +162,36 @@ def check_login_code(user: User, code: str) -> bool:
         return False
     if user.login_code_attempts >= MAX_CODE_ATTEMPTS:
         return False
-    return secrets.compare_digest(user.login_code_hash, _hash_code(code))
+    return secrets.compare_digest(user.login_code_hash, _hash_code(code, purpose))
+
+
+def count_failed_code(user: User, db: Session) -> None:
+    """Count wrong codes atomically and discard the code at the limit."""
+    if not user.login_code_hash:
+        return
+    next_attempt = User.login_code_attempts + 1
+    locked_out = next_attempt >= MAX_CODE_ATTEMPTS
+    db.query(User).filter(
+        User.id == user.id, User.login_code_hash == user.login_code_hash
+    ).update(
+        {
+            User.login_code_attempts: next_attempt,
+            User.login_code_hash: case((locked_out, None), else_=User.login_code_hash),
+            User.login_code_expires: case((locked_out, None), else_=User.login_code_expires),
+        },
+        synchronize_session=False,
+    )
+    db.commit()
+
+
+def send_deletion_email(to_email: str, code: str) -> None:
+    mail.deliver(
+        to_email,
+        "Confirm your ZZU Thrift account deletion",
+        f"Your account deletion code is {code}\nIt expires in {CODE_TTL_MINUTES} minutes.\n"
+        "Entering it permanently deletes your account. If you didn't ask for this, "
+        "do not share the code. Sign in and choose Sign out everywhere on your profile.",
+    )
 
 
 def send_code_email(to_email: str, code: str) -> None:
@@ -225,6 +269,10 @@ def set_refresh_cookie(response: Response, refresh_token: str, request: Request)
         samesite=os.getenv("REFRESH_COOKIE_SAMESITE", "lax"),
         path=request.scope.get("root_path", "").rstrip("/") + "/auth",
     )
+
+
+def clear_refresh_cookie(response: Response, request: Request) -> None:
+    response.delete_cookie("zzu_refresh", path=request.scope.get("root_path", "").rstrip("/") + "/auth")
 
 
 def enforce_trusted_origin(request: Request | WebSocket) -> None:

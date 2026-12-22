@@ -57,7 +57,51 @@ Review the [legal and safety operations guide](legal-operations.md), verify the 
    real inbox with permission, refresh a session, upload an image and
    verify it survives a restart. Test saved items, messages, blocking and
    reporting with two consenting accounts. Review [SECURITY.md](../SECURITY.md)
-   before inviting students. Check database backups and daily cleanup.
-4. If a check fails, pause invitations and review the logs. Revert the
+   before inviting students.
+4. Check that visitors have separate rate limits. From two networks, such as
+   campus Wi-Fi and a phone, request codes for addresses you control. After 10
+   requests in 10 minutes the first network must be refused and the second must
+   still work. Then repeat from the refused network with a made-up
+   `CF-Connecting-IP` header. It must stay refused. If either check fails, ask
+   Render which header it always overwrites and update `CLIENT_IP_HEADER`.
+5. Sign in as an operator. **Operations** must say LIVE PRODUCTION and, after
+   the first run, show no cleanup warning.
+6. Point an uptime monitor at `/api/ready` and send its alerts to
+   `chance.shungu@wsu.edu`. Trigger one test alert.
+7. If a check fails, pause invitations and review the logs. Revert the
    application only to a version compatible with the current database. Keep
    the database and bucket intact.
+
+## Backups and recovery
+
+Supabase's free plan [does not back up the database](https://supabase.com/docs/guides/platform/backups),
+and database backups never include uploaded photos. Until you set up backups, one
+mistake or a lost project loses everything.
+
+Decide these first and write them down:
+
+- **How much recent data can you lose?** With daily copies, up to 24 hours.
+- **How long can the site be down?** Time a practice restore to find out.
+- **How long do you keep copies?** 30 days is a reasonable start. It also limits how
+  long deleted accounts survive in backups.
+
+Then:
+
+1. Copy the database daily with `pg_dump --format=custom`, using a separate
+   read-only login. Copy the image bucket on the same day so photos and
+   listings match.
+2. Encrypt the copies and store them in another account. The app's credentials
+   must not be able to change or delete them.
+3. Get an alert when a daily copy is missing.
+4. Before each release with a migration, take a fresh copy. Migrations here only
+   add to the database, so the previous app version keeps working on the new
+   schema. Roll back the app, not the database.
+
+Practice before launch, and every three months:
+
+1. Restore the newest copy into a **new, empty** project. Never restore over the live one.
+2. Start the app against it with test email and storage settings.
+3. Sign in, open a listing with photos, and open a conversation.
+4. Delete again any account deleted after the copy was made. Look for `self_delete`
+   and `anonymize` in the live `moderation_actions` table.
+5. Record the date, the time it took and anything missing. Then delete the restored project.
