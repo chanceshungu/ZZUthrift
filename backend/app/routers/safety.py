@@ -158,9 +158,7 @@ def remove_listing(
     # Unpublish photos from conversation previews as well as the public catalog.
     # Owned media is subsequently removed by the cleanup job.
     listing.images.clear()
-    db.query(Offer).filter(
-        Offer.listing_id == listing.id, Offer.status.in_([OfferStatus.pending, OfferStatus.accepted]),
-    ).update({Offer.status: OfferStatus.expired}, synchronize_session=False)
+    close_offers(db, listing)
     db.add(ModerationAction(admin_id=user.id, action="remove_listing", target_id=listing.id, reason=data.reason))
     db.commit()
     return {"removed": True}

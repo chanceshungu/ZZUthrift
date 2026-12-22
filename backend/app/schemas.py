@@ -122,9 +122,8 @@ class RatingIn(BaseModel):
 
 
 class RatingOut(ORM):
+    # Reviews are public. Leave out the item so they don't reveal who bought what.
     id: int
-    rater_id: int
-    listing_id: int
     stars: int
     communication: int | None = None
     accuracy: int | None = None

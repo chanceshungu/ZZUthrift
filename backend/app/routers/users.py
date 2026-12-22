@@ -299,7 +299,7 @@ def rate_user(
                 user_id=user_id,
                 kind="review",
                 title="You received a new review",
-                body=f"{user.name} left a {data.stars}-star review.",
+                body=f"A buyer left a {data.stars}-star review.",
                 url=f"/profile/{user_id}",
             )
         )

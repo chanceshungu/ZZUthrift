@@ -28,11 +28,6 @@ export function imgUrl(url) {
 const TIMEOUT = 30000
 const UPLOAD_TIMEOUT = 120000
 
-// The server stores one message per ID, so sending again after a lost reply is safe.
-export function messageId() {
-  return globalThis.crypto?.randomUUID?.()
-}
-
 async function send(url, options) {
   try {
     return await fetch(url, options)
@@ -57,7 +52,10 @@ async function request(path, { method = 'GET', body, form }, token) {
     signal: AbortSignal.timeout(form ? UPLOAD_TIMEOUT : TIMEOUT),
   })
   if (res.status === 204) return null
-  const data = await res.json().catch(() => ({}))
+  const data = await res.json().catch(() => {
+    if (res.ok) throw new Error('The answer was cut off. Check your connection and try again.')
+    return {} // The error status is enough.
+  })
   if (!res.ok) {
     const err = new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong')
     err.status = res.status

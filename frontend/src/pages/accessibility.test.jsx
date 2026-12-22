@@ -12,7 +12,6 @@ import Login from './Login'
 import Profile from './Profile'
 import Admin from './Admin'
 import Dashboard from './Dashboard'
-import Legal from './Legal'
 
 vi.mock('../auth', () => ({ useAuth: vi.fn() }))
 vi.mock('../api', async importOriginal => ({ ...await importOriginal(), api: vi.fn() }))
@@ -44,7 +43,6 @@ function renderPage(url, user = null) {
           <Route path="/inbox" element={<Inbox />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/legal" element={<Legal />} />
         </Routes>
       </main>
     </MemoryRouter>,

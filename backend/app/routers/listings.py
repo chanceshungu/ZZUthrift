@@ -138,13 +138,14 @@ def _decorate_many(listings: list[Listing], db: Session, viewer: User | None):
 
 
 def close_offers(db: Session, listing: Listing) -> None:
-    """End offers that can no longer be completed. Keep the confirmed buyer's own offer."""
-    query = db.query(Offer).filter(
-        Offer.listing_id == listing.id, Offer.status.in_([OfferStatus.pending, OfferStatus.accepted])
+    """Complete the named buyer's accepted offer and end every other open one."""
+    offers = db.query(Offer).filter(Offer.listing_id == listing.id)
+    offers.filter(
+        Offer.status == OfferStatus.accepted, Offer.buyer_id == listing.sold_to_user_id
+    ).update({Offer.status: OfferStatus.completed}, synchronize_session=False)
+    offers.filter(Offer.status.in_([OfferStatus.pending, OfferStatus.accepted])).update(
+        {Offer.status: OfferStatus.expired}, synchronize_session=False
     )
-    if listing.deleted_at is None and listing.sold_to_user_id is not None:
-        query = query.filter(Offer.buyer_id != listing.sold_to_user_id)
-    query.update({Offer.status: OfferStatus.expired}, synchronize_session=False)
 
 
 def _restorable(db: Session, user: User):

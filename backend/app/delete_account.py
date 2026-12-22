@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from .database import SessionLocal
 from .models import (
     AuthSession,
+    Conversation,
     Favorite,
     Listing,
     ListingStatus,
@@ -92,6 +93,13 @@ def _anonymize(db: Session, user: User, actor: User, action: str, reason: str) -
         listing.isbn = None
         listing.ai_meta = None
         listing.images.clear()
+    # Other people's notifications repeat this person's name and listing titles.
+    chats = db.query(Conversation.id).filter(
+        (Conversation.buyer_id == user.id) | (Conversation.seller_id == user.id)
+    )
+    listings = db.query(Listing.id).filter_by(owner_id=user.id)
+    links = [f"/inbox/{row.id}" for row in chats] + [f"/listing/{row.id}" for row in listings]
+    db.query(Notification).filter(Notification.url.in_(links)).delete(synchronize_session=False)
     db.query(Offer).filter(
         (Offer.buyer_id == user.id) | (Offer.seller_id == user.id),
         Offer.status.in_([OfferStatus.pending, OfferStatus.accepted]),

@@ -98,4 +98,9 @@ describe('API client', () => {
     await expect(api('/listings')).rejects.toThrow('took too long')
     expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal)
   })
+
+  it('reports an interrupted answer instead of returning empty data', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"account":'))
+    await expect(api('/users/me/export')).rejects.toThrow('cut off')
+  })
 })

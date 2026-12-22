@@ -79,6 +79,8 @@ def _unverified_accounts(db: Session):
         User.anonymized_at.is_(None),
         User.is_admin.is_(False),
         User.created_at < utcnow() - timedelta(days=UNVERIFIED_DAYS),
+        # Someone may be signing up again right now.
+        User.login_code_expires.is_(None) | (User.login_code_expires < utcnow()),
     )
     for table in Base.metadata.sorted_tables:
         for column in table.columns:

@@ -171,6 +171,24 @@ def test_deletion_with_an_open_report_goes_to_operators(client):
     assert delete() == {"deleted": True}
 
 
+def test_a_reported_message_holds_account_deletion(client):
+    seller, buyer = register(client, "seller@wsu.edu"), register(client, "buyer@wsu.edu")
+    item = create_listing(client, seller).json()["id"]
+    sent = client.post("/conversations", headers=headers(buyer), json={"listing_id": item, "body": "threat"}).json()
+    client.post("/reports", headers=headers(seller), json={
+        "target_type": "message", "target_id": sent["last_message"]["id"], "reason": "threat"})
+    code = client.post("/users/me/delete-code", headers=headers(buyer)).json()["debug_code"]
+    result = client.post("/users/me/delete", headers=headers(buyer), json={"code": code, "confirm": "DELETE"})
+    assert result.json() == {"deleted": False}
+
+
+def test_saved_searches_stop_at_fifty(client):
+    token = register(client)
+    codes = [client.post("/saved-searches", headers=headers(token), json={"name": f"Search {n}"}).status_code
+             for n in range(51)]
+    assert codes == [201] * 50 + [409]
+
+
 def test_export_contains_only_the_requesting_account(client):
     seller, buyer = register(client, "seller@wsu.edu"), register(client, "buyer@wsu.edu")
     item = create_listing(client, seller).json()["id"]
@@ -242,6 +260,76 @@ def test_duplicate_and_leftover_offers(client):
         assert db.get(Offer, loser).status == "expired"
 
 
+def test_marking_sold_finishes_the_buyers_accepted_offer(client):
+    seller, buyer, rival = (register(client, f"{name}@wsu.edu") for name in ("seller", "buyer", "rival"))
+    item = create_listing(client, seller).json()["id"]
+    client.post("/conversations", headers=headers(buyer), json={"listing_id": item, "body": "Hi"})
+    offer = {"listing_id": item, "amount": 10}
+    accepted = client.post("/offers", headers=headers(buyer), json=offer).json()["id"]
+    client.post(f"/offers/{accepted}/accept", headers=headers(seller))
+    later = client.post("/offers", headers=headers(buyer), json={**offer, "amount": 8}).json()["id"]
+    other = client.post("/offers", headers=headers(rival), json=offer).json()["id"]
+    sold = {"status": "sold", "sold_to_user_id": me(client, buyer)["id"]}
+    assert client.patch(f"/listings/{item}", headers=headers(seller), json=sold).status_code == 200
+    with SessionLocal() as db:
+        assert [db.get(Offer, key).status for key in (accepted, later, other)] == ["completed", "expired", "expired"]
+    assert client.post(f"/offers/{later}/accept", headers=headers(seller)).status_code == 400
+
+
+def test_public_reviews_do_not_reveal_which_item_was_bought(client):
+    seller, buyer = register(client, "seller@wsu.edu"), register(client, "buyer@wsu.edu")
+    item = create_listing(client, seller).json()["id"]
+    client.post("/conversations", headers=headers(buyer), json={"listing_id": item, "body": "Hi"})
+    sold = {"status": "sold", "sold_to_user_id": me(client, buyer)["id"]}
+    client.patch(f"/listings/{item}", headers=headers(seller), json=sold)
+    seller_id = me(client, seller)["id"]
+    scores = {"stars": 5, "communication": 5, "accuracy": 5, "reliability": 5}
+    path = f"/users/{seller_id}/ratings"
+    assert client.post(path, headers=headers(buyer), json={"listing_id": item, **scores}).status_code == 201
+    review = client.get(path).json()[0]
+    assert review["stars"] == 5
+    assert "listing_id" not in review and "rater_id" not in review
+
+
+def test_deleted_account_leaves_no_name_in_other_peoples_notifications(client):
+    seller, buyer = register(client, "seller@wsu.edu"), register(client, "buyer@wsu.edu")
+    client.patch("/users/me", headers=headers(buyer), json={"name": "Unusual Buyer"})
+    item = create_listing(client, seller, title="Old lamp").json()["id"]
+    other = create_listing(client, seller, title="Second desk").json()["id"]
+    for listing in (item, other):
+        client.post("/conversations", headers=headers(buyer), json={"listing_id": listing, "body": "Hi"})
+    sold = {"status": "sold", "sold_to_user_id": me(client, buyer)["id"]}
+    client.patch(f"/listings/{item}", headers=headers(seller), json=sold)
+    client.post(f"/users/{me(client, seller)['id']}/ratings", headers=headers(buyer), json={
+        "listing_id": item, "stars": 5, "communication": 5, "accuracy": 5, "reliability": 5})
+    client.post(f"/listings/{other}/favorite", headers=headers(buyer))
+    client.patch(f"/listings/{other}", headers=headers(seller), json={"price": 1})
+
+    def notifications(token):
+        return client.get("/notifications", headers=headers(token)).text
+
+    def delete(token):
+        code = client.post("/users/me/delete-code", headers=headers(token)).json()["debug_code"]
+        body = {"code": code, "confirm": "DELETE"}
+        assert client.post("/users/me/delete", headers=headers(token), json=body).json() == {"deleted": True}
+
+    assert "Unusual Buyer" in notifications(seller)
+    delete(buyer)
+    assert "Unusual Buyer" not in notifications(seller)
+    assert "5-star review" in notifications(seller)
+
+
+def test_cleanup_keeps_a_returning_sign_up_with_a_live_code(client):
+    body = {"email": "back@wsu.edu", "name": "Back", **CONSENT}
+    client.post("/auth/request-code", json=body)
+    with SessionLocal() as db:
+        db.query(User).one().created_at = utcnow() - timedelta(days=8)
+        db.commit()
+    code = client.post("/auth/request-code", json=body).json()["debug_code"]
+    cleanup.run()
+    assert client.post("/auth/verify", json={"email": "back@wsu.edu", "code": code, **CONSENT}).status_code == 200
+
+
 def test_cleanup_applies_retention_and_survives_storage_failure(client, monkeypatch):
     token = register(client)
     url = upload(client, token)
@@ -250,6 +338,7 @@ def test_cleanup_applies_retention_and_survives_storage_failure(client, monkeypa
     with SessionLocal() as db:
         for user in db.query(User):
             user.created_at = old
+            user.login_code_expires = old
         db.query(MediaAsset).one().created_at = old
         db.add_all([ProductEvent(name="visit", properties={}, created_at=old), ProductEvent(name="visit", properties={})])
         db.commit()
