@@ -881,3 +881,11 @@ progress.completion-progress { width: 100%; border: none; accent-color: var(--cr
 .container.inbox-page { max-width: 47.5rem; }
 .inbox-list { display: flex; flex-direction: column; gap: var(--space-3); }
 .convo-summary { min-width: 0; }
+
+.marketplace > .applied-filters { margin: 0 0 var(--space-6); }
+.applied-filters button { max-width: 100%; overflow-wrap: anywhere; }
+.mobile-filter-toggle b { color: var(--accent-text); }
+@media (max-width: 760px) {
+  .marketplace > .applied-filters button { min-height: 44px; }
+  .marketplace > .applied-filters > span { display: none; }
+}

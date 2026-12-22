@@ -27,6 +27,22 @@ function suggestedCategory(title) {
   return ''
 }
 
+async function cropPhoto(file) {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const side = Math.min(bitmap.width, bitmap.height)
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = Math.min(side, 1600)
+    canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2,
+      side, side, 0, 0, canvas.width, canvas.height)
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .9))
+    if (!blob) throw new Error('Could not crop this photo. Try without cropping.')
+    return new File([blob], 'cropped.webp', { type: blob.type })
+  } finally {
+    bitmap.close()
+  }
+}
+
 export default function GuidedListingForm({ onSubmit, busy }) {
   const errors = useFieldErrors()
   const heading = useRef()
@@ -84,24 +100,34 @@ export default function GuidedListingForm({ onSubmit, busy }) {
   }
 
   const upload = async event => {
-    let file = event.target.files?.[0]
-    if (!file) return
-    setUploading(true); setError('')
-    try {
-      if (squareCrop && 'createImageBitmap' in window) {
-        const bitmap = await createImageBitmap(file)
-        const side = Math.min(bitmap.width, bitmap.height)
-        const canvas = document.createElement('canvas'); canvas.width = side; canvas.height = side
-        canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, side, side)
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', .9))
-        if (blob) file = new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-cropped.webp`, { type: 'image/webp' })
-        bitmap.close()
+    const files = Array.from(event.target.files)
+    event.target.value = ''
+    if (!files.length || uploading) return
+    setUploading(true)
+    setError('')
+    const failures = []
+    let remaining = 8 - images.length
+    for (const file of files) {
+      if (!remaining) {
+        failures.push('Eight photos added. Remove one to add another.')
+        break
       }
-      const body = new FormData(); body.append('file', file)
-      const result = await api('/listings/upload', { method: 'POST', form: body })
-      setImages(current => [...current, result])
-    } catch (err) { setError(err.message) }
-    finally { setUploading(false); event.target.value = '' }
+      try {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          throw new Error('Choose a JPEG, PNG or WebP photo.')
+        }
+        if (file.size > 8 * 1024 * 1024) throw new Error('Choose a photo under 8 MB.')
+        const body = new FormData()
+        body.append('file', squareCrop ? await cropPhoto(file) : file)
+        const result = await api('/listings/upload', { method: 'POST', form: body })
+        setImages(current => [...current, result])
+        remaining--
+      } catch (err) {
+        failures.push(`${file.name}: ${err.message}`)
+      }
+    }
+    setError(failures.join(' '))
+    setUploading(false)
   }
 
   const moveImage = (index, direction) => {
@@ -179,11 +205,11 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       </section>}
 
       {step === 2 && <section className="wizard-step">
-        <h2 ref={heading} tabIndex={-1}>Show the real condition</h2><p className="hint">Add up to eight photos, 8 MB each. The first photo is the cover. Use the arrows to reorder photos.</p>
-        <label className="check-field crop-option"><input type="checkbox" checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
-        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} aria-label="Remove photo">×</button></div></div>)}
-          {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photo'}</button>}</div>
-        <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={upload} />
+        <h2 ref={heading} tabIndex={-1}>Show the real condition</h2><p className="hint">Select up to eight photos at once, 8 MB each. The first photo is the cover. Use the arrows to reorder photos.</p>
+        <label className="check-field crop-option"><input type="checkbox" disabled={uploading || typeof createImageBitmap !== 'function'} checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
+        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} disabled={uploading} aria-label="Remove photo">×</button></div></div>)}
+          {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photos'}</button>}</div>
+        <input ref={fileRef} type="file" multiple disabled={uploading} hidden accept="image/jpeg,image/png,image/webp" onChange={upload} />
       </section>}
 
       {step === 3 && <section className="wizard-step">

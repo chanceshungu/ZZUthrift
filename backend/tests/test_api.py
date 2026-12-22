@@ -129,6 +129,8 @@ def test_security_headers_standalone_and_mounted(client, tmp_path):
             assert response.headers["x-content-type-options"] == "nosniff"
             assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
             assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+        assert site.get("/login").headers["cache-control"] == "no-cache"
+        assert "geolocation=()" in site.get("/").headers["permissions-policy"]
         assert "script-src 'self'" in site.get("/").headers["content-security-policy"]
         assert client.get("/auth/me").headers["cache-control"] == "no-store"
 
@@ -198,11 +200,11 @@ def test_rate_limit_is_atomic_across_parallel_sessions(client: TestClient):
     assert results.count(429) == 5
 
 
-def test_wsu_verified_label_requires_completed_email_challenge(client: TestClient):
+@pytest.mark.parametrize("email", ["pending.student@wsu.edu", "pending.student@campus.wsu.edu"])
+def test_wsu_verified_label_requires_completed_email_challenge(client: TestClient, email: str):
     from app.database import SessionLocal
     from app.models import User
 
-    email = "pending.student@wsu.edu"
     pending = client.post(
         "/auth/request-code", json={"email": email, "name": "Pending Student"}
     )
@@ -949,3 +951,31 @@ def test_websocket_ticket_is_bounded_and_consumed_atomically(monkeypatch):
         attempts = list(workers.map(ws.consume_ticket, [newest] * 8))
     assert attempts.count(grant) == 1
     assert attempts.count(None) == 7
+
+
+def test_readiness_requires_database(client, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    assert client.get("/ready").status_code == 200
+
+    def offline():
+        raise SQLAlchemyError("private connection details")
+
+    monkeypatch.setattr(engine, "connect", offline)
+    response = client.get("/ready")
+    assert response.status_code == 503
+    assert "private" not in response.text
+    assert client.get("/").status_code == 200
+
+
+@pytest.mark.parametrize("endpoint", ["/users/me/avatar", "/listings/upload"])
+def test_uploads_reject_unsupported_format_with_png_name(client, endpoint):
+    token = register(client, "image.check@wsu.edu")
+    payload = BytesIO()
+    Image.new("RGB", (8, 8)).save(payload, format="TIFF")
+    response = client.post(
+        endpoint,
+        headers=headers(token),
+        files={"file": ("profile.png", payload.getvalue(), "image/png")},
+    )
+    assert response.status_code == 400

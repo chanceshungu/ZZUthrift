@@ -12,6 +12,7 @@ test('student can register and publish a structured listing', async ({ page }) =
 
   // Model the server's session across full page loads. Only the access token
   // is returned in JSON. The refresh cookie is never readable by the client.
+  let uploads = 0
   let signedIn = false
   let restored = false
   let ticketCount = 0
@@ -46,7 +47,11 @@ test('student can register and publish a structured listing', async ({ page }) =
       return route.fulfill({ status: 204 })
     }
     if (url.pathname === '/conversations/unread-count') return json({ unread: 0 })
-    if (url.pathname === '/listings' && request.method() === 'POST') return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(listing) })
+    if (url.pathname === '/listings/upload') return json({ url: `/uploads/${++uploads}.webp` })
+    if (url.pathname === '/listings' && request.method() === 'POST') {
+      expect(request.postDataJSON().image_urls).toEqual(['/uploads/2.webp', '/uploads/1.webp'])
+      return route.fulfill({ status: 201, json: listing })
+    }
     if (url.pathname === '/listings/1') return json(listing)
     if (url.pathname === '/listings') return json([])
     if (url.pathname === '/events') return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' })
@@ -77,6 +82,14 @@ test('student can register and publish a structured listing', async ({ page }) =
   await page.getByLabel('Course code').fill('CPTS 121')
   await page.getByLabel('Campus meetup area').fill('CUB')
   await page.getByRole('button', { name: 'Continue to photos' }).click()
+  const photo = { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('test') }
+  await page.locator('input[type=file]').setInputFiles([
+    photo, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('skip') },
+    { ...photo, name: 'back.png' },
+  ])
+  await expect(page.getByRole('alert')).toContainText('notes.txt')
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Move photo left' }).last().click()
   await page.getByRole('button', { name: 'Preview listing' }).click()
   await expect(page.getByRole('heading', { name: 'Ready for the marketplace?' })).toBeVisible()
   await page.getByRole('button', { name: 'Publish listing' }).click()
@@ -127,6 +140,7 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   await page.getByRole('button', { name: /Show 1 listing/ }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).not.toBeVisible()
   await expect(page.locator('.floating-sell')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Applied filters' })).toBeVisible()
 
   await page.goto('/')
   await page.getByRole('button', { name: 'Filters' }).click()
@@ -208,4 +222,142 @@ test('invalid student email shows a focused, inline error', async ({ page }) => 
   await expect(email).toBeFocused()
   await expect(email).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByRole('alert')).toContainText('valid WSU email')
+})
+
+test('expired codes can be replaced without retyping the WSU address', async ({ page }) => {
+  await page.clock.install()
+  const requests = []
+  await page.route('http://localhost:8000/auth/refresh', route => route.fulfill({ status: 401, json: {} }))
+  await page.route('http://localhost:8000/auth/request-code', route => {
+    requests.push(route.request().postDataJSON())
+    return route.fulfill({ json: { ok: true } })
+  })
+  await page.route('http://localhost:8000/auth/verify', route =>
+    route.fulfill({ status: 401, json: { detail: 'That code is wrong or expired.' } }))
+  await page.goto('/login')
+  await page.getByLabel('WSU email').fill('student@wsu.edu')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  const code = page.getByLabel('6-digit code')
+  await code.fill('123456')
+  const resend = page.getByRole('button', { name: /Resend code/ })
+  await expect(resend).toBeDisabled()
+  await page.clock.fastForward(601000)
+  await expect(page.getByRole('status')).toContainText('expired')
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeDisabled()
+  await resend.click()
+  await expect(code).toHaveValue('')
+  await expect(code).toBeFocused()
+  expect(requests).toEqual([{ email: 'student@wsu.edu' }, { email: 'student@wsu.edu' }])
+  await code.fill('654321')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toContainText('wrong or expired')
+  await expect(code).toBeFocused()
+})
+
+test('a rate-limited registration resend preserves the original code and name', async ({ page }) => {
+  await page.clock.install()
+  const requests = []
+  await page.route('http://localhost:8000/auth/refresh', route => route.fulfill({ status: 401, json: {} }))
+  await page.route('http://localhost:8000/auth/request-code', route => {
+    requests.push(route.request().postDataJSON())
+    return route.fulfill(requests.length === 1 ? { json: { ok: true } } : { status: 429, json: {} })
+  })
+  await page.goto('/register')
+  await page.getByLabel('Name', { exact: true }).fill('Test Student')
+  await page.getByLabel('WSU email').fill('student@wsu.edu')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  const code = page.getByLabel('6-digit code')
+  await code.fill('012345')
+  await page.clock.fastForward(31000)
+  await page.getByRole('button', { name: 'Resend code' }).click()
+  await expect(page.getByRole('alert')).toContainText('Too many attempts')
+  await expect(code).toHaveValue('012345')
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled()
+  expect(requests[1]).toEqual({ name: 'Test Student', email: 'student@wsu.edu' })
+  await page.getByRole('button', { name: 'Use a different email' }).click()
+  await expect(page.getByLabel('WSU email')).toBeEditable()
+})
+
+test('price and pickup filters reach search and can be cleared on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  const queries = []
+  await page.route('http://localhost:8000/**', route => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/auth/refresh') return route.fulfill({ status: 401, json: {} })
+    if (url.pathname === '/listings') queries.push(Object.fromEntries(url.searchParams))
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/?q=bike&max_price=50&pickup_area=CUB')
+  await expect(page.getByRole('button', { name: /Up to \$50/ })).toBeVisible()
+  await expect.poll(() => queries.at(-1)).toMatchObject({ q: 'bike', max_price: '50', pickup_area: 'CUB' })
+  await page.getByRole('button', { name: 'Clear all' }).click()
+  await expect(page).toHaveURL(/\?q=bike$/)
+  await page.getByRole('button', { name: 'Filters', exact: true }).click()
+  await page.getByLabel('Maximum price').fill('25')
+  await page.getByLabel('Pickup area').pressSequentially('Chinook')
+  await expect.poll(() => queries.at(-1)).toMatchObject({ q: 'bike', max_price: '25', pickup_area: 'Chinook' })
+})
+
+test('conversation retries, shows verified status accurately and tracks handoff', async ({ page }) => {
+  const buyer = { id: 7, name: 'Sam', email: 'sam@wsu.edu' }
+  const seller = { id: 8, name: 'Kai', verified_wsu: false }
+  const listing = { id: 42, title: 'Textbook', listing_type: 'sell', price: 12, images: [] }
+  const offer = { id: 5, listing_id: 42, buyer_id: 7, seller_id: 8, status: 'accepted', amount: 10 }
+  let unavailable = true
+  await page.route('http://localhost:8000/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/auth/refresh') return route.fulfill({ json: { token: 'access', user: buyer } })
+    if (path === '/conversations/3') {
+      if (unavailable) return route.fulfill({ status: 503, json: { detail: 'Try later' } })
+      return route.fulfill({ json: { buyer, seller, listing } })
+    }
+    if (path === '/offers') return route.fulfill({ json: [offer] })
+    if (path === '/offers/5/confirm') return route.fulfill({ json: { ...offer, buyer_confirmed: true } })
+    if (path === '/conversations/3/messages' && route.request().method() === 'POST') {
+      return route.fulfill({ status: 503, json: { detail: 'Send failed' } })
+    }
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/inbox/3')
+  const retry = page.getByRole('button', { name: 'Try again' })
+  await expect(retry).toBeVisible()
+  unavailable = false
+  await retry.click()
+  await expect(page.getByText('with Kai', { exact: false })).toBeVisible()
+  await expect(page.locator('.conversation-pinned .verified-badge')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Confirm handoff' }).click()
+  await expect(page.getByText('Waiting for the seller to confirm.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirm handoff' })).toHaveCount(0)
+  const draft = page.getByRole('textbox', { name: 'Message', exact: true })
+  await draft.fill('Meet at the CUB?')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText('Send failed')).toBeVisible()
+  await expect(draft).toHaveValue('Meet at the CUB?')
+})
+
+test('message refresh preserves loaded history and avoids duplicate replies', async ({ page }) => {
+  const buyer = { id: 1, name: 'Jo' }
+  const seller = { id: 2, name: 'Kai', verified_wsu: true }
+  const listing = { id: 42, title: 'Lamp', listing_type: 'free' }
+  const message = id => ({ id, sender_id: 2, body: `Reply #${id}`, created_at: '2026-01-01T10:00:00' })
+  let newest = 101
+  await page.clock.install()
+  await page.route('http://localhost:8000/**', route => {
+    const { pathname, searchParams } = new URL(route.request().url())
+    if (pathname === '/auth/refresh') return route.fulfill({ json: { token: 'access', user: buyer } })
+    if (pathname === '/conversations/7') return route.fulfill({ json: { buyer, seller, listing } })
+    if (pathname === '/conversations/7/messages') {
+      if (searchParams.has('offset')) return route.fulfill({ json: [message(1), message(2)] })
+      return route.fulfill({ json: Array.from({ length: 100 }, (_, n) => message(newest - 99 + n)) })
+    }
+    return route.fulfill({ json: [] })
+  })
+  await page.goto('/inbox/7')
+  await page.getByRole('button', { name: 'Load older messages' }).click()
+  await expect(page.locator('.bubble')).toHaveCount(101)
+  newest = 102
+  await page.clock.fastForward(21000)
+  await expect(page.locator('.bubble')).toHaveCount(102)
+  await expect(page.locator('.bubble').first()).toContainText('Reply #1')
+  await expect(page.locator('.bubble').last()).toContainText('Reply #102')
 })

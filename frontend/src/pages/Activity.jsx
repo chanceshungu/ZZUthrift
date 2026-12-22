@@ -1,3 +1,4 @@
+import Handoff from '../components/Handoff'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -103,7 +104,8 @@ export default function Activity() {
             <span className="activity-actions">
               {canRespond && <><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'accept')}>Accept</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => startCounter(item)}>Counter</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'decline')}>Decline</button></>}
               {item.status === 'pending' && user.id === lastOffererId && <button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'withdraw')}>Withdraw</button>}
-              {item.status === 'accepted' && <button className="btn btn-crimson" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'confirm')}>Confirm handoff</button>}
+              <Handoff offer={item} userId={user.id} busy={offerBusy === item.id}
+                onConfirm={() => offerAction(item.id, 'confirm')} />
               <span className="pennant status">{item.status}</span>
             </span>
             {counter?.offerId === item.id && <form className="counter-offer-form activity-counter" onSubmit={submitCounter}><div className="counter-amount"><span>$</span><input type="number" min="1" max="100000" step="0.01" required value={counter.amount} onChange={event => setCounter(value => ({ ...value, amount: event.target.value }))} aria-label="Counteroffer amount" /></div><input className="counter-note" maxLength="1000" value={counter.message} onChange={event => setCounter(value => ({ ...value, message: event.target.value }))} placeholder="Add a short note (optional)" aria-label="Counteroffer note" /><div className="counter-form-actions"><button type="button" className="btn btn-ghost" onClick={() => setCounter(null)}>Cancel</button><button className="btn btn-crimson" disabled={offerBusy === item.id || !counter.amount}>Send counter</button></div></form>}
@@ -116,7 +118,7 @@ export default function Activity() {
         {searches.length === 0 && <EmptyState compact eyebrow="Stay in the loop" title="No saved searches" description="Save a marketplace search to hear about new matches." actionLabel="Browse listings" actionTo="/" />}
         {searches.map(item => (
           <div className="activity-row" key={item.id}>
-            <Link to={`/?q=${encodeURIComponent(item.query)}${item.category ? `&category=${item.category}` : ''}`}>
+            <Link to={`/?q=${encodeURIComponent(item.query)}${item.category ? `&category=${item.category}` : ''}${item.max_price != null ? `&max_price=${item.max_price}` : ''}`}>
               <strong>{item.name}</strong><small>{item.query || item.category || 'All listings'}</small>
             </Link>
             <button className="btn btn-ghost" onClick={() => removeSearch(item.id)}>Remove</button>

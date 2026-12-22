@@ -2,7 +2,7 @@ from io import BytesIO
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
@@ -46,7 +46,6 @@ def _public(user: User, db: Session, viewer: User | None = None) -> schemas.User
     )
     pub.rating_avg = round(avg, 1) if avg else None
     pub.rating_count = count
-    pub.verified_wsu = bool(user.email_verified_at) and user.email.lower().endswith("@wsu.edu")
     pub.completed_sales = (
         db.query(func.count(Listing.id))
         .filter(Listing.owner_id == user.id, Listing.status.in_([ListingStatus.sold, ListingStatus.traded]))
@@ -127,16 +126,17 @@ def upload_avatar(
     data = file.file.read(MAX_AVATAR_BYTES + 1)
     if len(data) > MAX_AVATAR_BYTES:
         raise HTTPException(400, "Profile photo is too large (5 MB max)")
+    formats = ("JPEG", "PNG", "WEBP")
     try:
-        with Image.open(BytesIO(data)) as source:
-            source.verify()
-        with Image.open(BytesIO(data)) as source:
+        with Image.open(BytesIO(data), formats=formats) as source:
             if source.width * source.height > 25_000_000:
                 raise HTTPException(400, "Profile photo dimensions are too large")
+            source.verify()
+        with Image.open(BytesIO(data), formats=formats) as source:
             image = ImageOps.fit(source.convert("RGB"), (800, 800), method=Image.Resampling.LANCZOS)
             output = BytesIO()
             image.save(output, format="WEBP", quality=86, method=4)
-    except (UnidentifiedImageError, OSError, SyntaxError):
+    except (Image.DecompressionBombError, OSError, SyntaxError, ValueError):
         raise HTTPException(400, "The uploaded file is not a valid image") from None
 
     user.avatar_url = storage().save(output.getvalue(), ".webp")

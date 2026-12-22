@@ -1,10 +1,9 @@
+# syntax=docker/dockerfile:1.20
 FROM node:24-bookworm-slim AS web
 WORKDIR /web
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt npm ci --no-audit --no-fund
-COPY frontend/index.html frontend/vite.config.js ./
-COPY frontend/src ./src
-COPY frontend/public ./public
+COPY --parents frontend/./index.html frontend/./vite.config.js frontend/./src frontend/./public ./
 RUN VITE_API_BASE=/api VITE_DEMO=false npm run build
 
 FROM python:3.13-slim
@@ -18,9 +17,7 @@ RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
     uv sync --locked --system-certs --no-cache --no-python-downloads \
         --no-install-project --no-dev --extra postgres --extra s3 && \
     pip uninstall -y uv
-COPY backend/alembic.ini ./
-COPY backend/app ./app
-COPY backend/alembic ./alembic
+COPY --parents backend/./alembic.ini backend/./app backend/./alembic ./
 COPY --from=web /web/dist ./dist
 RUN mkdir uploads && chown 10001 uploads && chmod -R a+rX app alembic alembic.ini dist
 USER 10001

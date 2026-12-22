@@ -36,7 +36,10 @@ export default function Home() {
   const { category: routeCategory = '' } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
+  const [urlParams, setParams] = useSearchParams()
+  // Router navigation can lag behind typing. Merge fast edits before the URL catches up.
+  const [pendingFilters, setPendingFilters] = useState(null)
+  const params = pendingFilters?.key === location.key ? pendingFilters.params : urlParams
   const validRouteCategory = CATEGORIES.some(item => item.value === routeCategory) ? routeCategory : ''
   const activeQ = params.get('q') || ''
   const category = validRouteCategory || params.get('category') || ''
@@ -44,6 +47,9 @@ export default function Home() {
   const sort = params.get('sort') || (activeQ ? 'relevance' : 'newest')
   const condition = params.get('condition') || ''
   const courseCode = params.get('course_code') || ''
+  const priceParam = params.get('max_price') || ''
+  const maxPrice = Number.isFinite(Number(priceParam)) && Number(priceParam) >= 0 ? priceParam : ''
+  const pickup = params.get('pickup_area') || ''
   const categoryLabel = CATEGORIES.find(item => item.value === category)?.label
 
   const [listings, setListings] = useState([])
@@ -51,21 +57,15 @@ export default function Home() {
   const [error, setError] = useState('')
   const [hasMore, setHasMore] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [showFilters, setShowFilters] = useState(false)
-  const [showMoreFilters, setShowMoreFilters] = useState(Boolean(condition || courseCode))
+  const [showMoreFilters, setShowMoreFilters] = useState(Boolean(condition || courseCode || maxPrice || pickup))
   const filterDialog = useRef(null)
   const [recent, setRecent] = useState([])
   const [recommendations, setRecommendations] = useState([])
   const filtersReady = useRef(false)
 
   useEffect(() => {
-    if (params.has('max_price') || params.has('pickup_area')) {
-      const cleaned = new URLSearchParams(params)
-      cleaned.delete('max_price')
-      cleaned.delete('pickup_area')
-      setParams(cleaned, { replace: true })
-      return
-    }
     if (!validRouteCategory && !params.toString()) {
       const remembered = getBrowseFilters()
       if (Object.keys(remembered).length) {
@@ -79,13 +79,15 @@ export default function Home() {
   useEffect(() => {
     if (!filtersReady.current) { filtersReady.current = true; return }
     saveBrowseFilters(params)
-  }, [type, sort, condition, courseCode])
+  }, [type, sort, condition, courseCode, maxPrice, pickup])
 
   useEffect(() => {
     track('visit', { page: validRouteCategory ? `category:${validRouteCategory}` : 'home' })
   }, [validRouteCategory])
 
+  const hasDiscoveryFilters = Boolean(activeQ || category || type || condition || courseCode || maxPrice || pickup)
   useEffect(() => {
+    if (hasDiscoveryFilters) return
     const viewed = getRecentListings()
     setRecent(viewed.slice(0, 6))
     if (!viewed.length) { setRecommendations([]); return }
@@ -95,20 +97,28 @@ export default function Home() {
     api(`/listings?${query}`)
       .then(items => setRecommendations(items.filter(item => !seen.has(item.id)).slice(0, 6)))
       .catch(() => {})
-  }, [location.key])
+  }, [location.key, hasDiscoveryFilters])
+
+  const pageVersion = useRef(0)
+  const listingQuery = () => {
+    const query = new URLSearchParams(params)
+    if (validRouteCategory) query.set('category', validRouteCategory)
+    query.set('limit', String(PAGE_SIZE))
+    query.delete('refresh')
+    query.delete('offset')
+    if (!maxPrice) query.delete('max_price')
+    return query
+  }
 
   useEffect(() => {
+    pageVersion.current++
     let active = true
     setLoading(true)
     setError('')
     setSaved(false)
-    const query = new URLSearchParams(params)
-    query.delete('max_price')
-    query.delete('pickup_area')
-    if (validRouteCategory) query.set('category', validRouteCategory)
-    query.set('limit', String(PAGE_SIZE))
-    query.delete('refresh')
-    api(`/listings?${query}`)
+    setSaveError('')
+    const query = listingQuery()
+    const fetchListings = () => api(`/listings?${query}`)
       .then(items => {
         if (!active) return
         setListings(items)
@@ -117,8 +127,11 @@ export default function Home() {
       })
       .catch(err => { if (active) { setListings([]); setError(err.message) } })
       .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [activeQ, category, type, sort, condition, courseCode, params.get('refresh')])
+    let timer
+    if (pickup || maxPrice || courseCode) timer = setTimeout(fetchListings, 250)
+    else fetchListings()
+    return () => { active = false; clearTimeout(timer) }
+  }, [activeQ, category, type, sort, condition, courseCode, maxPrice, pickup, params.get('refresh')])
 
   useEffect(() => {
     const dialog = filterDialog.current
@@ -136,6 +149,7 @@ export default function Home() {
     const updated = new URLSearchParams(params)
     Object.entries(next).forEach(([key, value]) => (value ? updated.set(key, value) : updated.delete(key)))
     updated.delete('offset')
+    setPendingFilters({ key: location.key, params: updated })
     setParams(updated, { replace: true })
   }
 
@@ -150,41 +164,47 @@ export default function Home() {
   const loadMore = async () => {
     setLoading(true)
     setError('')
-    const query = new URLSearchParams(params)
-    query.delete('max_price')
-    query.delete('pickup_area')
-    if (validRouteCategory) query.set('category', validRouteCategory)
-    query.set('limit', String(PAGE_SIZE))
+    const version = pageVersion.current
+    const query = listingQuery()
     query.set('offset', String(listings.length))
     try {
       const items = await api(`/listings?${query}`)
+      if (version !== pageVersion.current) return
       setListings(current => [...current, ...items])
       setHasMore(items.length === PAGE_SIZE)
-    } catch (err) { setError(err.message) }
-    finally { setLoading(false) }
+    } catch (err) { if (version === pageVersion.current) setError(err.message) }
+    finally { if (version === pageVersion.current) setLoading(false) }
   }
 
   const saveSearch = async () => {
-    setError('')
+    setSaveError('')
     try {
       await api('/saved-searches', { method: 'POST', body: {
         name: activeQ || categoryLabel || 'Marketplace search',
         query: activeQ,
         category: category || null,
+        max_price: maxPrice ? Number(maxPrice) : null,
       } })
       setSaved(true)
-    } catch (err) { setError(err.message) }
+    } catch (err) { setSaveError(err.message) }
   }
 
-  const hasDiscoveryFilters = activeQ || category || type || condition || courseCode
-  const advancedFilterCount = [condition, courseCode].filter(Boolean).length
+  const advancedFilterCount = [condition, courseCode, maxPrice, pickup].filter(Boolean).length
   const showAdvancedFilters = showMoreFilters || showFilters
   const isLanding = !validRouteCategory && !activeQ
   const appliedFilters = [
     type && { key: 'type', label: TYPES.find(item => item.value === type)?.label },
     condition && { key: 'condition', label: CONDITION_LABEL[condition] },
+    maxPrice && { key: 'max_price', label: `Up to $${maxPrice}` },
+    pickup && { key: 'pickup_area', label: `Pickup near ${pickup}` },
     courseCode && { key: 'course_code', label: courseCode },
   ].filter(Boolean)
+
+  const filterChips = appliedFilters.length > 0 && <div className="applied-filters" role="group" aria-label="Applied filters">
+    <span>Active</span>
+    {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<span aria-hidden="true">×</span></button>)}
+    <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', course_code: '', max_price: '', pickup_area: '' })}>Clear all</button>
+  </div>
 
   const Heading = isLanding ? 'h2' : 'h1'
   const FilterHeading = isLanding ? 'h3' : 'h2'
@@ -213,7 +233,7 @@ export default function Home() {
           <div className="market-heading-tools">
             {!loading && !error && <span className="listing-count">{listings.length}{hasMore ? '+' : ''} {listings.length === 1 ? 'listing' : 'listings'}</span>}
             <button className="mobile-filter-toggle" onClick={() => setShowFilters(true)}
-              aria-expanded={showFilters} aria-haspopup="dialog" aria-controls="market-filters">Filters</button>
+              aria-expanded={showFilters} aria-haspopup="dialog" aria-controls="market-filters"><SlidersIcon size={16} /> Filters{appliedFilters.length > 0 && <b> ({appliedFilters.length})</b>}</button>
           </div>
         </div>
 
@@ -256,23 +276,31 @@ export default function Home() {
             <div className={'select-filters advanced-filters' + (showAdvancedFilters ? ' visible' : '')}>
               <div className="filter-field"><span>Condition</span><SelectMenu id="market-condition" ariaLabel="Condition" value={condition} onChange={value => patch({ condition: value })}
                 options={[{ value: '', label: 'Any condition' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
+              <label><span>Maximum price ($)</span><input className="filter-input" type="number" min="0" step="0.01"
+                inputMode="decimal" placeholder="Any price" value={maxPrice}
+                onChange={event => patch({ max_price: event.target.value })} /></label>
+              <label><span>Pickup area</span><input className="filter-input" placeholder="CUB, Chinook…" maxLength={80}
+                value={pickup} onChange={event => patch({ pickup_area: event.target.value })} /></label>
               {category === 'textbooks' && <label><span>Course code</span><input className="filter-input" value={courseCode}
                 onChange={event => patch({ course_code: event.target.value })} placeholder="CHEM 105" /></label>}
             </div>
           </div>
-          {appliedFilters.length > 0 && <div className="applied-filters" role="group" aria-label="Applied filters">
-            <span>Active</span>
-            {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<span aria-hidden="true">×</span></button>)}
-            <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', course_code: '' })}>Clear all</button>
-          </div>}
-          <button className="btn btn-crimson mobile-apply-filters" onClick={() => setShowFilters(false)}>Show {listings.length} {listings.length === 1 ? 'listing' : 'listings'}</button>
+          {showFilters && filterChips}
+          <button className="btn btn-crimson mobile-apply-filters" onClick={() => setShowFilters(false)}>
+            {loading || error ? 'View results' : `Show ${listings.length}${hasMore ? '+' : ''} ${listings.length === 1 ? 'listing' : 'listings'}`}
+          </button>
         </FilterContainer>
+        {!showFilters && filterChips}
 
         {activeQ && <p className="hint search-summary"><button className="link-button" onClick={() => patch({ q: '' })}>Clear search</button></p>}
         {user && hasDiscoveryFilters && (
-          <button className="btn btn-ghost save-search-btn" onClick={saveSearch} disabled={saved}>
-            {saved ? 'Search saved. Alerts are on.' : 'Save this search & get alerts'}
-          </button>
+          <div>
+            {saveError && <p role="alert">{saveError}</p>}
+            {(pickup || type || condition || courseCode) && <p className="hint">Alerts use keywords, category and maximum price only.</p>}
+            <button className="btn btn-ghost save-search-btn" onClick={saveSearch} disabled={saved || loading}>
+              {saved ? 'Search saved. Alerts are on.' : 'Save this search & get alerts'}
+            </button>
+          </div>
         )}
 
         {!hasDiscoveryFilters && <>

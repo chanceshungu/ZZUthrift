@@ -7,7 +7,7 @@ services:
     plan: free
     dockerfilePath: ./Dockerfile
     autoDeployTrigger: "off"
-    healthCheckPath: /api/
+    healthCheckPath: /api/ready
     envVars:
       - key: ENVIRONMENT
         value: production

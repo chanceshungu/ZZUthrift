@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
@@ -6,6 +6,8 @@ import useFieldErrors from '../components/useFieldErrors'
 import { track } from '../telemetry'
 
 const demo = import.meta.env.VITE_DEMO === 'true'
+const codeLifetime = 10 * 60 // seconds, matching CODE_TTL_MINUTES on the server
+const resendDelay = 30
 const accounts = [
   ['avery.chen@wsu.edu', 'Avery Chen'],
   ['jordan.reyes@wsu.edu', 'Jordan Reyes'],
@@ -16,38 +18,60 @@ export function CodeFlow({ register }) {
   const errors = useFieldErrors()
   const { signIn } = useAuth()
   const navigate = useNavigate()
-  const [step, setStep] = useState('email')
   const [email, setEmail] = useState(demo ? (register ? 'demo.student@wsu.edu' : accounts[0][0]) : '')
   const [name, setName] = useState(demo ? 'Demo Student' : '')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [sentAt, setSentAt] = useState(0)
+  const [seconds, setSeconds] = useState(0)
+  const expired = seconds >= codeLifetime
+  const cooldown = Math.max(0, resendDelay - seconds)
+
+  useEffect(() => {
+    if (!sentAt) return
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - sentAt) / 1000)
+      setSeconds(Math.max(0, elapsed))
+      if (elapsed >= resendDelay) clearInterval(timer)
+    }, 1000)
+    const expiry = setTimeout(() => setSeconds(codeLifetime), codeLifetime * 1000)
+    return () => {
+      clearInterval(timer)
+      clearTimeout(expiry)
+    }
+  }, [sentAt])
   const [debugCode, setDebugCode] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState('')
+  const busy = Boolean(pending)
+
+  const handleError = err => {
+    if (err instanceof TypeError) setError('Check your connection and try again.')
+    else if (err.status === 429) setError('Too many attempts. Wait a few minutes before trying again.')
+    else setError(err.message)
+  }
 
   const requestCode = async (e) => {
     e.preventDefault()
+    if (busy || (sentAt && cooldown)) return
     setError('')
     errors.clear()
     if (register && !name.trim()) return errors.show('name', 'Enter your name so students know who you are.')
-    if (!demo && (!e.currentTarget.elements.email.validity.valid || !/@(?:[a-z0-9-]+\.)*wsu\.edu$/i.test(email.trim()))) {
+    if (!sentAt && !demo && (!e.currentTarget.elements.email.validity.valid || !/@(?:[a-z0-9-]+\.)*wsu\.edu$/i.test(email.trim()))) {
       return errors.show('email', 'Enter a valid WSU email, such as student@wsu.edu.')
     }
-    setBusy(true)
+    setPending('send')
     try {
       const body = { email: email.trim() }
       if (register || (demo && email === 'demo.student@wsu.edu')) body.name = name.trim()
       const res = await api('/auth/request-code', { method: 'POST', body })
       setDebugCode(res.debug_code || '')
-      if (demo && res.debug_code) setCode(res.debug_code)
-      setNotice(res.debug_code
-        ? 'Use this development code to continue.'
-        : `If ${email} can sign in, a six-digit code will arrive shortly. It expires in 10 minutes.`)
-      setStep('code')
+      setCode(demo ? res.debug_code || '' : '')
+      setSeconds(0)
+      setSentAt(Date.now())
     } catch (err) {
-      setError(err.message)
+      handleError(err)
     } finally {
-      setBusy(false)
+      setPending('')
     }
   }
 
@@ -55,8 +79,9 @@ export function CodeFlow({ register }) {
     e.preventDefault()
     setError('')
     errors.clear()
+    if (busy || expired) return
     if (!/^[0-9]{6}$/.test(code)) return errors.show('code', 'Enter all six digits of your sign-in code.')
-    setBusy(true)
+    setPending('verify')
     try {
       const res = await api('/auth/verify', { method: 'POST', body: { email: email.trim(), code } })
       signIn(res.token, res.user)
@@ -64,9 +89,9 @@ export function CodeFlow({ register }) {
       navigate('/')
     } catch (err) {
       if (err.status === 401) errors.show('code', err.message)
-      else setError(err.message)
+      else handleError(err)
     } finally {
-      setBusy(false)
+      setPending('')
     }
   }
 
@@ -80,12 +105,12 @@ export function CodeFlow({ register }) {
             : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
         </p>
         {error && <div role="alert" className="error-msg login-error">{error}</div>}
-        {step === 'email' ? (
+        {!sentAt ? (
           <form className="form" noValidate onSubmit={requestCode}>
             {register && (
               <div className="field">
                 <label htmlFor="name">Name</label>
-                <input id="name" value={name} onChange={e => setName(e.target.value)}
+                <input id="name" readOnly={busy} value={name} onChange={e => setName(e.target.value)}
                   required placeholder="Your display name" autoComplete="name" maxLength={120} {...errors.props('name')} />
                 {errors.message('name')}
               </div>
@@ -93,12 +118,12 @@ export function CodeFlow({ register }) {
             <div className="field">
               <label htmlFor="email">{demo ? 'Sample account' : 'WSU email'}</label>
               {demo ? (
-                <select id="email" value={email} onChange={e => setEmail(e.target.value)}>
+                <select id="email" disabled={busy} value={email} onChange={e => setEmail(e.target.value)}>
                   {!register && accounts.map(([address, display]) => <option key={address} value={address}>{display}</option>)}
                   <option value="demo.student@wsu.edu">Demo Student</option>
                 </select>
               ) : (
-                <input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)}
+                <input id="email" readOnly={busy} type="email" value={email} onChange={e => setEmail(e.target.value)}
                   required name="email" placeholder="student@wsu.edu" autoComplete="email" {...errors.props('email')} />
               )}
               {errors.message('email')}
@@ -109,21 +134,29 @@ export function CodeFlow({ register }) {
           </form>
         ) : (
           <form className="form" noValidate onSubmit={verify}>
-            {notice && <p className="hint">{notice}</p>}
-            {debugCode && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong>{demo && <small>No email was sent.</small>}</div>}
+            <p role="status" className="hint">
+              {expired ? 'This code has expired. Resend the code to continue.'
+                : debugCode ? 'Use this development code to continue.'
+                  : `If ${email.trim()} can sign in, check your inbox and spam folder. Use the newest code within 10 minutes.`}
+            </p>
+            {debugCode && !expired && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong>{demo && <small>No email was sent.</small>}</div>}
             <div className="field">
               <label htmlFor="code">6-digit code</label>
-              <input id="code" value={code} onChange={e => setCode(e.target.value)}
+              <input key={sentAt} id="code" readOnly={busy || expired} value={code} onChange={e => setCode(e.target.value)}
                 required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
                 placeholder="000000" autoFocus
                 className="login-code" autoComplete="one-time-code" {...errors.props('code')} />
               {errors.message('code')}
             </div>
-            <button className="btn btn-crimson btn-block" disabled={busy}>
-              {busy ? 'Checking…' : 'Sign in'}
+            <button className="btn btn-crimson btn-block" disabled={busy || expired}>
+              {pending === 'verify' ? 'Checking…' : 'Sign in'}
             </button>
             <button type="button" className="btn btn-ghost btn-block"
-              onClick={() => { setStep('email'); setCode(''); setDebugCode(''); setError(''); errors.clear() }}>
+              disabled={busy || cooldown > 0} onClick={requestCode}>
+              {pending === 'send' ? 'Sending…' : cooldown ? `Resend code in ${cooldown}s` : 'Resend code'}
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" disabled={busy}
+              onClick={() => { setSentAt(0); setCode(''); setDebugCode(''); setError(''); errors.clear() }}>
               Use a different email
             </button>
           </form>

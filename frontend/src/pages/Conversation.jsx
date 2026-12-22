@@ -1,3 +1,4 @@
+import Handoff from '../components/Handoff'
 import ListingImage from '../components/ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -12,14 +13,27 @@ const MESSAGE_PAGE_SIZE = 100
 
 export default function Conversation() {
   const { id } = useParams()
+  return <Thread key={id} id={id} />
+}
+
+function mergeMessages(current, incoming) {
+  const messages = new Map(current.map(message => [message.id, message]))
+  for (const message of incoming) messages.set(message.id, message)
+  return [...messages.values()].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
+}
+
+function Thread({ id }) {
   const { user } = useAuth()
+  const [loadError, setLoadError] = useState('')
+  const [retry, setRetry] = useState(0)
+  const [loadingOlder, setLoadingOlder] = useState(false)
   const [convo, setConvo] = useState(null)
   const [messages, setMessages] = useState([])
   const [offers, setOffers] = useState([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
-  const [hasOlder, setHasOlder] = useState(false)
+  const [hasOlder, setHasOlder] = useState(true)
   const [otherTyping, setOtherTyping] = useState(false)
   const [meetupOpen, setMeetupOpen] = useState(false)
   const [meetupDate, setMeetupDate] = useState('')
@@ -31,22 +45,37 @@ export default function Conversation() {
   const typingTimer = useRef()
 
   const loadMessages = () => api(`/conversations/${id}/messages?limit=${MESSAGE_PAGE_SIZE}`)
-    .then(items => { setMessages(items); setHasOlder(items.length === MESSAGE_PAGE_SIZE) })
+    .then(items => {
+      setMessages(current => mergeMessages(current, items))
+      if (items.length < MESSAGE_PAGE_SIZE) setHasOlder(false)
+    })
     .catch(err => setError(err.message))
 
   const loadOlder = async () => {
+    setLoadingOlder(true)
     try {
       const items = await api(`/conversations/${id}/messages?limit=${MESSAGE_PAGE_SIZE}&offset=${messages.length}`)
-      setMessages(current => [...items, ...current]); setHasOlder(items.length === MESSAGE_PAGE_SIZE)
+      setMessages(current => mergeMessages(current, items)); setHasOlder(items.length === MESSAGE_PAGE_SIZE)
     } catch (err) { setError(err.message) }
+    finally { setLoadingOlder(false) }
   }
 
   useEffect(() => {
-    api(`/conversations/${id}`).then(setConvo).catch(err => setError(err.message))
-    loadMessages(); api('/offers').then(setOffers).catch(() => {})
+    let active = true
+    setLoadError('')
+    api(`/conversations/${id}`)
+      .then(data => { if (active) setConvo(data) })
+      .catch(err => { if (active) setLoadError(err.message) })
+    return () => { active = false }
+  }, [id, retry])
+
+  useEffect(() => {
+    if (!convo) return
+    loadMessages()
+    api('/offers').then(setOffers).catch(err => setError(err.message))
     const timer = setInterval(loadMessages, 20000)
     return () => { clearInterval(timer); clearTimeout(typingTimer.current); sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false }) }
-  }, [id])
+  }, [id, convo])
 
   useEffect(() => onRealtime(event => {
     if (event.type === 'message' && event.conversation_id === Number(id)) loadMessages()
@@ -56,8 +85,12 @@ export default function Conversation() {
     }
   }), [id])
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' }) }, [messages.length])
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'auto', block: 'nearest' }) }, [messages.at(-1)?.id])
 
+  if (loadError) return <div className="container page" role="alert">
+    <p>Couldn’t open this conversation. {loadError}</p>
+    <button className="btn btn-ghost" onClick={() => setRetry(value => value + 1)}>Try again</button>
+  </div>
   if (!convo) return <div className="container page"><div className="empty">Loading…</div></div>
 
   const other = convo.buyer.id === user.id ? convo.seller : convo.buyer
@@ -66,11 +99,12 @@ export default function Conversation() {
 
   const send = async event => {
     event.preventDefault()
-    if (!draft.trim()) return
+    if (sending || !draft.trim()) return
     setSending(true); setError('')
     try {
       const message = await api(`/conversations/${id}/messages`, { method: 'POST', body: { body: draft.trim() } })
-      setMessages(current => [...current, message]); setDraft('')
+      setMessages(current => mergeMessages(current, [message]))
+      setDraft(current => current === draft ? '' : current)
       sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false })
     } catch (err) { setError(err.message) }
     finally { setSending(false) }
@@ -140,7 +174,7 @@ export default function Conversation() {
         <Link to={`/listing/${convo.listing.id}`} className="convo-row">
           <span className="convo-thumb">{cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}</span>
           <span><strong>{convo.listing.title}</strong><div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div></span>
-          <span className="verified-badge">✓ WSU</span>
+          {other.verified_wsu && <span className="verified-badge">✓ Verified WSU email</span>}
         </Link>
         {user.id === convo.seller.id && convo.listing.status === 'available' && <button className="btn btn-ghost convo-sold" onClick={markSold}>Mark sold to {convo.buyer.name.split(' ')[0]}</button>}
       </div>
@@ -163,7 +197,8 @@ export default function Conversation() {
               <button className="btn btn-ghost" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'decline')}>Decline</button>
             </>}
             {offer.status === 'pending' && user.id === lastOffererId && <button className="btn btn-ghost" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'withdraw')}>Withdraw</button>}
-            {offer.status === 'accepted' && <button className="btn btn-crimson" disabled={offerBusy === offer.id} onClick={() => offerAction(offer, 'confirm')}>Confirm handoff</button>}
+            <Handoff offer={offer} userId={user.id} busy={offerBusy === offer.id}
+                onConfirm={() => offerAction(offer, 'confirm')} />
           </div>
           {counter?.offerId === offer.id && <form className="counter-offer-form" onSubmit={submitCounter}>
             <div className="counter-amount"><span>$</span><input type="number" min="1" max="100000" step="0.01" required value={counter.amount} onChange={event => setCounter(value => ({ ...value, amount: event.target.value }))} aria-label="Counteroffer amount" /></div>
@@ -174,7 +209,7 @@ export default function Conversation() {
       })}</div>}
 
       <div className="thread">
-        {hasOlder && <button className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}
+        {hasOlder && messages.length > 0 && <button disabled={loadingOlder} className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}
         {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs')}>
           {message.body}<div className="bubble-time">{new Date(message.created_at + 'Z').toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
           {message.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(message.id)}>Report</button>}
@@ -185,7 +220,7 @@ export default function Conversation() {
 
       <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint">Meet at:</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
       {meetupOpen && <div className="meetup-planner panel"><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><SelectMenu id="meet-spot" ariaLabel="Public meetup spot" value={meetupSpot} onChange={setMeetupSpot} options={MEETUP_SPOTS} /></div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
-      <form className="composer" onSubmit={send}><input value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
+      <form className="composer" onSubmit={send}><input maxLength={4000} value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
     </div>
   )
 }

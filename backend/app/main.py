@@ -11,9 +11,11 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from . import auth, ws
 from .database import Base, engine
@@ -85,3 +87,13 @@ app.mount(
 @app.get("/")
 def health():
     return {"app": "ZZU Thrift", "status": "ok", "go": "Cougs"}
+
+
+@app.get("/ready")
+def readiness():
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(503, "Database unavailable") from exc
+    return {"status": "ready"}
