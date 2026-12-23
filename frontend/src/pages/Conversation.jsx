@@ -3,6 +3,7 @@ import ListingImage from '../components/ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
 import { onRealtime, sendRealtime } from '../realtime'
@@ -194,7 +195,7 @@ function Thread({ id }) {
           <span className="eyebrow">{isCounter ? 'Counteroffer' : 'Offer'} · {offer.status}</span>
           <strong>{offer.amount == null ? 'Trade offer' : `$${offer.amount}`}</strong>
           <span className="offer-sender">{user.id === lastOffererId ? 'Sent by you' : `Sent by ${other.name.split(' ')[0]}`}</span>
-          {offer.status === 'pending' && offer.expires_at && <span className="offer-expiry">Expires {new Date(offer.expires_at + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
+          {offer.status === 'pending' && offer.expires_at && <span className="offer-expiry">Expires {serverDate(offer.expires_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</span>}
           {offer.message && <p>{offer.message}</p>}
           <div className="offer-actions">
             {canRespond && <>
@@ -217,7 +218,7 @@ function Thread({ id }) {
       <div className="thread">
         {hasOlder && messages.length > 0 && <button disabled={loadingOlder} className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}
         {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs')}>
-          {message.body}<div className="bubble-time">{new Date(message.created_at + 'Z').toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
+          {message.body}<div className="bubble-time">{serverDate(message.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
           {message.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(message.id)}>Report</button>}
         </div>)}
         {otherTyping && <div className="typing-indicator" role="status"><i /><i /><i /> {other.name.split(' ')[0]} is typing</div>}

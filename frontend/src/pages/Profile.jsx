@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
+import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { EmptyState, ListingCard, StarRow, Stars } from '../components/shared'
 import AccountPrivacy from '../components/AccountPrivacy'
@@ -288,7 +289,7 @@ export default function Profile() {
               <div className="profile-about">
                 <span className="profile-label">About</span>
                 <p>{profile.bio || (isMe ? 'You haven’t added a bio yet.' : 'This student has not added a bio yet.')}</p>
-                <span className="profile-member-since">Member since {new Date(profile.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' })}</span>
+                <span className="profile-member-since">Member since {serverDate(profile.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' })}</span>
               </div>
               <div className="profile-trust-grid">
                 <div><strong>{profile.completed_sales || 0}</strong><span>Completed</span></div>

@@ -13,19 +13,21 @@ export function ThemeProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('zzu_theme', theme)
   }, [theme])
 
   // Follow the system unless the person has picked explicitly.
   useEffect(() => {
-    if (localStorage.getItem('zzu_theme')) return
     const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = (e) => setTheme(e.matches ? 'dark' : 'light')
+    const onChange = () => setTheme(initialTheme())
     mq.addEventListener('change', onChange)
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  const toggle = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'))
+  const toggle = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    localStorage.setItem('zzu_theme', next)
+    setTheme(next)
+  }
 
   return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>
 }

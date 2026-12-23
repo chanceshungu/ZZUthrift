@@ -2,6 +2,7 @@ import ListingImage from '../components/ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
+import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
 import { CheckIcon, ChevronLeftIcon, HeartIcon, MapPinIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
@@ -121,7 +122,6 @@ function Listing({ id }) {
     const description = document.querySelector('meta[name="description"]')
     const originalTitle = document.title
     const originalDescription = description?.content
-    window.scrollTo(0, 0)
     api(`/listings/${id}`)
       .then(item => {
         if (!current) return
@@ -165,7 +165,7 @@ function Listing({ id }) {
   const trading = listing.listing_type === 'trade'
   const closeLabel = trading ? 'traded' : 'sold'
   const category = CATEGORIES.find(item => item.value === listing.category)?.label
-  const listed = new Date(listing.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  const listed = serverDate(listing.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
   function open(action) {
     if (!user) return navigate('/login')
@@ -320,7 +320,7 @@ function Listing({ id }) {
             )}
           </div>
           {isOwner && listing.expires_at && available && (
-            <p className="hint">Listing expires {new Date(listing.expires_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.</p>
+            <p className="hint">Listing expires {serverDate(listing.expires_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}.</p>
           )}
 
           {seller && (

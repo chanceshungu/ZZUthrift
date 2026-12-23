@@ -2,11 +2,12 @@ import ListingImage from '../components/ListingImage'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
 function sentAt(value) {
-  const date = new Date(value + 'Z')
+  const date = serverDate(value)
   return date.toDateString() === new Date().toDateString()
     ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
     : date.toLocaleDateString([], { month: 'short', day: 'numeric' })

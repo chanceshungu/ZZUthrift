@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
+import { serverDate } from '../dates'
 import { EmptyState } from '../components/shared'
 
 export default function Admin() {
@@ -61,7 +62,7 @@ export default function Admin() {
       {status.environment === 'production' ? 'LIVE PRODUCTION: actions affect real students.' : `Test system (${status.environment})`}
     </p>}
     {status?.cleanup_overdue && <p className="error-msg" role="alert">
-      Daily cleanup has not succeeded in the last 36 hours, so expired data is not being deleted. {status.last_cleanup ? `Last success: ${new Date(status.last_cleanup + 'Z').toLocaleString()}.` : 'It has never succeeded here.'}
+      Daily cleanup has not succeeded in the last 36 hours, so expired data is not being deleted. {status.last_cleanup ? `Last success: ${serverDate(status.last_cleanup + 'Z').toLocaleString()}.` : 'It has never succeeded here.'}
     </p>}
     {error && <div className="error-msg" role="alert">{error}</div>}
     {notice && <div className="success-msg" role="status">{notice}</div>}
@@ -117,7 +118,7 @@ export default function Admin() {
       {history.length === 0 && <p>No moderation actions recorded.</p>}
       {history.map(item => <div className="activity-row" key={item.id}>
         <span><strong>{item.action.replaceAll('_', ' ')} #{item.target_id}</strong><small>{item.reason}</small></span>
-        <span className="hint">Admin #{item.admin_id} · {new Date(item.created_at).toLocaleString()}</span>
+        <span className="hint">Admin #{item.admin_id} · {serverDate(item.created_at).toLocaleString()}</span>
       </div>)}
     </div>
   </div>

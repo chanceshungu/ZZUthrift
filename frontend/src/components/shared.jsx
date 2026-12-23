@@ -2,6 +2,7 @@ import ListingImage from './ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, notify } from '../api'
+import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { ChevronDownIcon, HeartIcon, MapPinIcon, PlusIcon, StarIcon, XIcon } from '../icons'
 import SelectMenu from './SelectMenu'
@@ -62,7 +63,7 @@ export function Stars({ avg, count }) {
 
 function postedAgo(value) {
   if (!value) return 'Recently viewed'
-  const days = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86400000))
+  const days = Math.max(0, Math.floor((Date.now() - serverDate(value).getTime()) / 86400000))
   if (days === 0) return 'Today'
   if (days === 1) return 'Yesterday'
   if (days < 7) return `${days}d ago`

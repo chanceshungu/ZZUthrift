@@ -24,6 +24,7 @@ h1, h2, h3, .page-title {
   line-height: var(--leading-tight);
   text-wrap: balance;
 }
+p { text-wrap: pretty; }
 h1, .page-title { font-size: var(--text-page); margin: 0 0 var(--space-5); }
 h2 { font-size: var(--text-section); margin: 0 0 var(--space-6); }
 h3 { font-size: var(--text-title); }

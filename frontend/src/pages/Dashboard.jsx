@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { serverDate } from '../dates'
 import ListingImage from '../components/ListingImage'
 import { EmptyState, Price } from '../components/shared'
 
@@ -74,7 +75,7 @@ export default function Dashboard() {
         {deleted.length > 0 && <>
           <h2 className="section-label">Recently deleted</h2>
           <div className="panel dashboard-list">{deleted.map(item => <div className="dashboard-listing" key={item.id}>
-            <div><strong>{item.title}</strong><span>Restore by {new Date(item.restore_until + 'Z').toLocaleString([], { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
+            <div><strong>{item.title}</strong><span>Restore by {serverDate(item.restore_until).toLocaleString([], { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span></div>
             <div className="dashboard-row-actions"><button className="btn btn-ghost" disabled={busy === item.id} aria-label={`Restore ${item.title}`} onClick={() => restore(item)}>Restore</button></div>
           </div>)}</div>
         </>}

@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import { api, imgUrl } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { ThemeProvider, useTheme } from './theme'
@@ -316,18 +316,100 @@ function InstallAppButton() {
   return <button className="back-to-top" onClick={async () => { await prompt.prompt(); setPrompt(null) }}>Install app</button>
 }
 
+// Position on the page, ignoring any animation that is still moving it.
+function pageTop(node) {
+  let top = 0
+  for (; node; node = node.offsetParent) top += node.offsetTop
+  return top
+}
+
+const linksTo = href => [...document.querySelectorAll('main a[href]')].filter(node => node.getAttribute('href') === href)
+
+// Going Back returns to the link you followed, even while the page is still loading or has new rows above it.
+function useScrollMemory() {
+  const { pathname, search, key } = useLocation()
+  const type = useNavigationType()
+  const places = useRef(new Map())
+  const page = useRef({})
+  const restoring = useRef(false)
+
+  useEffect(() => {
+    window.history.scrollRestoration = 'manual'
+    const save = () => {
+      if (restoring.current) return
+      // Keep the followed link. The page can still be gliding while the next one loads.
+      const place = places.current.get(page.current.id)
+      const top = window.scrollY
+      places.current.set(page.current.id, place?.href ? { ...place, top, offset: place.offset + place.top - top } : { top })
+    }
+    const follow = event => {
+      const link = event.target.closest?.('main a[href]')
+      if (!link) return
+      const href = link.getAttribute('href')
+      const matches = linksTo(href)
+      // Count from the end, because rows added above can repeat the same item.
+      places.current.set(page.current.id, {
+        top: window.scrollY, href, fromEnd: matches.indexOf(link) - matches.length, offset: pageTop(link) - window.scrollY,
+      })
+    }
+    window.addEventListener('scroll', save, { passive: true })
+    window.addEventListener('click', follow, true)
+    return () => {
+      window.removeEventListener('scroll', save)
+      window.removeEventListener('click', follow, true)
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    const id = key + pathname + search
+    const samePage = page.current.pathname === pathname
+    page.current = { id, pathname }
+    if (samePage) places.current.set(id, { top: window.scrollY })
+    else restoring.current = type === 'POP' && places.current.has(id)
+  }, [key, pathname, search])
+
+  useEffect(() => {
+    if (!restoring.current) return
+    const place = places.current.get(page.current.id)
+    const go = () => {
+      const link = place.href && linksTo(place.href).at(place.fromEnd)
+      window.scrollTo({ top: link ? pageTop(link) - place.offset : place.top, behavior: 'instant' })
+    }
+    const observer = new ResizeObserver(go)
+    const inputs = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    const release = () => {
+      clearTimeout(timer)
+      observer.disconnect()
+      inputs.forEach(name => window.removeEventListener(name, stop))
+    }
+    const stop = () => {
+      restoring.current = false
+      places.current.set(page.current.id, { top: window.scrollY })
+      release()
+    }
+    const timer = setTimeout(stop, 3000)
+    inputs.forEach(name => window.addEventListener(name, stop, { passive: true }))
+    observer.observe(document.body)
+    return release
+  }, [pathname])
+
+  return restoring
+}
+
 function AppRoutes() {
   const { pathname, search, hash, key } = useLocation()
   const query = new URLSearchParams(search).get('q')
 
+  const restoring = useScrollMemory()
+
   useEffect(() => { document.title = pageTitle(pathname, query) }, [pathname, query])
 
   useEffect(() => {
-    if (!hash) window.scrollTo({ top: 0, behavior: 'instant' })
+    if (!hash && !restoring.current) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname, query, hash])
 
   useEffect(() => {
-    if (!hash) return
+    if (!hash || restoring.current) return
     const jump = () => {
       const target = document.getElementById(hash.slice(1))
       if (!target) return false

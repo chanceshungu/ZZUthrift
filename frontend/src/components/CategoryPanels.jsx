@@ -51,8 +51,11 @@ export default function CategoryPanels({ category, onChoose, rotate }) {
           <button key={item.value} className={'category-panel' + (index === open ? ' open' : '')}
             aria-pressed={index === chosen} onClick={() => onChoose(item.value)} onFocus={() => setPreview(index)}
             onPointerEnter={event => { if (event.pointerType === 'mouse') setPreview(index) }}>
-            <img src={`/categories/${item.value || 'all'}.webp`} alt="" width="720" height="560" />
-            <span>{item.label}</span>
+            {/* Only the face lifts, so the button never slides out from under the mouse. */}
+            <span className="category-face">
+              <img src={`/categories/${item.value || 'all'}.webp`} alt="" width="720" height="560" />
+              <span>{item.label}</span>
+            </span>
           </button>
         ))}
       </div>

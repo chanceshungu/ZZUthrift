@@ -23,10 +23,7 @@ function DiscoveryRail({ title, items }) {
   if (!items.length) return null
   return (
     <section className="discovery-section" aria-label={title}>
-      <div className="discovery-heading">
-        <div><h3>{title}</h3></div>
-        <span className="swipe-hint">Swipe to explore <ArrowRightIcon size={16} /></span>
-      </div>
+      <h3>{title}</h3>
       <div className="discovery-rail">
         {items.map(listing => <ListingCard key={listing.id} listing={listing} />)}
       </div>
@@ -300,10 +297,10 @@ export default function Home() {
           </div>
         )}
 
-        {!hasDiscoveryFilters && <>
+        {!hasDiscoveryFilters && <div className={'discovery' + (recent.length + recommendations.length <= 4 ? ' together' : '')}>
           <DiscoveryRail title="Recently viewed" items={recent} />
-          <DiscoveryRail title="Recommended for you" items={recommendations} />
-        </>}
+          <DiscoveryRail title="Recommended" items={recommendations} />
+        </div>}
 
         {error ? (
           <div className="empty" role="alert"><div className="big">We couldn’t load the marketplace</div><p>{error}</p>

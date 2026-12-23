@@ -22,3 +22,23 @@ test('reduced motion shows everything at once with no animation', async ({ page 
   await expect(page.locator('.waiting')).toHaveCount(0)
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
 })
+
+for (const reducedMotion of ['no-preference', 'reduce']) {
+  test(`the sort menu opens and closes with motion set to ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('/')
+    const sort = page.getByRole('combobox', { name: 'Sort' })
+    const menu = page.locator('#market-sort-options')
+    const moving = () => menu.evaluate(node => node.getAnimations({ subtree: true }).length > 0)
+    await sort.click()
+    expect(await moving()).toBe(reducedMotion === 'no-preference')
+    await expect(menu).toHaveCSS('opacity', '1')
+    await page.getByRole('option', { name: 'Price: low to high' }).click()
+    await expect(menu).toBeHidden()
+    await expect(sort).toContainText('Price: low to high')
+    await sort.press('ArrowDown')
+    await expect(page.getByRole('option')).toHaveCount(3)
+    await sort.press('Escape')
+    await expect(page.getByRole('option')).toHaveCount(0)
+  })
+}

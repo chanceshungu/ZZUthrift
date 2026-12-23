@@ -77,23 +77,22 @@ export default function SelectMenu({
         <span>{selected?.label || 'Choose an option'}</span>
         <ChevronDownIcon size={16} />
       </button>
-      {open && (
-        <div className="editorial-select-menu" id={listId} role="listbox" aria-label={ariaLabel}
-          onMouseDown={event => event.preventDefault()}>
-          {normalized.map((option, index) => {
-            const active = String(option.value) === String(value)
-            return (
-              <button type="button" role="option" tabIndex={-1} aria-selected={active} key={option.value}
-                ref={index === highlighted ? activeOption : null} id={`${listId}-${index}`}
-                className={(active ? 'selected ' : '') + (highlighted === index ? 'highlighted' : '')}
-                onMouseEnter={() => setHighlighted(index)} onClick={() => choose(option)}>
-                <span className="editorial-option-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                <span>{option.label}</span>
-              </button>
-            )
-          })}
-        </div>
-      )}
+      {/* It stays on the page while closed so it can animate out. */}
+      <div className="editorial-select-menu" id={listId} role="listbox" aria-label={open ? ariaLabel : undefined} hidden={!open}
+        onMouseDown={event => event.preventDefault()}>
+        {normalized.map((option, index) => {
+          const active = String(option.value) === String(value)
+          return (
+            <button type="button" role="option" tabIndex={-1} aria-selected={active} key={option.value}
+              ref={index === highlighted ? activeOption : null} id={`${listId}-${index}`}
+              className={(active ? 'selected ' : '') + (highlighted === index ? 'highlighted' : '')}
+              onMouseEnter={() => setHighlighted(index)} onClick={() => choose(option)}>
+              <span className="editorial-option-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <span>{option.label}</span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

@@ -20,7 +20,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .section-label-row, .empty-state-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .section-label-row { justify-content: space-between; }
 .stars { display: inline-flex; vertical-align: text-bottom; color: var(--accent-text); }
-.verified-badge svg, .seller-verified svg, .card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg, .swipe-hint svg { vertical-align: text-bottom; }
+.verified-badge svg, .seller-verified svg, .card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg { vertical-align: text-bottom; }
 .card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg { color: var(--accent-text); }
 .verified-badge, .eyebrow { font-size: var(--text-small); color: var(--gray); font-weight: 500; }
 .verified-badge { display: inline-block; white-space: nowrap; margin-inline-start: var(--space-2); }
@@ -77,6 +77,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
   color: var(--accent-text); padding: var(--space-3) var(--space-4); font-size: var(--text-small);
   background: var(--crimson-tint); border-radius: var(--r-input);
 }
+.error-msg:not(:last-child), .success-msg:not(:last-child) { margin-bottom: var(--space-4); }
 .success-msg { color: var(--ink); background: var(--surface-2); }
 .upload-row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
 .upload-thumb, .upload-add { width: 6rem; aspect-ratio: 1; border-radius: var(--r-input); }
@@ -103,6 +104,8 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
   background: var(--surface); padding: var(--space-1); border: 1px solid var(--line);
   border-radius: var(--r-input); box-shadow: var(--shadow-raised);
 }
+/* A closing menu must not catch clicks. */
+.editorial-select-menu[hidden] { pointer-events: none; }
 .editorial-select-menu button {
   width: 100%; min-height: var(--space-11); background: transparent;
   padding: var(--space-2) var(--space-3); border: none; border-radius: var(--space-2);

@@ -2,6 +2,7 @@ import Handoff from '../components/Handoff'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
@@ -92,7 +93,7 @@ export default function Activity() {
           <Link key={item.id} to={item.url || '#'} className={'activity-row' + (item.read ? '' : ' unread')}
             onClick={() => markRead(item)}>
             <span><strong>{item.title}</strong><small>{item.body}</small></span>
-            <time>{new Date(item.created_at).toLocaleDateString()}</time>
+            <time>{serverDate(item.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</time>
           </Link>
         ))}
       </div>
@@ -104,9 +105,9 @@ export default function Activity() {
           const lastOffererId = (item.last_offered_by || 'buyer') === 'buyer' ? item.buyer_id : item.seller_id
           const canRespond = item.status === 'pending' && user.id !== lastOffererId
           return <div className="activity-row offer-activity-row" key={item.id}>
-            <span><strong>{item.amount == null ? 'Trade / free offer' : `$${item.amount}`}</strong><small>{item.message || `Status: ${item.status}`}{Number(item.counter_count || 0) > 0 ? ' · Counteroffer' : ''}{item.status === 'pending' && item.expires_at ? ` · Expires ${new Date(item.expires_at + 'Z').toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</small></span>
+            <span><strong>{item.amount == null ? 'Trade / free offer' : `$${item.amount}`}</strong><small>{item.message || `Status: ${item.status}`}{Number(item.counter_count || 0) > 0 ? ' · Counteroffer' : ''}{item.status === 'pending' && item.expires_at ? ` · Expires ${serverDate(item.expires_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</small></span>
             <span className="activity-actions">
-              {canRespond && <><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'accept')}>Accept</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => startCounter(item)}>Counter</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'decline')}>Decline</button></>}
+              {canRespond && <><button className="btn btn-crimson" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'accept')}>Accept</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => startCounter(item)}>Counteroffer</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'decline')}>Decline</button></>}
               {item.status === 'pending' && user.id === lastOffererId && <button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'withdraw')}>Withdraw</button>}
               <Handoff offer={item} userId={user.id} busy={offerBusy === item.id}
                 onConfirm={() => offerAction(item.id, 'confirm')} />
