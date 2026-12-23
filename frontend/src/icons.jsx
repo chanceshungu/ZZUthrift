@@ -34,6 +34,9 @@ export const XIcon = (p) => <Icon {...p}><path d="m6 6 12 12M18 6 6 18" /></Icon
 export const CheckIcon = (p) => <Icon {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>
 export const PlusIcon = (p) => <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>
 export const StarIcon = ({ filled, ...p }) => <Icon {...p}><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" fill={filled ? 'currentColor' : 'none'} /></Icon>
+export const HelpIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8M12 16.6v.1" /></Icon>
+export const BellIcon = (p) => <Icon {...p}><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15Z" /><path d="M10 20.5a2.2 2.2 0 0 0 4 0" /></Icon>
+export const ChartIcon = (p) => <Icon {...p}><path d="M5 20v-7M12 20V5M19 20v-10" /></Icon>
 export const TagIcon = (p) => <Icon {...p}><path d="M20 13 13 20l-9-9V4h7Z" /><circle cx="8" cy="8" r="1" /></Icon>
 export const SwapIcon = (p) => <Icon {...p}><path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3" /></Icon>
 export const GiftIcon = (p) => <Icon {...p}><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13" /><path d="M12 7H8.5A2.5 2.5 0 1 1 11 4.5ZM12 7h3.5A2.5 2.5 0 1 0 13 4.5Z" /></Icon>

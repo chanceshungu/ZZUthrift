@@ -51,6 +51,7 @@
   --content: 1160px;
   --nav-height: 48px;
   --bottom-nav: 64px;
+  --side-nav: 64px;
   --nav-offset: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
   --r-card: 20px;
   --r-panel: 24px;
@@ -76,6 +77,14 @@
   --z-toast: 60;
   --z-skip: 70;
   --blur-nav: saturate(180%) blur(20px);
+}
+
+/* Keeps page content clear of the side bar. */
+@media (min-width: 761px) {
+  :root { --gutter: max(clamp(var(--space-5), 5vw, 64px), calc(var(--side-nav) + var(--space-6))); }
+}
+@media (min-width: 761px) and (hover: none) {
+  :root { --side-nav: 84px; }
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

@@ -203,15 +203,16 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
   border-bottom: 1px solid var(--line);
 }
 .masthead-inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   height: 100%;
+  padding-left: max(var(--space-3), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--space-3), env(safe-area-inset-right, 0px));
   font-size: var(--text-small);
 }
 .masthead a { color: inherit; }
-.wordmark, .nav-actions, .nav-links, .icon-btn {
+.wordmark, .nav-actions, .icon-btn {
   display: flex;
   align-items: center;
 }
@@ -230,10 +231,48 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
   mask: url('/brand/zzu-thrift-mark.png') center / contain no-repeat;
 }
 [data-theme='dark'] .wordmark::before { background: var(--ink); }
-.nav-links { gap: clamp(var(--space-4), 3.5vw, var(--space-12)); }
-.nav-links a, .nav-login { display: grid; align-items: center; min-height: var(--space-10); }
-.nav-login { margin-left: var(--space-3); font-weight: 500; }
+.nav-login { display: grid; align-items: center; min-height: var(--space-10); }
+.nav-login { padding-inline: var(--space-3); font-weight: 500; }
 .nav-actions { gap: var(--space-1); }
+.nav-actions:last-child { justify-content: flex-end; }
+
+/* Side bar */
+.side-nav {
+  position: fixed; z-index: var(--z-sticky); inset: 0 auto 0 0;
+  display: flex; flex-direction: column; justify-content: safe center; gap: var(--space-1);
+  width: calc(var(--side-nav) + env(safe-area-inset-left, 0px));
+  padding: var(--nav-offset) var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-left, 0px));
+  overflow: hidden auto; scrollbar-width: none;
+  border-right: 1px solid var(--line); background: var(--overlay-material, var(--canvas));
+  -webkit-backdrop-filter: var(--material-filter, none); backdrop-filter: var(--material-filter, none);
+  transition: width var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease);
+}
+.side-nav a {
+  display: flex; flex: none; align-items: center; gap: var(--space-4); min-height: var(--space-12);
+  padding-inline: var(--space-3); border-radius: var(--r-input); color: var(--ink);
+  font-size: var(--text-small); font-weight: 500; white-space: nowrap;
+}
+.side-nav svg { flex: none; transition: scale var(--t-med) var(--spring); }
+.side-nav a[aria-current] { color: var(--accent-text); background: var(--crimson-tint); }
+.side-nav a:focus-visible { outline-offset: -3px; }
+@media (hover: hover) {
+  .side-nav a:hover { background: var(--surface-2); text-decoration: none; }
+  .side-nav a:hover svg { scale: 1.15; }
+  .side-nav span { opacity: 0; translate: -12px 0; transition: opacity var(--t-fast) var(--ease), translate var(--t-med) var(--ease); }
+}
+/* The short wait stops it opening when the mouse only passes by. */
+.side-nav:is(:hover, :has(:focus-visible)) {
+  width: calc(13rem + env(safe-area-inset-left, 0px)); transition-delay: 80ms;
+  box-shadow: var(--shadow-raised);
+}
+.side-nav:is(:hover, :has(:focus-visible)) span { opacity: 1; translate: none; transition-delay: calc(var(--i) * 30ms + 120ms); }
+/* Touch screens cannot hover, so the names always show under the icons. */
+@media (hover: none) {
+  .side-nav, .side-nav:is(:hover, :has(:focus-visible)) { width: calc(var(--side-nav) + env(safe-area-inset-left, 0px)); box-shadow: none; }
+  .side-nav a { flex-direction: column; justify-content: center; gap: var(--space-1); padding: var(--space-2) 0; font-size: var(--text-caption); line-height: 1.2; text-align: center; white-space: normal; }
+}
+@media print { .side-nav { display: none; } }
+
 .icon-btn {
   border: 0;
   padding: 0;
@@ -397,7 +436,7 @@ html:has(.nav-dialog[open]) { overflow: hidden; }
   .icon-btn, .fav-btn, .card-description button, .upload-thumb button {
     min-width: var(--space-11); min-height: var(--space-11);
   }
-  .nav-links a, .nav-login, .wordmark, #search-suggestions li, .account-links a {
+  .nav-login, .wordmark, #search-suggestions li, .account-links a {
     min-height: var(--space-11);
   }
   .footer-links a, .search-shortcuts a, .back-to-top {
@@ -405,12 +444,11 @@ html:has(.nav-dialog[open]) { overflow: hidden; }
   }
 }
 @media (max-width: 760px) {
-  .nav-links { display: none; }
-  .nav-actions { gap: 0; margin-right: calc(-1 * var(--space-2)); }
-  .nav-login { margin-right: var(--space-2); }
+  .side-nav { display: none; }
+  .nav-actions { gap: 0; }
   .masthead-inner {
-    padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
-    padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
+    padding-left: max(var(--space-2), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--space-2), env(safe-area-inset-right, 0px));
   }
   .bottom-nav {
     position: fixed;

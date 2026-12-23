@@ -7,8 +7,8 @@ import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
 import { EmptyState } from './components/shared'
 import { pageTitle } from './page-title'
 import {
-  ArrowRightIcon, ArrowUpIcon, BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
-  PlusCircleIcon, SearchIcon, SunIcon, UserIcon, XIcon,
+  ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MessageIcon, MoonIcon,
+  PlusCircleIcon, SearchIcon, SunIcon, TagIcon, UserIcon, XIcon,
 } from './icons'
 
 const Home = lazy(() => import('./pages/Home'))
@@ -203,14 +203,7 @@ function TopNav() {
 
   return (
     <header className="masthead">
-      <div className="container masthead-inner">
-        <Link to="/" className="wordmark">ZZU Thrift</Link>
-        <nav className="nav-links" aria-label="Marketplace">
-          <Link to="/#marketplace">Browse</Link>
-          <Link to="/wanted">Wanted</Link>
-          <Link to="/#how-it-works">How it works</Link>
-          <Link to="/sell">Sell</Link>
-        </nav>
+      <div className="masthead-inner">
         <div className="nav-actions">
           <button className="icon-btn" aria-label="Open search" aria-haspopup="dialog" onClick={() => setDialog('search')}>
             <SearchIcon />
@@ -218,6 +211,9 @@ function TopNav() {
           <button className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
             {theme === 'dark' ? <SunIcon size={20} /> : <MoonIcon size={20} />}
           </button>
+        </div>
+        <Link to="/" className="wordmark">ZZU Thrift</Link>
+        <div className="nav-actions">
           {user ? <>
             <Link to="/inbox" className="icon-btn nav-inbox" aria-label={unread ? `Inbox, ${unread} unread` : 'Inbox'}>
               <MessageIcon />
@@ -233,6 +229,32 @@ function TopNav() {
       {dialog === 'search' && <SearchDialog onDismiss={close} />}
       {dialog === 'account' && user && <AccountMenu unread={unread} onDismiss={close} />}
     </header>
+  )
+}
+
+// Wide screens: a strip of icons that opens to show the names.
+function SideNav() {
+  const { user } = useAuth()
+  const { pathname } = useLocation()
+  const links = [
+    ['/#marketplace', 'Browse', TagIcon],
+    ['/wanted', 'Wanted', CompassIcon],
+    ['/sell', 'Sell', PlusCircleIcon],
+    ['/saved', 'Saved', BookmarkIcon],
+    ...(user ? [['/dashboard', 'Dashboard', ChartIcon], ['/activity', 'Activity', BellIcon]] : []),
+    ['/#how-it-works', 'How it works', HelpIcon],
+  ]
+
+  return (
+    <nav className="side-nav" aria-label="Marketplace">
+      {links.map(([to, label, Icon], index) => (
+        <Link key={to} to={to} style={{ '--i': index }}
+          aria-current={pathname === to || (label === 'Browse' && /^\/(category\/|$)/.test(pathname)) ? 'page' : undefined}>
+          <Icon />
+          <span>{label}</span>
+        </Link>
+      ))}
+    </nav>
   )
 }
 
@@ -522,6 +544,7 @@ export default function App() {
             </aside>
           )}
           <TopNav />
+          <SideNav />
           <main id="main" tabIndex={-1}>
             <Suspense fallback={<div className="route-loading" role="status"><span className="sr-only">Loading page…</span></div>}>
               <AppRoutes />
