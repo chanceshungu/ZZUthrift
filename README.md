@@ -31,3 +31,9 @@ After the exchange, the seller can mark the item as sold in the conversation.
 Choose **Try a demo account**, pick Avery or Jordan, then select **Get demo code** and **Sign in**. The demo uses sample listings and shows the code on screen.
 
 [Run ZZU Thrift on your computer](docs/development.md#run-locally) · [Hosting guide](docs/hosting.md) · [Security checklist](SECURITY.md)
+
+## Made by Chance Shungu
+
+I'm a Washington State University student. I built ZZU Thrift to give Cougs an easy, local way to buy, sell and trade with each other.
+
+I got sick and tired of missing sales on Snapchat stories because they would disappear too fast. We already do it so much, I figured we might as well have our own website just for our school. Hope you enjoy it, and tell your friends about it!
