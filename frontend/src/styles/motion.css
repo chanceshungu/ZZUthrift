@@ -1,0 +1,70 @@
+/* Page motion. Everything here is off when the visitor asks for less movement. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero: the photo settles, then the headline rises word by word. */
+  .hero-photo { animation: hero-settle 1.8s var(--ease) backwards; }
+  .hero-word, .hero-copy p, .hero-actions { animation: rise-in .8s var(--ease) calc(var(--i, 0) * 90ms + .15s) backwards; }
+  .hero-word { display: inline-block; }
+
+  /* Listings arrive one after another. */
+  .grid > .card, .discovery-rail > .card { animation: rise-in var(--t-slow) var(--ease) calc(var(--i, 0) * 70ms) backwards; }
+  .card:nth-child(4n + 2) { --i: 1; }
+  .card:nth-child(4n + 3) { --i: 2; }
+  .card:nth-child(4n + 4) { --i: 3; }
+
+  /* Info sections: each part enters in turn once the section is on screen. */
+  .info-band .container > *, .steps li { transition: opacity var(--t-slow) var(--ease), translate .8s var(--ease), scale .8s var(--ease); }
+  .info-band .container > :nth-child(2) { transition-delay: .12s; }
+  .info-band .container > :nth-child(n + 3) { transition-delay: .24s; }
+  .info-band.waiting .container > * { opacity: 0; translate: 0 var(--space-10); }
+  .info-band.waiting .container > .steps { opacity: 1; translate: none; }
+  .info-band.waiting .campus-photo { translate: calc(-1 * var(--space-12)) 0; scale: .96; }
+  .info-band.waiting .container > svg { translate: none; scale: .4; }
+  .steps li:nth-child(2) { transition-delay: .3s; }
+  .steps li:nth-child(3) { transition-delay: .5s; }
+  .info-band.waiting .steps li { opacity: 0; translate: 0 var(--space-8); }
+  .steps li::after { transition: scale 1s var(--ease) .3s; }
+  .steps li:nth-child(2)::after { transition-delay: .6s; }
+  .steps li:nth-child(3)::after { transition-delay: .9s; }
+  .info-band.waiting .steps li::after { scale: 0 1; }
+
+  /* Other pages: the content rises as the page opens. */
+  .page > * { animation: rise-in var(--t-slow) var(--ease) calc(var(--i, 0) * 70ms) backwards; }
+  .page > :nth-child(2) { --i: 1; }
+  .page > :nth-child(3) { --i: 2; }
+  .page > :nth-child(n + 4) { --i: 3; }
+  .detail-photo { animation: photo-in .7s var(--ease) backwards; }
+
+  /* Small replies to a tap. */
+  .fav-btn { transition: scale var(--t-fast) var(--ease); }
+  .fav-btn:active { scale: .85; }
+  .fav-btn[aria-pressed="true"] svg { animation: heart-pop .5s var(--spring); }
+  .unread-dot { animation: dot-pop .5s var(--spring); }
+  .skeleton-card { animation: skeleton-pulse 1.1s ease-in-out infinite alternate; }
+
+  /* The photo drifts slower than the page, and cards grow into view, where the browser supports it. */
+  @supports (animation-timeline: view()) {
+    .hero-photo {
+      animation: hero-settle 1.8s var(--ease) backwards, hero-drift linear both;
+      animation-timeline: auto, scroll(root); animation-range: normal, 0 48rem;
+    }
+    .grid .card-media { animation: card-grow linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .card-img img { transition: transform var(--t-slow) var(--ease); }
+    .card:hover .card-img img { transform: scale(1.06); }
+    .card-img { transition: translate var(--t-med) var(--spring), box-shadow var(--t-med) var(--ease); }
+    .card:hover .card-img { translate: 0 -8px; box-shadow: var(--shadow-raised); }
+    .fav-btn, .card-media .pennant { z-index: 1; }
+    .btn svg { transition: translate var(--t-fast) var(--ease); }
+    .btn:hover > svg:last-child:not(:first-child) { translate: 4px 0; }
+  }
+}
+@keyframes rise-in { from { opacity: 0; translate: 0 2rem; } }
+@keyframes hero-settle { from { opacity: 0; scale: 1.12; } }
+@keyframes hero-drift { to { translate: 0 14%; } }
+@keyframes card-grow { from { scale: .86; } }
+@keyframes photo-in { from { opacity: 0; scale: .96; } }
+@keyframes heart-pop { 0% { scale: .5; } 60% { scale: 1.3; } }
+@keyframes dot-pop { from { scale: 0; } }
+@keyframes skeleton-pulse { to { opacity: .55; } }

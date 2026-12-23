@@ -10,6 +10,7 @@ import CreateListing from './CreateListing'
 import Inbox from './Inbox'
 import Login from './Login'
 import Profile from './Profile'
+import Activity from './Activity'
 import Admin from './Admin'
 import Dashboard from './Dashboard'
 
@@ -41,6 +42,7 @@ function renderPage(url, user = null) {
           <Route path="/sell" element={<CreateListing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/inbox" element={<Inbox />} />
+          <Route path="/activity" element={<Activity />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/dashboard" element={<Dashboard />} />
         </Routes>
@@ -171,6 +173,32 @@ describe('Marketplace page accessibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }))
     expect(await screen.findByText(/operator needs to review/)).toBeVisible()
     expect(api).toHaveBeenCalledWith('/users/me/delete', { method: 'POST', body: { code: '123456', confirm: 'DELETE' } })
+  })
+
+  it('puts alerts before notification settings and explains blocked browser alerts', async () => {
+    vi.stubGlobal('Notification', { permission: 'denied' })
+    const original = api.getMockImplementation()
+    api.mockImplementation(async path => {
+      if (path === '/notifications') return [{ id: 1, kind: 'new_message', title: 'New message from Jo', body: 'Is it available?', url: '/inbox/3', read: false, created_at: '2026-12-20T10:00:00' }]
+      if (path === '/saved-searches') return []
+      return original(path)
+    })
+    const check = renderPage('/activity', seller)
+    await screen.findByText('New message from Jo')
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)
+    expect(headings.indexOf('Alerts')).toBeLessThan(headings.indexOf('Notification settings'))
+    expect(screen.getByText(/blocked in your browser/i)).toBeVisible()
+    await check()
+  })
+
+  it('shows a photo beside each listing on the dashboard', async () => {
+    const original = api.getMockImplementation()
+    api.mockImplementation(async path => path === '/listings/mine' ? [listing, { ...listing, id: 13, title: 'No photo yet', images: [] }] : original(path))
+    const check = renderPage('/dashboard', seller)
+    const row = (await screen.findByRole('link', { name: listing.title })).closest('.dashboard-listing')
+    expect(row.querySelector('img').getAttribute('src')).toContain('/uploads/front.webp')
+    expect(screen.getByRole('link', { name: 'No photo yet' })).toBeVisible()
+    await check()
   })
 
   it('restores a recently deleted listing from the dashboard', async () => {

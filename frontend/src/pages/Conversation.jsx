@@ -7,6 +7,7 @@ import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
 import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
+import { CheckIcon, MapPinIcon } from '../icons'
 import SelectMenu from '../components/SelectMenu'
 import { CampusMapButton } from '../components/CampusMap'
 import { CAMPUS_SPOTS, findSpot } from '../campus-spots'
@@ -179,7 +180,7 @@ function Thread({ id }) {
         <Link to={`/listing/${convo.listing.id}`} className="convo-row">
           <span className="convo-thumb">{cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}</span>
           <span><strong>{convo.listing.title}</strong><div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div></span>
-          {other.verified_wsu && <span className="verified-badge" title="WSU mailbox access verified; identity and enrollment are self-reported.">✓ Verified WSU email</span>}
+          {other.verified_wsu && <span className="verified-badge" title="WSU mailbox access verified; identity and enrollment are self-reported."><CheckIcon size={16} /> Verified WSU email</span>}
         </Link>
         {user.id === convo.seller.id && convo.listing.status === 'available' && <button className="btn btn-ghost convo-sold" onClick={markSold}>Mark sold to {convo.buyer.name.split(' ')[0]}</button>}
       </div>
@@ -223,7 +224,7 @@ function Thread({ id }) {
         <div ref={endRef} />
       </div>
 
-      <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint">Meet at:</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
+      <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint"><MapPinIcon size={16} /> Meet at</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
       {meetupOpen && <div className="meetup-planner panel"><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><SelectMenu id="meet-spot" ariaLabel="Public meetup spot" value={meetupSpot} onChange={setMeetupSpot} options={MEETUP_SPOTS} />{findSpot(meetupSpot) && <CampusMapButton spot={findSpot(meetupSpot)} />}</div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
       <form className="composer" onSubmit={send}><input maxLength={4000} value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
     </div>

@@ -26,6 +26,7 @@
   --text-body: 1.0625rem;
   --text-lead: clamp(1.125rem, 2vw, 1.5rem);
   --text-title: 1.5rem;
+  --text-heading: clamp(1.75rem, 2.6vw, 2.25rem);
   --text-page: clamp(2rem, 4vw, 2.75rem);
   --text-section: clamp(2rem, 4.5vw, 3.5rem);
   --text-hero: clamp(2.5rem, 7vw, 5rem);

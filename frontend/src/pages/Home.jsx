@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import CampusMap from '../components/CampusMap'
 import CampusPreview from '../components/CampusPreview'
@@ -8,7 +8,7 @@ import { useAuth } from '../auth'
 import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard, ListingSkeleton } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
 import { getBrowseFilters, getRecentListings, saveBrowseFilters } from '../discovery'
-import { ArrowRightIcon, GiftIcon, MapPinIcon, MessageIcon, SearchIcon, ShieldCheckIcon, SlidersIcon, SwapIcon, TagIcon } from '../icons'
+import { ArrowRightIcon, GiftIcon, ShieldCheckIcon, SlidersIcon, SwapIcon, TagIcon, XIcon } from '../icons'
 import { track } from '../telemetry'
 
 const TYPES = [
@@ -17,6 +17,7 @@ const TYPES = [
   { value: 'free', label: 'Free', icon: GiftIcon },
 ]
 const PAGE_SIZE = 30
+const HEADLINE = 'Campus sales that outlast a story'.split(' ')
 
 function DiscoveryRail({ title, items }) {
   if (!items.length) return null
@@ -24,7 +25,7 @@ function DiscoveryRail({ title, items }) {
     <section className="discovery-section" aria-label={title}>
       <div className="discovery-heading">
         <div><h3>{title}</h3></div>
-        <span className="swipe-hint">Swipe to explore <span aria-hidden="true">→</span></span>
+        <span className="swipe-hint">Swipe to explore <ArrowRightIcon size={16} /></span>
       </div>
       <div className="discovery-rail">
         {items.map(listing => <ListingCard key={listing.id} listing={listing} />)}
@@ -204,7 +205,7 @@ export default function Home() {
 
   const filterChips = appliedFilters.length > 0 && <div className="applied-filters" role="group" aria-label="Applied filters">
     <span>Active</span>
-    {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<span aria-hidden="true">×</span></button>)}
+    {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<XIcon size={16} /></button>)}
     <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', course_code: '', max_price: '', pickup_area: '' })}>Clear all</button>
   </div>
 
@@ -219,9 +220,9 @@ export default function Home() {
           <img className="hero-photo" src="/campus/7.webp" alt="A bronze cougar statue on campus" width="1120" height="747" fetchpriority="high" />
           <div className="container">
             <div className="hero-copy">
-              <h1 id="hero-title">Good finds.<br />On campus.</h1>
-              <p>Buy, sell, and trade with fellow WSU students right here in Pullman.</p>
-              <div className="hero-actions">
+              <h1 id="hero-title">{HEADLINE.map((word, i) => <Fragment key={word}>{i > 0 && ' '}<span className="hero-word" style={{ '--i': i }}>{word}</span></Fragment>)}</h1>
+              <p style={{ '--i': 6 }}>Buy, sell, and trade with fellow WSU students right here in Pullman.</p>
+              <div className="hero-actions" style={{ '--i': 7 }}>
                 <a className="btn btn-light" href="#marketplace">Browse the marketplace</a>
                 <Link className="btn btn-outline-light" to={sellPath}>Sell something</Link>
               </div>
@@ -249,7 +250,7 @@ export default function Home() {
           } : {})}>
           <div className="mobile-filter-head">
             <div><FilterHeading>Filters</FilterHeading></div>
-            <button onClick={() => setShowFilters(false)} aria-label="Close filters">×</button>
+            <button onClick={() => setShowFilters(false)} aria-label="Close filters"><XIcon /></button>
           </div>
           <div className="filters">
             <div className="filter-primary-row">
@@ -257,7 +258,7 @@ export default function Home() {
               {TYPES.map(item => (
                 <button key={item.value} className={'chip' + (type === item.value ? ' on' : '')}
                   aria-pressed={type === item.value} onClick={() => patch({ type: type === item.value ? '' : item.value })}>
-                  <item.icon size={17} />{item.label}
+                  <item.icon size={16} />{item.label}
                 </button>
               ))}
               </div>
@@ -265,7 +266,7 @@ export default function Home() {
                 <div className="sort-control"><span>Sort</span><SelectMenu id="market-sort" ariaLabel="Sort" value={sort} onChange={value => patch({ sort: value })}
                   options={[...(activeQ ? [{ value: 'relevance', label: 'Best match' }] : []), { value: 'newest', label: 'Newest first' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }]} /></div>
                 <button className={'more-filters-btn' + (showAdvancedFilters ? ' on' : '')} onClick={() => setShowMoreFilters(value => !value)} aria-expanded={showAdvancedFilters}>
-                  <SlidersIcon size={17} /> More filters {advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}
+                  <SlidersIcon size={16} /> More filters {advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}
                 </button>
               </div>
             </div>
@@ -329,15 +330,15 @@ export default function Home() {
 
       {isLanding && <>
         <Band id="how-it-works" title="How it works">
-          <div className="steps">
-            <article><SearchIcon size={28} /><h3>Find your item</h3><p>Browse nearby listings or save a search for a textbook, a bike, or your next desk.</p></article>
-            <article><MessageIcon size={28} /><h3>Talk it over</h3><p>Ask about the condition, offer a price, or suggest a trade in messages.</p></article>
-            <article><MapPinIcon size={28} /><h3>Meet on campus</h3><p>Pick a public spot, check the item together, and pay or trade in person.</p></article>
-          </div>
+          <ol className="steps">
+            <li><h3>Find your item</h3><p>Browse nearby listings or save a search for a textbook, a bike, or your next desk.</p></li>
+            <li><h3>Talk it over</h3><p>Ask about the condition, offer a price, or suggest a trade in messages.</p></li>
+            <li><h3>Meet on campus</h3><p>Pick a public spot, check the item together, and pay or trade in person.</p></li>
+          </ol>
         </Band>
         <Band id="safety" title="A safer meetup">
           <p>Choose a busy place like the CUB during the day. Tell a friend where you’re going and hold off on payment until you’ve seen the item.</p>
-          <Link className="btn btn-link" to="/legal#terms">Community guidelines <ArrowRightIcon size={18} /></Link>
+          <Link className="btn btn-link" to="/legal#terms">Community guidelines <ArrowRightIcon size={16} /></Link>
           <CampusPreview />
         </Band>
         <Band id="campus-map" title="Find your meetup spot">
@@ -345,9 +346,9 @@ export default function Home() {
           <CampusMap />
         </Band>
         <Band id="trust" title="From one student to another">
-          <ShieldCheckIcon size={48} />
+          <ShieldCheckIcon size={40} />
           <p>Members sign in with a WSU email. You can keep conversations in your inbox, report a listing, or block a user at any time.</p>
-          <Link className="btn btn-light" to={user ? '/profile' : '/register'}>{user ? 'Your profile' : 'Join the marketplace'} <ArrowRightIcon size={18} /></Link>
+          <Link className="btn btn-light" to={user ? '/profile' : '/register'}>{user ? 'Your profile' : 'Join the marketplace'} <ArrowRightIcon size={16} /></Link>
         </Band>
       </>}
     </>
@@ -365,7 +366,7 @@ function Band({ id, title, children }) {
     }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) reveal()
-    }, { rootMargin: '80px' })
+    }, { rootMargin: '0px 0px -15% 0px' })
     node.classList.add('waiting')
     observer.observe(node)
     node.addEventListener('focusin', reveal)

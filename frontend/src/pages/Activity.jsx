@@ -5,6 +5,13 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
+const BROWSER_ALERTS = {
+  granted: 'Show alerts when ZZU Thrift is in the background',
+  default: 'Show alerts when ZZU Thrift is in the background. Your browser will ask you first.',
+  denied: 'Blocked in your browser. Allow notifications for this site in your browser settings to use them.',
+  unsupported: 'This browser doesn’t support alerts.',
+}
+
 export default function Activity() {
   const { user, setUser } = useAuth()
   const [notifications, setNotifications] = useState(null)
@@ -76,9 +83,6 @@ export default function Activity() {
   return (
     <div className="container page">
       <h1 className="page-title">Activity</h1>
-      <section className="notification-preferences panel"><div className="notification-preferences-head"><div><h2>Choose what reaches you</h2><p>Important account and safety notices always stay on.</p></div><span className="hint">Browser: {browserAlerts}</span></div><div className="preference-grid">
-        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', 'Show alerts when ZZU Thrift is in the background']].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
-      </div></section>
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
       <div className="section-label-row"><h2 className="section-label">Alerts</h2>{notifications.some(item => !item.read) && <button className="link-button" onClick={markAllRead}>Mark all read</button>}</div>
@@ -87,7 +91,7 @@ export default function Activity() {
         {notifications.map(item => (
           <Link key={item.id} to={item.url || '#'} className={'activity-row' + (item.read ? '' : ' unread')}
             onClick={() => markRead(item)}>
-            <span><i className="notification-kind">{item.kind.replaceAll('_', ' ')}</i><strong>{item.title}</strong><small>{item.body}</small></span>
+            <span><strong>{item.title}</strong><small>{item.body}</small></span>
             <time>{new Date(item.created_at).toLocaleDateString()}</time>
           </Link>
         ))}
@@ -125,6 +129,10 @@ export default function Activity() {
           </div>
         ))}
       </div>
+
+      <section className="notification-preferences panel"><div className="notification-preferences-head"><div><h2>Notification settings</h2><p>Important account and safety notices always stay on.</p></div></div><div className="preference-grid">
+        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
+      </div></section>
     </div>
   )
 }

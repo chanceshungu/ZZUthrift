@@ -1,3 +1,4 @@
+import { PlusIcon } from '../icons'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
@@ -47,11 +48,11 @@ export default function Wanted() {
         <div>
           <h1>The Wanted board</h1>
           <p className="hint">
-            Flip the marketplace: post what you're hunting for, and matching listings find you.
+            Post what you're looking for, and we'll show you listings that match.
           </p>
         </div>
         <button className="btn btn-crimson" onClick={() => user ? setShowForm(s => !s) : navigate('/login')}>
-          {showForm ? 'Never mind' : '+ Post a wanted ad'}
+          {showForm ? 'Never mind' : <><PlusIcon size={20} /> Post a wanted ad</>}
         </button>
       </div>
 

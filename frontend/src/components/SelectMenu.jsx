@@ -75,7 +75,7 @@ export default function SelectMenu({
         onKeyDown={onKeyDown} onBlur={() => setOpen(false)}
         onClick={() => { trigger.current.focus(); setHighlighted(selectedIndex); setOpen(!open) }}>
         <span>{selected?.label || 'Choose an option'}</span>
-        <ChevronDownIcon size={17} />
+        <ChevronDownIcon size={16} />
       </button>
       {open && (
         <div className="editorial-select-menu" id={listId} role="listbox" aria-label={ariaLabel}

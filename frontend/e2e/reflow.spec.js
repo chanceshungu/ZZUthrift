@@ -92,7 +92,7 @@ for (const { width, zoom } of [{ width: 1280, zoom: 2 }, { width: 320, zoom: 1 }
         }, zoom)).toBe(zoom)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width / zoom)
       }
-      await expect(page.getByRole('heading', { name: 'Good finds. On campus.' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Campus sales that outlast a story' })).toBeVisible()
       await expect(page.locator('.card-title').first()).toHaveText(listing.title)
       await page.evaluate(() => document.fonts.ready)
       await expectTextToFit(page, '#hero-title, .hero-copy p, .hero-actions a, .card-title')

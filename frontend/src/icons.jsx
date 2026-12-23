@@ -10,7 +10,7 @@ const base = {
   strokeLinejoin: 'round',
 }
 
-const Icon = ({ children, size = 22, className, ...rest }) => (
+const Icon = ({ children, size = 24, className, ...rest }) => (
   <svg {...base} width={size} height={size} className={className} aria-hidden="true" {...rest}>
     {children}
   </svg>
@@ -32,6 +32,8 @@ export const ChevronLeftIcon = (p) => <Icon {...p}><path d="m15 5-7 7 7 7" /></I
 export const ChevronDownIcon = (p) => <Icon {...p}><path d="m5 8.5 7 7 7-7" /></Icon>
 export const XIcon = (p) => <Icon {...p}><path d="m6 6 12 12M18 6 6 18" /></Icon>
 export const CheckIcon = (p) => <Icon {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>
+export const PlusIcon = (p) => <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>
+export const StarIcon = ({ filled, ...p }) => <Icon {...p}><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" fill={filled ? 'currentColor' : 'none'} /></Icon>
 export const TagIcon = (p) => <Icon {...p}><path d="M20 13 13 20l-9-9V4h7Z" /><circle cx="8" cy="8" r="1" /></Icon>
 export const SwapIcon = (p) => <Icon {...p}><path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3" /></Icon>
 export const GiftIcon = (p) => <Icon {...p}><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13" /><path d="M12 7H8.5A2.5 2.5 0 1 1 11 4.5ZM12 7h3.5A2.5 2.5 0 1 0 13 4.5Z" /></Icon>

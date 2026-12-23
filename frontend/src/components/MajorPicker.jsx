@@ -58,7 +58,7 @@ export default function MajorPicker({ id, value, onChange, options }) {
 
   return (
     <div className={'major-picker' + (open ? ' open' : '')} ref={rootRef}>
-      <SearchIcon size={17} className="major-picker-search" />
+      <SearchIcon size={16} className="major-picker-search" />
       <input ref={inputRef} id={id} value={value} maxLength={120} autoComplete="off"
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-options`}
         aria-activedescendant={open && matches[highlighted] ? `${id}-option-${highlighted}` : undefined}
@@ -67,7 +67,7 @@ export default function MajorPicker({ id, value, onChange, options }) {
       <button type="button" className="major-picker-toggle" tabIndex={-1} aria-label={open ? 'Close majors' : 'Show majors'}
         onMouseDown={event => event.preventDefault()}
         onClick={() => { inputRef.current?.focus(); setOpen(!open) }}>
-        <ChevronDownIcon size={17} />
+        <ChevronDownIcon size={16} />
       </button>
       {open && (
         <div className="major-picker-menu" onMouseDown={event => event.preventDefault()}>

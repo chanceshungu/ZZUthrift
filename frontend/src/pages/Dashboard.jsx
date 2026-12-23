@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import ListingImage from '../components/ListingImage'
 import { EmptyState, Price } from '../components/shared'
 
 const STATUS_LABEL = { available: 'Active', sold: 'Sold', traded: 'Traded', archived: 'Archived' }
@@ -68,7 +69,7 @@ export default function Dashboard() {
       <section><div className="dashboard-section-head"><div><h2>Your listings</h2></div><span>{stats.completed} completed</span></div>
         <div className="panel dashboard-list">
           {listings.length === 0 && <EmptyState compact title="No listings yet" description="Your listings will be managed here." actionLabel="List an item" actionTo="/sell" />}
-          {listings.map(listing => <div className="dashboard-listing" key={listing.id}><div><Link to={`/listing/${listing.id}`}><strong>{listing.title}</strong></Link><span><Price listing={listing} className="" /> · {STATUS_LABEL[listing.status] || listing.status} · {listing.favorite_count || 0} saves</span></div><div className="dashboard-row-actions"><Link className="btn btn-ghost" to={`/listing/${listing.id}/edit`}>Edit</Link>{listing.status === 'archived' && <button className="btn btn-ghost" disabled={busy === listing.id} onClick={() => renew(listing)}>Renew</button>}</div></div>)}
+          {listings.map(listing => <div className="dashboard-listing" key={listing.id}><span className="dashboard-thumb">{listing.images?.[0] && <ListingImage image={listing.images[0]} sizes="56px" />}</span><div><Link to={`/listing/${listing.id}`}><strong>{listing.title}</strong></Link><span><Price listing={listing} className="" /> · {STATUS_LABEL[listing.status] || listing.status} · {listing.favorite_count || 0} {listing.favorite_count === 1 ? 'save' : 'saves'}</span></div><div className="dashboard-row-actions"><Link className="btn btn-ghost" to={`/listing/${listing.id}/edit`} aria-label={`Edit ${listing.title}`}>Edit</Link>{listing.status === 'archived' && <button className="btn btn-ghost" disabled={busy === listing.id} onClick={() => renew(listing)}>Renew</button>}</div></div>)}
         </div>
         {deleted.length > 0 && <>
           <h2 className="section-label">Recently deleted</h2>

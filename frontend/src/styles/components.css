@@ -19,9 +19,11 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .section-label { margin: var(--space-8) 0 var(--space-4); font-size: var(--text-title); }
 .section-label-row, .empty-state-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .section-label-row { justify-content: space-between; }
-.stars { color: var(--accent-text); letter-spacing: .08em; }
+.stars { display: inline-flex; vertical-align: text-bottom; color: var(--accent-text); }
+.verified-badge svg, .seller-verified svg, .card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg, .swipe-hint svg { vertical-align: text-bottom; }
+.card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg { color: var(--accent-text); }
 .verified-badge, .eyebrow { font-size: var(--text-small); color: var(--gray); font-weight: 500; }
-.verified-badge { display: inline-block; margin-inline-start: var(--space-2); }
+.verified-badge { display: inline-block; white-space: nowrap; margin-inline-start: var(--space-2); }
 .app-toast {
   position: fixed; z-index: var(--z-toast);
   inset: auto auto calc(var(--bottom-nav) + var(--space-6) + env(safe-area-inset-bottom)) 50%;
@@ -124,8 +126,6 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .card-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .noimg { color: var(--gray); font-size: var(--text-small); }
 @media (hover: hover) and (pointer: fine) {
-  .card-img img { transition: transform var(--t-med) var(--ease); }
-  .card:hover .card-img img { transform: scale(1.04); }
   .card-description button { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
   .card:is(:hover, :focus-within) .card-description button { opacity: 1; }
 }
@@ -149,7 +149,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .card-media .pennant { position: absolute; left: var(--space-3); top: var(--space-3); background: var(--surface); }
 .card-body { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); color: var(--ink); }
 .card-title, .card-price { font-size: var(--text-body); letter-spacing: -.015em; }
-.card-price { font-size: 1.1875rem; font-weight: 700; }
+.card-price { font-weight: 600; }
 .card-meta, .card-pickup { color: var(--gray); font-size: var(--text-small); }
 .card-body > span { overflow-wrap: anywhere; }
 .skeleton-card::before, .skeleton-card::after { content: ""; display: block; }

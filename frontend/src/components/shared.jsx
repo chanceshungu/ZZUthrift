@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, notify } from '../api'
 import { useAuth } from '../auth'
-import { ChevronDownIcon, HeartIcon } from '../icons'
+import { ChevronDownIcon, HeartIcon, MapPinIcon, PlusIcon, StarIcon, XIcon } from '../icons'
 import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
 
@@ -45,12 +45,16 @@ export function Price({ listing, className = 'card-price' }) {
   return <span className={className}>${Number(listing.price).toFixed(listing.price % 1 ? 2 : 0)}</span>
 }
 
+export function StarRow({ value }) {
+  return <span className="stars" aria-hidden="true">{[1, 2, 3, 4, 5].map(star => <StarIcon key={star} size={16} filled={star <= value} />)}</span>
+}
+
 export function Stars({ avg, count }) {
   if (!count) return <span className="hint">No ratings yet</span>
   const full = Math.round(avg)
   return (
     <span>
-      <span className="stars" aria-hidden="true">{'★'.repeat(full)}{'☆'.repeat(5 - full)}</span>
+      <StarRow value={full} />
       {' '}<span className="hint">{avg} · {count} rating{count === 1 ? '' : 's'}</span>
     </span>
   )
@@ -129,7 +133,7 @@ export function ListingCard({ listing, onFavoriteChange }) {
         )}
         <button type="button" className="fav-btn" onClick={toggleFav}
           aria-label={`${fav ? 'Unsave' : 'Save'} ${listing.title}`} aria-pressed={!!fav}>
-          <HeartIcon size={19} filled={fav} />
+          <HeartIcon size={20} filled={fav} />
         </button>
       </div>
 
@@ -141,7 +145,7 @@ export function ListingCard({ listing, onFavoriteChange }) {
           {listing.condition ? ` · ${CONDITION_LABEL[listing.condition]}` : ''}
           {listing.size ? ` · ${listing.size}` : ''}
         </span>
-        <span className="card-pickup">{listing.pickup_area || 'Campus meetup'} · {postedAgo(listing.created_at)}</span>
+        <span className="card-pickup"><MapPinIcon size={16} /> {listing.pickup_area || 'Campus meetup'} · {postedAgo(listing.created_at)}</span>
       </Link>
     </div>
   )
@@ -297,13 +301,13 @@ export function ListingForm({ initial, onSubmit, submitLabel, busy }) {
             <div className="upload-thumb" key={image.url}>
               <ListingImage image={image} sizes="96px" alt={`Photo ${i + 1}`} />
               <button type="button" aria-label="Remove photo"
-                onClick={() => setImages(imgs => imgs.filter((_, j) => j !== i))}>×</button>
+                onClick={() => setImages(imgs => imgs.filter((_, j) => j !== i))}><XIcon size={16} /></button>
             </div>
           ))}
           {images.length < 8 && (
             <button type="button" className="upload-add" onClick={() => fileRef.current?.click()}
               disabled={uploading} aria-label="Add photo">
-              {uploading ? '…' : '+'}
+              {uploading ? '…' : <PlusIcon />}
             </button>
           )}
         </div>

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
-import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
+import { CheckIcon, ChevronLeftIcon, HeartIcon, MapPinIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
 import { CATEGORIES, CONDITION_LABEL, ListingCard, Price, STATUS_LABEL, Stars } from '../components/shared'
 import { CampusMapButton } from '../components/CampusMap'
 import { findSpot } from '../campus-spots'
@@ -48,7 +48,7 @@ function Facts({ listing }) {
     ['Size', listing.size],
     ['Course', listing.course_code],
     ['ISBN', listing.isbn],
-    ['Meetup', listing.pickup_area],
+    ['Meetup', listing.pickup_area && <><MapPinIcon size={16} /> {listing.pickup_area}</>],
     ['Price', listing.negotiable && 'Open to offers'],
   ].filter(([, value]) => value)
 
@@ -276,9 +276,9 @@ function Listing({ id }) {
     <div className="container detail-page">
       <div className="detail-toolbar">
         <button type="button" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate('/#marketplace')}>
-          <ChevronLeftIcon size={18} /> Back
+          <ChevronLeftIcon size={16} /> Back
         </button>
-        <button type="button" onClick={share} aria-label="Share listing"><ShareIcon size={18} /> Share</button>
+        <button type="button" onClick={share} aria-label="Share listing"><ShareIcon size={16} /> Share</button>
       </div>
 
       <div className="detail-layout">
@@ -330,11 +330,11 @@ function Listing({ id }) {
               </span>
               <span>
                 <strong>{seller.name}</strong>
-                {seller.verified_wsu && <span className="seller-verified">✓ Verified WSU email <span className="hint">(mailbox access)</span></span>}
+                {seller.verified_wsu && <span className="seller-verified"><CheckIcon size={16} /> Verified WSU email <span className="hint">(mailbox access)</span></span>}
                 <Stars avg={seller.rating_avg} count={seller.rating_count} />
                 <span className="seller-stats">{seller.response_time_label || 'New seller'} · {seller.completed_sales || 0} completed</span>
               </span>
-              <ChevronLeftIcon size={18} />
+              <ChevronLeftIcon size={16} />
             </Link>
           )}
           {isOwner ? (

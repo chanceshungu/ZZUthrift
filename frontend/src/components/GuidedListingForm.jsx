@@ -1,3 +1,4 @@
+import { ChevronLeftIcon, PlusIcon, XIcon } from '../icons'
 import ListingImage from './ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
@@ -181,8 +182,8 @@ export default function GuidedListingForm({ onSubmit, busy }) {
 
       {step === 0 && <section className="wizard-step">
         <h2 ref={heading} tabIndex={-1}>Start with photos</h2><p className="hint">Clear photos in daylight help an item sell. Add up to eight, 8 MB each. The first one is the cover, and you can reorder them with the arrows.</p>
-        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} disabled={uploading} aria-label="Remove photo">×</button></div></div>)}
-          {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photos'}</button>}</div>
+        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left"><ChevronLeftIcon size={20} /></button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right"><ChevronLeftIcon size={20} className="flip" /></button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} disabled={uploading} aria-label="Remove photo"><XIcon size={20} /></button></div></div>)}
+          {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : <><PlusIcon size={20} /> Add photos</>}</button>}</div>
         <input ref={fileRef} type="file" multiple disabled={uploading} hidden accept="image/jpeg,image/png,image/webp" onChange={upload} />
         <label className="check-field crop-option"><input type="checkbox" disabled={uploading || typeof createImageBitmap !== 'function'} checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
       </section>}

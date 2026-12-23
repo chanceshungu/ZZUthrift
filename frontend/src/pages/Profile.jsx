@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { useAuth } from '../auth'
-import { EmptyState, ListingCard, Stars } from '../components/shared'
+import { EmptyState, ListingCard, StarRow, Stars } from '../components/shared'
 import AccountPrivacy from '../components/AccountPrivacy'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
@@ -217,7 +217,7 @@ export default function Profile() {
             <div className="profile-editor-layout">
               <div className="avatar-editor">
                 <span className="profile-avatar profile-avatar-edit">
-                  {shownAvatar ? <img width="120" height="120" src={shownAvatar} alt="Profile preview" /> : <UserIcon size={42} />}
+                  {shownAvatar ? <img width="120" height="120" src={shownAvatar} alt="Profile preview" /> : <UserIcon size={40} />}
                 </span>
                 <input ref={fileRef} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={chooseAvatar} />
                 <button type="button" className="btn btn-ghost" id="choose-avatar" {...errors.props('choose-avatar')} onClick={() => fileRef.current?.click()}>Choose photo</button>
@@ -277,7 +277,7 @@ export default function Profile() {
               <div>
                 <h1>{profile.name}</h1>
                 <div className="profile-badges">
-                  {profile.verified_wsu && <span className="verified-badge"><CheckIcon size={13} /> Verified WSU email</span>}
+                  {profile.verified_wsu && <span className="verified-badge"><CheckIcon size={16} /> Verified WSU email</span>}
                   {profile.major && <span>{profile.major}</span>}
                   {profile.school_year && <span>{profile.school_year}</span>}
                 </div>
@@ -312,12 +312,12 @@ export default function Profile() {
       {isMe && !editing && completion < 100 && <section className="profile-completion panel">
         <div className="completion-copy"><h2>{completion ? `Your profile is ${completion}% complete` : 'Set up your profile'}</h2><p>These details help other Cougs know who they’re meeting.</p></div>
         <progress className="completion-progress" aria-label="Profile completion" value={completion} max={100} />
-        <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
+        <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={16} /> {label}</span>)}</div>
       </section>}
 
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
       {listings.length === 0 ? (
-        <EmptyState compact title={isMe ? 'Your storefront is ready' : 'No active listings'}
+        <EmptyState compact title={isMe ? 'You haven’t listed anything yet' : 'No active listings'}
           description={isMe ? 'Post an item when you are ready to sell, trade, or give it away.' : 'Check back later for new items.'}
           actionLabel={isMe ? 'List an item' : undefined} actionTo={isMe ? '/sell' : undefined} />
       ) : (
@@ -330,7 +330,7 @@ export default function Profile() {
         {ratings.length > 0 && <div className="review-summary"><div><strong>{reviewAverage('communication')}</strong><span>Communication</span></div><div><strong>{reviewAverage('accuracy')}</strong><span>Accuracy</span></div><div><strong>{reviewAverage('reliability')}</strong><span>Reliability</span></div></div>}
         {ratings.map(rating => (
           <div className="rating-row" key={rating.id}>
-            <span className="stars">{'★'.repeat(rating.stars)}{'☆'.repeat(5 - rating.stars)}</span>
+            <StarRow value={rating.stars} /><span className="sr-only">{rating.stars} out of 5 stars from </span>
             {' '}<strong>{rating.rater_name}</strong>
             <div className="review-breakdown"><span>Communication {rating.communication || rating.stars}/5</span><span>Accuracy {rating.accuracy || rating.stars}/5</span><span>Reliability {rating.reliability || rating.stars}/5</span></div>
             {rating.comment && <p>{rating.comment}</p>}

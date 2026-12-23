@@ -7,7 +7,7 @@ import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
 import { EmptyState } from './components/shared'
 import { pageTitle } from './page-title'
 import {
-  ArrowUpIcon, BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
+  ArrowRightIcon, ArrowUpIcon, BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
   PlusCircleIcon, SearchIcon, SunIcon, UserIcon, XIcon,
 } from './icons'
 
@@ -152,7 +152,7 @@ function SearchDialog({ onDismiss }) {
         if (term) select()
       }}>
         <div className="search-input-row">
-          <SearchIcon size={26} />
+          <SearchIcon size={24} />
           <input role="combobox" aria-label="Search the marketplace" placeholder="Search the marketplace"
             aria-autocomplete="list" aria-expanded={items.length > 0} aria-controls="search-suggestions"
             aria-activedescendant={active >= 0 ? `suggestion-${active}` : undefined}
@@ -174,7 +174,7 @@ function SearchDialog({ onDismiss }) {
             </li>
           ))}
         </ul>
-        {term ? <button className="search-submit" type="submit">See all results for “{term}” <span aria-hidden="true">→</span></button> :
+        {term ? <button className="search-submit" type="submit">See all results for “{term}” <ArrowRightIcon size={16} /></button> :
           <nav className="search-shortcuts" aria-label="Popular categories">
             <Link to="/category/clothes">Clothes</Link>
             <Link to="/category/textbooks">Textbooks</Link>
@@ -188,7 +188,7 @@ function SearchDialog({ onDismiss }) {
 
 function DemoLogin() {
   const { user } = useAuth()
-  return user ? <span>{user.name}</span> : <Link to="/login">Try a demo account →</Link>
+  return user ? <span>{user.name}</span> : <Link to="/login">Try a demo account</Link>
 }
 
 function TopNav() {
@@ -407,7 +407,7 @@ function Footer() {
           <span>© {new Date().getFullYear()} ZZU Thrift. Student-run and independent of Washington State University.</span>
           <InstallAppButton />
           <button className="back-to-top" onClick={() => window.scrollTo({ top: 0 })}>
-            Back to top <ArrowUpIcon size={15} />
+            Back to top <ArrowUpIcon size={16} />
           </button>
         </div>
       </div>

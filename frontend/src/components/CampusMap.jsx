@@ -23,7 +23,7 @@ export default function CampusMap({ spot: initialSpot = CAMPUS_SPOTS[0], startOp
           <iframe key={spot.name} title={`Map of ${spot.place}`} src={mapUrl(spot)} referrerPolicy="no-referrer"
             sandbox="allow-scripts allow-same-origin allow-popups" />
         </> : <div className="campus-map-intro">
-          <MapPinIcon size={36} />
+          <MapPinIcon size={40} />
           <strong>{spot.place}</strong>
           <button type="button" className="btn btn-crimson" onClick={() => setShown(true)}>Show the map</button>
           <small>Loads from Esri, which provides WSU’s map.</small>
@@ -39,7 +39,7 @@ export default function CampusMap({ spot: initialSpot = CAMPUS_SPOTS[0], startOp
 export function CampusMapButton({ spot }) {
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" className="btn btn-link campus-map-open" onClick={() => setOpen(true)}><MapPinIcon size={18} /> {spot ? 'See it on the map' : 'See safe meetup spots'}</button>
+    <button type="button" className="btn btn-link campus-map-open" onClick={() => setOpen(true)}><MapPinIcon size={16} /> {spot ? 'See it on the map' : 'See safe meetup spots'}</button>
     {open && createPortal(<MapDialog spot={spot} onClose={() => setOpen(false)} />, document.body)}
   </>
 }
