@@ -4,7 +4,7 @@ test.beforeEach(({ page }) => page.route('http://localhost:8000/**', route => ro
 
 test('sections wait until they are on screen, then animate in', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Campus sales that outlast a story')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Your next find is one Coug away')
   const steps = page.locator('#how-it-works')
   // Just below the fold is still waiting, so visitors see it move.
   await steps.evaluate(node => scrollTo({ top: node.getBoundingClientRect().top + scrollY - innerHeight - 40, behavior: 'instant' }))

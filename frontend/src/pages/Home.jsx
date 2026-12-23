@@ -18,7 +18,7 @@ const TYPES = [
   { value: 'free', label: 'Free', icon: GiftIcon },
 ]
 const PAGE_SIZE = 30
-const HEADLINE = 'Campus sales that outlast a story'.split(' ')
+const HEADLINE = 'Your next find is one Coug away'.split(' ')
 
 function DiscoveryRail({ title, items }) {
   if (!items.length) return null
