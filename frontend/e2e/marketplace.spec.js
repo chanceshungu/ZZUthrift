@@ -138,6 +138,8 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   await page.getByRole('combobox', { name: 'Category' }).click()
   await page.getByRole('option', { name: 'Clothes' }).click()
   await expect(page).toHaveURL(/\/category\/clothes/)
+  // Choosing a category closes the panel.
+  await expect(page.getByRole('heading', { name: 'Filters' })).toBeHidden()
   await page.getByRole('button', { name: 'Filters' }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
   await page.getByLabel('Condition').click()
