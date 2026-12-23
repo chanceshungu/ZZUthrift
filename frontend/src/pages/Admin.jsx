@@ -71,7 +71,7 @@ export default function Admin() {
     </div>
     <h2 className="section-label">Moderation queue</h2>
     <div className="panel activity-list">
-      {reports.length === 0 && <EmptyState compact eyebrow="Queue clear" title="No reports to review" description="New safety reports will appear here." />}
+      {reports.length === 0 && <EmptyState compact title="No reports to review" description="New safety reports will appear here." />}
       {reports.map(item => <div className="activity-row" key={item.id}>
         <span><strong>{item.reason}</strong><small>{item.target_type} #{item.target_id} · {item.details || 'No additional details'}</small></span>
         <span className="activity-actions">

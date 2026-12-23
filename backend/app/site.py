@@ -43,6 +43,7 @@ def create_site(dist: Path) -> FastAPI:
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
             "font-src 'self'; "
             "img-src 'self' data: blob: https:; connect-src 'self' wss:; "
+            "frame-src https://wsuadmin.maps.arcgis.com; "
             "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
         )
         if request.url.path.startswith("/api/"):

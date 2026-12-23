@@ -108,6 +108,7 @@ def test_security_headers_standalone_and_mounted(client, tmp_path):
         assert site.get("/login").headers["cache-control"] == "no-cache"
         assert "geolocation=()" in site.get("/").headers["permissions-policy"]
         assert "script-src 'self'" in site.get("/").headers["content-security-policy"]
+        assert "frame-src https://wsuadmin.maps.arcgis.com;" in site.get("/").headers["content-security-policy"]
         assert client.get("/auth/me").headers["cache-control"] == "no-store"
 
 

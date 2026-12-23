@@ -20,7 +20,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .section-label-row, .empty-state-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .section-label-row { justify-content: space-between; }
 .stars { color: var(--accent-text); letter-spacing: .08em; }
-.verified-badge, .eyebrow, .empty-state-kicker { font-size: var(--text-small); color: var(--gray); font-weight: 500; }
+.verified-badge, .eyebrow { font-size: var(--text-small); color: var(--gray); font-weight: 500; }
 .verified-badge { display: inline-block; margin-inline-start: var(--space-2); }
 .app-toast {
   position: fixed; z-index: var(--z-toast);
@@ -123,9 +123,11 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .card-img { overflow: hidden; display: grid; place-items: center; }
 .card-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .noimg { color: var(--gray); font-size: var(--text-small); }
-.card-media { transition: transform var(--t-med) var(--ease); }
 @media (hover: hover) and (pointer: fine) {
-  .card:hover .card-media { transform: scale(1.02); box-shadow: var(--shadow); }
+  .card-img img { transition: transform var(--t-med) var(--ease); }
+  .card:hover .card-img img { transform: scale(1.04); }
+  .card-description button { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+  .card:is(:hover, :focus-within) .card-description button { opacity: 1; }
 }
 .fav-btn, .card-description button {
   position: absolute; display: grid; place-items: center;
@@ -147,7 +149,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .card-media .pennant { position: absolute; left: var(--space-3); top: var(--space-3); background: var(--surface); }
 .card-body { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); color: var(--ink); }
 .card-title, .card-price { font-size: var(--text-body); letter-spacing: -.015em; }
-.card-price { font-weight: 600; }
+.card-price { font-size: 1.1875rem; font-weight: 700; }
 .card-meta, .card-pickup { color: var(--gray); font-size: var(--text-small); }
 .card-body > span { overflow-wrap: anywhere; }
 .skeleton-card::before, .skeleton-card::after { content: ""; display: block; }
@@ -224,6 +226,7 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
   background: var(--accent-text);
   mask: url('/brand/zzu-thrift-mark.png') center / contain no-repeat;
 }
+[data-theme='dark'] .wordmark::before { background: var(--ink); }
 .nav-links { gap: clamp(var(--space-4), 3.5vw, var(--space-12)); }
 .nav-links a, .nav-login { display: grid; align-items: center; min-height: var(--space-10); }
 .nav-login { margin-left: var(--space-3); font-weight: 500; }
@@ -424,12 +427,12 @@ html:has(.nav-dialog[open]) { overflow: hidden; }
     justify-items: center;
     gap: var(--space-1);
     padding-block: var(--space-2);
-    color: var(--gray);
+    color: var(--ink);
     font-size: var(--text-caption);
     font-weight: 500;
     transition: transform var(--t-fast) var(--ease);
   }
-  .bottom-nav :is([aria-current='page'], .floating-sell) { color: var(--accent-text); font-weight: 600; }
+  .bottom-nav [aria-current='page'] { color: var(--accent-text); font-weight: 600; }
   .bottom-nav a:focus-visible { outline-offset: calc(-1 * var(--space-1)); }
   .footer-links { grid-template-columns: repeat(2, 1fr); }
   .footer { padding-bottom: calc(var(--bottom-nav) + env(safe-area-inset-bottom) + var(--space-6)); }

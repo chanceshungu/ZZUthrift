@@ -6,6 +6,8 @@ import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
 import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
 import { CATEGORIES, CONDITION_LABEL, ListingCard, Price, STATUS_LABEL, Stars } from '../components/shared'
+import { CampusMapButton } from '../components/CampusMap'
+import { findSpot } from '../campus-spots'
 import { track } from '../telemetry'
 import { rememberListing } from '../discovery'
 
@@ -64,6 +66,7 @@ function Facts({ listing }) {
         <div>
           <h2>Safe meetup</h2>
           <p>Keep messages here. Meet in a busy spot like the CUB or Chinook, and inspect the item before exchanging money or goods.</p>
+          <CampusMapButton spot={findSpot(listing.pickup_area)} />
         </div>
       </div>
     </div>
@@ -304,9 +307,9 @@ function Listing({ id }) {
               <>
                 {available && <>
                   <button className="btn btn-crimson" onClick={() => open('message')}>Message</button>
-                  <button className="btn btn-ghost" aria-label="Make offer" onClick={() => open('offer')}>
+                  {listing.listing_type !== 'free' && <button className="btn btn-ghost" aria-label="Make offer" onClick={() => open('offer')}>
                     <span><span className="offer-verb">Make </span>offer</span>
-                  </button>
+                  </button>}
                 </>}
                 <button className="btn btn-link detail-save" onClick={toggleFav} disabled={busy}
                   aria-pressed={listing.is_favorited} aria-label={listing.is_favorited ? 'Remove from saved' : 'Save listing'}>
@@ -348,7 +351,7 @@ function Listing({ id }) {
 
       {related.length > 0 && (
         <section className="detail-related">
-          <h2>More like this</h2>
+          <h2 className="section-label">More like this</h2>
           <div className="grid">
             {related.map(item => <ListingCard key={item.id} listing={item} />)}
           </div>

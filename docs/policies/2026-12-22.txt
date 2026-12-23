@@ -52,7 +52,7 @@ Usage records. Page visits, listing views, sign-ins, completed exchanges and sea
 
 Security records. Sign-in sessions, scrambled counters that limit repeated attempts, and technical logs. Our hosting providers may log IP addresses.
 
-We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or use third-party trackers. ZZU Thrift has no AI features, and we don't use your content to train AI models.
+We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or add third-party trackers. The optional campus map has its own usage tracking, described below. ZZU Thrift has no AI features, and we don't use your content to train AI models.
 
 Cookies and storage on your device
 
@@ -65,6 +65,8 @@ Other people. Your name, listings, ratings and completed-sale count are public. 
 Messages and offers. The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.
 
 Service providers. Our hosting, database, image storage and email providers process information to run the service.
+
+The campus map. The map loads only if you open it. It comes from Esri, which provides WSU's map service. Esri then receives your IP address and data about how you use the map, and may store data in your browser. We don't send Esri your name, email or messages.
 
 Legal and safety needs. We may disclose information when the law requires it or to address safety, fraud or security incidents.
 

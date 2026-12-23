@@ -26,7 +26,7 @@ export default function Saved() {
     <div className="container page">
       <h1 className="page-title">Saved listings</h1>
       {listings.length === 0 ? (
-        <EmptyState eyebrow="Your shortlist" title="Save something worth coming back to"
+        <EmptyState title="Save something worth coming back to"
           description="Save any listing and it will stay organized here." actionLabel="Browse listings" actionTo="/" />
       ) : (
         <div className="grid">

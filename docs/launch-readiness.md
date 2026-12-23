@@ -12,6 +12,7 @@ a hosting account that does not exist yet. **Owner** means only the operator can
 | Blocker | Who |
 |---|---|
 | Before going public, keep a copy of WSU's written permission for the cougar logo and campus photos, and check that it covers a public site. The owner confirmed permission for the current demo on December 22, 2026. This review has not seen it. | Owner |
+| Before ZZU Thrift earns money or becomes a business, get written permission from GIS@wsu.edu for the campus map. WSU's terms allow personal, non-commercial and educational use with credit, and prohibit commercial use without permission. | Owner |
 | Choose the legal operator and a public postal address. Add them to the terms and contact section. | Owner |
 | Register a DMCA agent and publish the same details. See [legal operations](legal-operations.md). | Owner |
 | Have a Washington attorney review the terms, privacy policy, retention periods and age limit. | Lawyer |
@@ -27,7 +28,7 @@ a hosting account that does not exist yet. **Owner** means only the operator can
 | 2–4 Terms, acceptance, records | Done. Boxes start unticked, `consent_records` keeps every acceptance, and `docs/policies` keeps the text. |
 | 5, 23–26 Refunds, timers, fees, renewal, cancellation | Not applicable. The app takes no payments and has no subscriptions or countdown offers. |
 | 6 Business contact | Email is published. Owner: legal name and address. |
-| 7–8 Cookie banner, trackers | Not needed now. There is one sign-in cookie and no third-party trackers. Review this before adding any. |
+| 7–8 Cookie banner, trackers | Not needed now. There is one sign-in cookie. The campus map from Esri has its own usage tracking, so it loads only after a click, and the privacy policy says so. Review this before adding any. |
 | 9–10 Marketing consent, unsubscribe | Not applicable. The app sends sign-in, deletion and optional activity email only. Add an unsubscribe link before sending marketing. |
 | 11–12 Less data, retention | Done. Daily cleanup enforces the published periods. Messages and resolved reports are deleted after 1 year. |
 | 13 Access and deletion | Done. Students download their data and delete their account from their profile. |

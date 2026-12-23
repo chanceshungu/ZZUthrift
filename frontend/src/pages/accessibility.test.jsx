@@ -102,8 +102,19 @@ describe('Marketplace page accessibility', () => {
     await check()
   })
 
+  it('does not ask for a price offer on a free item', async () => {
+    const original = api.getMockImplementation()
+    api.mockImplementation(async (path, ...rest) => path === '/listings/12'
+      ? { ...listing, listing_type: 'free', price: null } : original(path, ...rest))
+    renderPage('/listing/12', buyer)
+    expect(await screen.findByRole('button', { name: 'Message' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: 'Make offer' })).toBeNull()
+  })
+
   it('announces the invalid field and exposes keyboard selection when creating a listing', async () => {
     const check = renderPage('/sell', seller)
+    await check()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip photos for now' }))
     fireEvent.click(screen.getByRole('button', { name: 'Continue to details' }))
     const title = screen.getByLabelText('Title')
     expect(title).toHaveFocus()
@@ -139,7 +150,7 @@ describe('Marketplace page accessibility', () => {
     const check = renderPage('/profile/8', seller)
     await screen.findByRole('heading', { name: seller.name })
     await check()
-    fireEvent.click(screen.getByRole('button', { name: 'Customize profile' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
     expect(screen.getByLabelText('Display name')).toHaveValue(seller.name)
     fireEvent.change(screen.getByLabelText('Major'), { target: { value: 'bio' } })
     expect(screen.getByRole('listbox', { name: 'WSU majors' })).toBeVisible()

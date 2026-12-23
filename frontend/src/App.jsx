@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './auth'
 import { ThemeProvider, useTheme } from './theme'
 import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
 import { EmptyState } from './components/shared'
+import { pageTitle } from './page-title'
 import {
   ArrowUpIcon, BookmarkIcon, CompassIcon, HomeIcon, MessageIcon, MoonIcon,
   PlusCircleIcon, SearchIcon, SunIcon, UserIcon, XIcon,
@@ -250,8 +251,7 @@ function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="Primary">
       {tabs.map(([to, label, Icon]) => (
-        <Link key={to} to={to} className={to === '/sell' ? 'floating-sell' : undefined}
-          aria-current={pathname === to ? 'page' : undefined}>
+        <Link key={to} to={to} aria-current={pathname === to ? 'page' : undefined}>
           <Icon />
           {label}
         </Link>
@@ -320,6 +320,8 @@ function AppRoutes() {
   const { pathname, search, hash, key } = useLocation()
   const query = new URLSearchParams(search).get('q')
 
+  useEffect(() => { document.title = pageTitle(pathname, query) }, [pathname, query])
+
   useEffect(() => {
     if (!hash) window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname, query, hash])
@@ -361,7 +363,7 @@ function AppRoutes() {
       <Route path="/activity" element={<RequireAuth><Activity /></RequireAuth>} />
       <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
-      <Route path="*" element={<div className="container page"><EmptyState eyebrow="Wrong turn" title="This page does not exist" description="The listing may have moved or the address may be incorrect." actionLabel="Back to the marketplace" actionTo="/" /></div>} />
+      <Route path="*" element={<div className="container page"><EmptyState title="This page does not exist" description="The listing may have moved or the address may be incorrect." actionLabel="Back to the marketplace" actionTo="/" /></div>} />
     </Routes>
   )
 }

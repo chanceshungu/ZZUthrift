@@ -54,7 +54,7 @@ export default function Dashboard() {
   if (!listings) return <div className="container page"><div className="empty">Loading dashboard...</div></div>
 
   return <div className="container page dashboard-page">
-    <div className="dashboard-head"><div><span className="eyebrow">Seller workspace</span><h1 className="page-title">Your dashboard</h1><p>Manage listings, offers, and conversations in one place.</p></div><Link className="btn btn-crimson" to="/sell">List an item</Link></div>
+    <div className="dashboard-head"><div><h1 className="page-title">Your dashboard</h1><p>Manage listings, offers, and conversations in one place.</p></div><Link className="btn btn-crimson" to="/sell">List an item</Link></div>
     {error && <div className="error-msg" role="alert">{error}</div>}
 
     <section className="dashboard-stats" aria-label="Seller overview">
@@ -65,9 +65,9 @@ export default function Dashboard() {
     </section>
 
     <div className="dashboard-columns">
-      <section><div className="dashboard-section-head"><div><span className="eyebrow">Inventory</span><h2>Your listings</h2></div><span>{stats.completed} completed</span></div>
+      <section><div className="dashboard-section-head"><div><h2>Your listings</h2></div><span>{stats.completed} completed</span></div>
         <div className="panel dashboard-list">
-          {listings.length === 0 && <EmptyState compact eyebrow="Start selling" title="No listings yet" description="Your listings will be managed here." actionLabel="List an item" actionTo="/sell" />}
+          {listings.length === 0 && <EmptyState compact title="No listings yet" description="Your listings will be managed here." actionLabel="List an item" actionTo="/sell" />}
           {listings.map(listing => <div className="dashboard-listing" key={listing.id}><div><Link to={`/listing/${listing.id}`}><strong>{listing.title}</strong></Link><span><Price listing={listing} className="" /> · {STATUS_LABEL[listing.status] || listing.status} · {listing.favorite_count || 0} saves</span></div><div className="dashboard-row-actions"><Link className="btn btn-ghost" to={`/listing/${listing.id}/edit`}>Edit</Link>{listing.status === 'archived' && <button className="btn btn-ghost" disabled={busy === listing.id} onClick={() => renew(listing)}>Renew</button>}</div></div>)}
         </div>
         {deleted.length > 0 && <>
@@ -79,12 +79,12 @@ export default function Dashboard() {
         </>}
       </section>
 
-      <aside><div className="dashboard-section-head"><div><span className="eyebrow">Needs attention</span><h2>Recent offers</h2></div><Link to="/activity">View all</Link></div>
+      <aside><div className="dashboard-section-head"><div><h2>Recent offers</h2></div><Link to="/activity">View all</Link></div>
         <div className="panel dashboard-list compact">
           {offers.filter(item => item.status === 'pending').length === 0 && <p className="hint">No offers are waiting on you.</p>}
           {offers.filter(item => item.status === 'pending').slice(0, 5).map(offer => { const listing = listings.find(item => item.id === offer.listing_id); return <Link className="dashboard-offer" to="/activity" key={offer.id}><span><strong>{offer.amount == null ? 'Trade offer' : `$${offer.amount}`}</strong><small>{listing?.title || 'Listing offer'}</small></span><span>Review</span></Link> })}
         </div>
-        <div className="dashboard-section-head dashboard-messages-head"><div><span className="eyebrow">Inbox</span><h2>Recent chats</h2></div><Link to="/inbox">View all</Link></div>
+        <div className="dashboard-section-head dashboard-messages-head"><div><h2>Recent chats</h2></div><Link to="/inbox">View all</Link></div>
         <div className="panel dashboard-list compact">{conversations.length === 0 ? <p className="hint">No conversations yet.</p> : conversations.slice(0, 4).map(item => <Link className="dashboard-offer" to={`/inbox/${item.id}`} key={item.id}><span><strong>{item.listing.title}</strong><small>{item.last_message?.body || 'Open conversation'}</small></span>{item.unread_count > 0 && <b>{item.unread_count}</b>}</Link>)}</div>
       </aside>
     </div>

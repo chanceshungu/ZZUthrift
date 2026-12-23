@@ -6,7 +6,8 @@ import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
 import { useAuth } from '../auth'
 
-const STEPS = ['Item', 'Details', 'Photos', 'Preview']
+const STEPS = ['Photos', 'Item', 'Details', 'Preview']
+const LISTING_TYPES = [['sell', 'Sell'], ['trade', 'Trade'], ['free', 'Give away']]
 const EMPTY_FORM = {
   title: '', description: '', category: 'clothes', listing_type: 'sell', price: '',
   condition: '', size: '', course_code: '', isbn: '', brand: '', pickup_area: '', negotiable: false,
@@ -140,7 +141,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
   const next = () => {
     setError('')
     errors.clear()
-    if (step === 0 && !validateItem(form, 'gl', errors)) return
+    if (step === 1 && !validateItem(form, 'gl', errors)) return
     setStep(step + 1)
   }
 
@@ -179,6 +180,14 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       {error && <div className="error-msg" role="alert">{error}</div>}
 
       {step === 0 && <section className="wizard-step">
+        <h2 ref={heading} tabIndex={-1}>Start with photos</h2><p className="hint">Clear photos in daylight help an item sell. Add up to eight, 8 MB each. The first one is the cover, and you can reorder them with the arrows.</p>
+        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} disabled={uploading} aria-label="Remove photo">×</button></div></div>)}
+          {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photos'}</button>}</div>
+        <input ref={fileRef} type="file" multiple disabled={uploading} hidden accept="image/jpeg,image/png,image/webp" onChange={upload} />
+        <label className="check-field crop-option"><input type="checkbox" disabled={uploading || typeof createImageBitmap !== 'function'} checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
+      </section>}
+
+      {step === 1 && <section className="wizard-step">
         <h2 ref={heading} tabIndex={-1}>What are you listing?</h2>
         <div className="field"><label htmlFor="gl-title">Title</label><input id="gl-title" value={form.title} onChange={set('title')} required minLength={3} maxLength={140} placeholder="Crimson hoodie, size M" {...errors.props('gl-title')} />
           {errors.message('gl-title')}
@@ -186,13 +195,15 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         {suggestion && suggestion !== form.category && <button type="button" className="smart-suggestion" onClick={() => setForm(value => ({ ...value, category: suggestion }))}>Looks like {CATEGORIES.find(item => item.value === suggestion)?.label}. Use that category?</button>}
         <div className="field"><label htmlFor="gl-desc">Description</label><textarea id="gl-desc" maxLength={5000} value={form.description} onChange={set('description')} placeholder="Condition, what’s included, and anything another Coug should know." /></div>
         <div className="field-grid"><div className="field"><label htmlFor="gl-cat">Category</label><SelectMenu id="gl-cat" ariaLabel="Category" value={form.category} onChange={value => setForm(current => ({ ...current, category: value }))} options={CATEGORIES} /></div>
-          <div className="field"><label htmlFor="gl-type">Listing type</label><SelectMenu id="gl-type" ariaLabel="Listing type" value={form.listing_type} onChange={value => { errors.clear(); setForm(current => ({ ...current, listing_type: value })) }} options={[{ value: 'sell', label: 'Sell' }, { value: 'trade', label: 'Trade' }, { value: 'free', label: 'Free' }]} /></div></div>
+          <fieldset className="segmented"><legend>Listing type</legend><div>{LISTING_TYPES.map(([value, label]) => <label key={value}>
+            <input type="radio" name="listing-type" className="sr-only" value={value} checked={form.listing_type === value} onChange={() => { errors.clear(); setForm(current => ({ ...current, listing_type: value })) }} /><span>{label}</span>
+          </label>)}</div></fieldset></div>
         {form.listing_type === 'sell' && <div className="field-grid"><div className="field"><label htmlFor="gl-price">Price (USD)</label><input id="gl-price" required type="number" min="0" max="100000" step=".01" inputMode="decimal" value={form.price} onChange={set('price')} placeholder="0.00" {...errors.props('gl-price')} />
           {errors.message('gl-price')}</div>
           <label className="check-field"><input type="checkbox" checked={form.negotiable} onChange={event => setForm(value => ({ ...value, negotiable: event.target.checked }))} />Open to offers</label></div>}
       </section>}
 
-      {step === 1 && <section className="wizard-step">
+      {step === 2 && <section className="wizard-step">
         <h2 ref={heading} tabIndex={-1}>Help buyers decide quickly</h2>
         <div className="field-grid"><div className="field"><label htmlFor="gl-condition">Condition</label><SelectMenu id="gl-condition" ariaLabel="Condition" value={form.condition} onChange={value => setForm(current => ({ ...current, condition: value }))} options={[{ value: '', label: 'Not specified' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
           <div className="field"><label htmlFor="gl-pickup">Campus meetup area</label><input id="gl-pickup" maxLength={120} value={form.pickup_area} onChange={set('pickup_area')} placeholder="CUB, Chinook, Northside…" /></div>
@@ -200,14 +211,6 @@ export default function GuidedListingForm({ onSubmit, busy }) {
           <div className="field"><label htmlFor="gl-size">Size</label><input id="gl-size" maxLength={40} value={form.size} onChange={set('size')} /></div></div>
         {form.category === 'textbooks' && <div className="field-grid"><div className="field"><label htmlFor="gl-course">Course code</label><input id="gl-course" maxLength={40} value={form.course_code} onChange={set('course_code')} placeholder="CHEM 105" /></div><div className="field"><label htmlFor="gl-isbn">ISBN</label><input id="gl-isbn" maxLength={20} value={form.isbn} onChange={set('isbn')} /></div></div>}
         <div className="safety-note">Choose a busy meetup location. The CUB, Chinook, and library lobbies are easy public handoff spots.</div>
-      </section>}
-
-      {step === 2 && <section className="wizard-step">
-        <h2 ref={heading} tabIndex={-1}>Show the real condition</h2><p className="hint">Select up to eight photos at once, 8 MB each. The first photo is the cover. Use the arrows to reorder photos.</p>
-        <label className="check-field crop-option"><input type="checkbox" disabled={uploading || typeof createImageBitmap !== 'function'} checked={squareCrop} onChange={event => setSquareCrop(event.target.checked)} />Center-crop new photos to a square</label>
-        <div className="guided-photos">{images.map((image, index) => <div className="guided-photo" key={image.url}><ListingImage image={image} sizes="150px" alt={`Upload ${index + 1}`} /><span>{index === 0 ? 'Cover' : index + 1}</span><div><button type="button" onClick={() => moveImage(index, -1)} disabled={!index} aria-label="Move photo left">←</button><button type="button" onClick={() => moveImage(index, 1)} disabled={index === images.length - 1} aria-label="Move photo right">→</button><button type="button" onClick={() => setImages(value => value.filter((_, i) => i !== index))} disabled={uploading} aria-label="Remove photo">×</button></div></div>)}
-          {images.length < 8 && <button className="guided-add-photo" type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? 'Uploading…' : '+ Add photos'}</button>}</div>
-        <input ref={fileRef} type="file" multiple disabled={uploading} hidden accept="image/jpeg,image/png,image/webp" onChange={upload} />
       </section>}
 
       {step === 3 && <section className="wizard-step">
@@ -221,7 +224,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
             onClick={() => { setError(''); setStep(step - 1) }}>Back</button>
         )}
         <button type="submit" className="btn btn-crimson" disabled={busy || uploading}>
-          {busy ? 'Publishing…' : ['Continue to details', 'Continue to photos', 'Preview listing', 'Publish listing'][step]}
+          {busy ? 'Publishing…' : [images.length ? 'Continue to item' : 'Skip photos for now', 'Continue to details', 'Preview listing', 'Publish listing'][step]}
         </button>
       </div>
       {draftStatus && <p className="draft-status">{draftStatus}</p>}

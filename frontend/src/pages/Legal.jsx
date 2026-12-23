@@ -46,7 +46,7 @@ export default function Legal() {
         <li><strong>Usage records.</strong> Page visits, listing views, sign-ins, completed exchanges and searches that found nothing, linked to your account when you are signed in. We use them to find problems and improve the marketplace.</li>
         <li><strong>Security records.</strong> Sign-in sessions, scrambled counters that limit repeated attempts, and technical logs. Our hosting providers may log IP addresses.</li>
       </ul>
-      <p>We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or use third-party trackers. ZZU Thrift has no AI features, and we don't use your content to train AI models.</p>
+      <p>We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or add third-party trackers. The optional campus map has its own usage tracking, described below. ZZU Thrift has no AI features, and we don't use your content to train AI models.</p>
 
       <h3>Cookies and storage on your device</h3>
       <p>One essential cookie keeps you signed in for up to 30 days. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.</p>
@@ -56,6 +56,7 @@ export default function Legal() {
         <li><strong>Other people.</strong> Your name, listings, ratings and completed-sale count are public. You choose whether your photo, bio, major and school year are public, visible to signed-in WSU email holders, or hidden. Other users don't see your email. Anyone with a photo's link can open it.</li>
         <li><strong>Messages and offers.</strong> The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.</li>
         <li><strong>Service providers.</strong> Our hosting, database, image storage and email providers process information to run the service.</li>
+        <li><strong>The campus map.</strong> The map loads only if you open it. It comes from Esri, which provides WSU's map service. Esri then receives your IP address and data about how you use the map, and may store data in your browser. We don't send Esri your name, email or messages.</li>
         <li><strong>Legal and safety needs.</strong> We may disclose information when the law requires it or to address safety, fraud or security incidents.</li>
       </ul>
 

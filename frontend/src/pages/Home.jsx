@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import CampusMap from '../components/CampusMap'
 import CampusPreview from '../components/CampusPreview'
+import CategoryPanels from '../components/CategoryPanels'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard, ListingSkeleton } from '../components/shared'
@@ -16,12 +18,12 @@ const TYPES = [
 ]
 const PAGE_SIZE = 30
 
-function DiscoveryRail({ eyebrow, title, items }) {
+function DiscoveryRail({ title, items }) {
   if (!items.length) return null
   return (
     <section className="discovery-section" aria-label={title}>
       <div className="discovery-heading">
-        <div><span className="eyebrow">{eyebrow}</span><h3>{title}</h3></div>
+        <div><h3>{title}</h3></div>
         <span className="swipe-hint">Swipe to explore <span aria-hidden="true">→</span></span>
       </div>
       <div className="discovery-rail">
@@ -213,16 +215,18 @@ export default function Home() {
   return (
     <>
       {isLanding && (
-        <section className="container market-hero" aria-labelledby="hero-title">
-          <div className="hero-copy">
-            <h1 id="hero-title">Good finds.<br />On campus<span>.</span></h1>
-            <p>Buy, sell, and trade with fellow WSU students right here in Pullman.</p>
-            <div className="hero-actions">
-              <a className="btn btn-crimson" href="#marketplace">Browse the marketplace</a>
-              <Link className="btn btn-link" to={sellPath}>Sell something <span aria-hidden="true">›</span></Link>
+        <section className="hero" aria-labelledby="hero-title">
+          <img className="hero-photo" src="/campus/7.webp" alt="A bronze cougar statue on campus" width="1120" height="747" fetchpriority="high" />
+          <div className="container">
+            <div className="hero-copy">
+              <h1 id="hero-title">Good finds.<br />On campus.</h1>
+              <p>Buy, sell, and trade with fellow WSU students right here in Pullman.</p>
+              <div className="hero-actions">
+                <a className="btn btn-light" href="#marketplace">Browse the marketplace</a>
+                <Link className="btn btn-outline-light" to={sellPath}>Sell something</Link>
+              </div>
             </div>
           </div>
-          <CampusPreview listings={listings} pending={loading && !listings.length} />
         </section>
       )}
 
@@ -237,22 +241,14 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="pill-scroller" role="navigation" aria-label="Browse by category">
-          <button className={'pill-cat' + (!category ? ' on' : '')} aria-pressed={!category} onClick={() => chooseCategory('')}>All</button>
-          {CATEGORIES.map(item => (
-            <button key={item.value} className={'pill-cat' + (category === item.value ? ' on' : '')}
-              aria-pressed={category === item.value} onClick={() => chooseCategory(item.value)}>
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <CategoryPanels category={category} onChoose={chooseCategory} rotate={isLanding && !category} />
 
         <FilterContainer className="filters-shell" id="market-filters"
           {...(showFilters ? { ref: filterDialog, 'aria-label': 'Filters', onClose: () => setShowFilters(false),
             onClick: event => { if (event.target === event.currentTarget && !event.currentTarget.matches(':hover')) setShowFilters(false) },
           } : {})}>
           <div className="mobile-filter-head">
-            <div><span className="eyebrow">Refine your search</span><FilterHeading>Filters</FilterHeading></div>
+            <div><FilterHeading>Filters</FilterHeading></div>
             <button onClick={() => setShowFilters(false)} aria-label="Close filters">×</button>
           </div>
           <div className="filters">
@@ -304,8 +300,8 @@ export default function Home() {
         )}
 
         {!hasDiscoveryFilters && <>
-          <DiscoveryRail eyebrow="Pick up where you left off" title="Recently viewed" items={recent} />
-          <DiscoveryRail eyebrow="Based on your browsing" title="Recommended for you" items={recommendations} />
+          <DiscoveryRail title="Recently viewed" items={recent} />
+          <DiscoveryRail title="Recommended for you" items={recommendations} />
         </>}
 
         {error ? (
@@ -314,7 +310,7 @@ export default function Home() {
         ) : loading && listings.length === 0 ? (
           <ListingSkeleton />
         ) : listings.length === 0 ? (
-          <EmptyState eyebrow={activeQ ? 'No search results' : 'Open spot'}
+          <EmptyState
             title={activeQ ? `Nothing matched “${activeQ}”` : 'No listings here yet'}
             description={hasDiscoveryFilters ? 'Try clearing your filters or browse everything currently available.' : 'This category is ready for its first listing.'}
             actionLabel={hasDiscoveryFilters ? 'Clear filters' : 'List the first item'}
@@ -334,9 +330,9 @@ export default function Home() {
       {isLanding && <>
         <Band id="how-it-works" title="How it works">
           <div className="steps">
-            <article><SearchIcon size={44} /><h3>Find your item</h3><p>Browse nearby listings or save a search for a textbook, a bike, or your next desk.</p></article>
-            <article><MessageIcon size={44} /><h3>Talk it over</h3><p>Ask about the condition, offer a price, or suggest a trade in messages.</p></article>
-            <article><MapPinIcon size={44} /><h3>Meet on campus</h3><p>Pick a public spot, check the item together, and pay or trade in person.</p></article>
+            <article><SearchIcon size={28} /><h3>Find your item</h3><p>Browse nearby listings or save a search for a textbook, a bike, or your next desk.</p></article>
+            <article><MessageIcon size={28} /><h3>Talk it over</h3><p>Ask about the condition, offer a price, or suggest a trade in messages.</p></article>
+            <article><MapPinIcon size={28} /><h3>Meet on campus</h3><p>Pick a public spot, check the item together, and pay or trade in person.</p></article>
           </div>
         </Band>
         <Band id="safety" title="A safer meetup">
@@ -344,10 +340,14 @@ export default function Home() {
           <Link className="btn btn-link" to="/legal#terms">Community guidelines <ArrowRightIcon size={18} /></Link>
           <CampusPreview />
         </Band>
+        <Band id="campus-map" title="Find your meetup spot">
+          <p>Pick a busy place you both know, then see exactly where it is.</p>
+          <CampusMap />
+        </Band>
         <Band id="trust" title="From one student to another">
           <ShieldCheckIcon size={48} />
           <p>Members sign in with a WSU email. You can keep conversations in your inbox, report a listing, or block a user at any time.</p>
-          <Link className="btn btn-link" to={user ? '/profile' : '/register'}>{user ? 'Your profile' : 'Join the marketplace'} <ArrowRightIcon size={18} /></Link>
+          <Link className="btn btn-light" to={user ? '/profile' : '/register'}>{user ? 'Your profile' : 'Join the marketplace'} <ArrowRightIcon size={18} /></Link>
         </Band>
       </>}
     </>

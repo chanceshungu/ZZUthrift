@@ -5,6 +5,13 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { EmptyState } from '../components/shared'
 
+function sentAt(value) {
+  const date = new Date(value + 'Z')
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+    : date.toLocaleDateString([], { month: 'short', day: 'numeric' })
+}
+
 export default function Inbox() {
   const { user } = useAuth()
   const [convos, setConvos] = useState(null)
@@ -26,7 +33,7 @@ export default function Inbox() {
     <div className="container page inbox-page">
       <h1 className="page-title">Inbox</h1>
       {convos.length === 0 ? (
-        <EmptyState eyebrow="Your inbox is quiet" title="Start a conversation"
+        <EmptyState title="Start a conversation"
           description="Open a listing and message the seller. Your conversation will appear here." actionLabel="Find something" actionTo="/" />
       ) : (
         <div className="inbox-list">
@@ -40,12 +47,13 @@ export default function Inbox() {
                 </span>
                 <span className="convo-summary">
                   <strong>{other.name}</strong>
-                  <span className="hint"> · {c.listing.title}</span>
-                  <div className="convo-preview">
-                    {c.last_message ? c.last_message.body : 'No messages yet'}
-                  </div>
+                  <span className="convo-item">{c.listing.title}</span>
+                  <span className="convo-preview">{c.last_message ? c.last_message.body : 'No messages yet'}</span>
                 </span>
-                {c.unread_count > 0 && <span className="unread-pill">{c.unread_count} new</span>}
+                <span className="convo-side">
+                  {c.last_message?.created_at && <time dateTime={c.last_message.created_at + 'Z'}>{sentAt(c.last_message.created_at)}</time>}
+                  {c.unread_count > 0 && <span className="unread-pill">{c.unread_count} new</span>}
+                </span>
               </Link>
             )
           })}

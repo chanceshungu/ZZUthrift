@@ -79,7 +79,7 @@ export default function Wanted() {
 
       {!posts && <div className="empty wanted-loading">Loading…</div>}
       {posts && posts.length === 0 && (
-        <EmptyState eyebrow="The board is open" title="What are you looking for?"
+        <EmptyState title="What are you looking for?"
           description="Post what you need and let other students come to you." actionLabel="Post a wanted ad"
           onAction={() => user ? setShowForm(true) : navigate('/login')} />
       )}
@@ -98,13 +98,12 @@ export default function Wanted() {
                     <Link to={`/profile/${p.user_id}`}>{p.user?.name}</Link>
                     {p.user?.rating_count > 0 && <> · <Stars avg={p.user.rating_avg} count={p.user.rating_count} /></>}
                   </div>
+                  {p.description && <p className="wanted-description">{p.description}</p>}
                 </div>
                 {mine
                   ? <button className="btn btn-ghost" onClick={() => close(p.id)}>Close post</button>
                   : <Link to="/sell" className="btn btn-ghost">I've got one. List it</Link>}
               </div>
-              {p.description && <p className="wanted-description">{p.description}</p>}
-
               {mine && p.matches.length > 0 && (
                 <>
                   <p className="hint wanted-matches">

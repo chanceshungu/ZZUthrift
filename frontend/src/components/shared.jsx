@@ -20,10 +20,9 @@ export const TYPE_LABEL = { sell: 'Sell', trade: 'Trade', free: 'Free' }
 export const STATUS_LABEL = { available: 'Available', sold: 'Sold', traded: 'Traded', archived: 'Archived' }
 export const CONDITION_LABEL = { new: 'New', like_new: 'Like new', good: 'Good', fair: 'Fair', poor: 'Poor' }
 
-export function EmptyState({ eyebrow, title, description, actionLabel, actionTo, onAction, secondaryLabel, secondaryTo, compact = false }) {
+export function EmptyState({ title, description, actionLabel, actionTo, onAction, secondaryLabel, secondaryTo, compact = false }) {
   return (
     <section className={`empty-state${compact ? ' compact' : ''}`}>
-      {eyebrow && <span className="empty-state-kicker">{eyebrow}</span>}
       <h2>{title}</h2>
       {description && <p>{description}</p>}
       {(actionLabel || secondaryLabel) && <div className="empty-state-actions">

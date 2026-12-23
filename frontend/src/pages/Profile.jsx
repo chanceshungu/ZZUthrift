@@ -275,7 +275,6 @@ export default function Profile() {
                 {profile.avatar_url ? <img width="120" height="120" src={imgUrl(profile.avatar_url)} alt={`${profile.name}'s profile`} /> : <span>{profile.name[0]}</span>}
               </span>
               <div>
-                <span className="eyebrow">Member profile</span>
                 <h1>{profile.name}</h1>
                 <div className="profile-badges">
                   {profile.verified_wsu && <span className="verified-badge"><CheckIcon size={13} /> Verified WSU email</span>}
@@ -288,18 +287,18 @@ export default function Profile() {
             <div className="profile-main">
               <div className="profile-about">
                 <span className="profile-label">About</span>
-                <p>{profile.bio || (isMe ? 'Add a short bio so other students know a little about you.' : 'This student has not added a bio yet.')}</p>
+                <p>{profile.bio || (isMe ? 'You haven’t added a bio yet.' : 'This student has not added a bio yet.')}</p>
                 <span className="profile-member-since">Member since {new Date(profile.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' })}</span>
               </div>
               <div className="profile-trust-grid">
                 <div><strong>{profile.completed_sales || 0}</strong><span>Completed</span></div>
                 <div><strong>{profile.rating_count || 0}</strong><span>Ratings</span></div>
-                <div><strong>{profile.response_time_label || 'New seller'}</strong><span>Response</span></div>
+                {profile.response_time_label === 'Active responder' && <div><strong>Active</strong><span>Responder</span></div>}
               </div>
             </div>
             <div className="profile-actions-row">
-              <Stars avg={profile.rating_avg} count={profile.rating_count} />
-              {isMe && <button className="btn btn-ghost" onClick={startEditing}>Customize profile</button>}
+              {profile.rating_count > 0 && <Stars avg={profile.rating_avg} count={profile.rating_count} />}
+              {isMe && <button className="btn btn-ghost" onClick={startEditing}>Edit profile</button>}
               {user && !isMe && <div className="trust-actions">
                 <button className="link-button" onClick={reportUser}>Report user</button>
                 <button className="link-button danger-link" onClick={blockUser}>Block user</button>
@@ -310,17 +309,15 @@ export default function Profile() {
         )}
       </section>
 
-      {isMe && !editing && <section className="profile-completion panel">
-        <div className="completion-copy"><span className="eyebrow">Profile setup</span><h2>{completion === 100 ? 'Your profile is complete' : `${completion}% complete`}</h2><p>{completion === 100 ? 'Other Cougs have the details they need before meeting.' : `Add ${completionItems.find(([, complete]) => !complete)?.[0].toLowerCase()} to build more trust.`}</p></div>
+      {isMe && !editing && completion < 100 && <section className="profile-completion panel">
+        <div className="completion-copy"><h2>{completion ? `Your profile is ${completion}% complete` : 'Set up your profile'}</h2><p>These details help other Cougs know who they’re meeting.</p></div>
         <progress className="completion-progress" aria-label="Profile completion" value={completion} max={100} />
         <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={13} /> {label}</span>)}</div>
-        {completion < 100 && <button className="btn btn-ghost" onClick={startEditing}>Continue profile</button>}
       </section>}
-      {isMe && !editing && <AccountPrivacy />}
 
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
       {listings.length === 0 ? (
-        <EmptyState compact eyebrow="Nothing listed" title={isMe ? 'Your storefront is ready' : 'No active listings'}
+        <EmptyState compact title={isMe ? 'Your storefront is ready' : 'No active listings'}
           description={isMe ? 'Post an item when you are ready to sell, trade, or give it away.' : 'Check back later for new items.'}
           actionLabel={isMe ? 'List an item' : undefined} actionTo={isMe ? '/sell' : undefined} />
       ) : (
@@ -329,7 +326,7 @@ export default function Profile() {
 
       <h2 className="section-label">Ratings</h2>
       <div className="panel">
-        {ratings.length === 0 && <EmptyState compact eyebrow="New seller" title="No ratings yet" description="Ratings appear after completed exchanges." />}
+        {ratings.length === 0 && <EmptyState compact title="No ratings yet" description="Ratings appear after completed exchanges." />}
         {ratings.length > 0 && <div className="review-summary"><div><strong>{reviewAverage('communication')}</strong><span>Communication</span></div><div><strong>{reviewAverage('accuracy')}</strong><span>Accuracy</span></div><div><strong>{reviewAverage('reliability')}</strong><span>Reliability</span></div></div>}
         {ratings.map(rating => (
           <div className="rating-row" key={rating.id}>
@@ -341,6 +338,7 @@ export default function Profile() {
         ))}
         {user && !isMe && <RateForm userId={Number(id)} listings={reviewableListings} onRated={load} />}
       </div>
+      {isMe && !editing && <AccountPrivacy />}
     </div>
   )
 }

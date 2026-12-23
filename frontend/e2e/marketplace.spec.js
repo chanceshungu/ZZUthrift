@@ -74,6 +74,15 @@ test('student can register and publish a structured listing', async ({ page }) =
   expect(sockets[0].search).toMatch(/^\?ticket=once-\d+$/)
   expect(await page.evaluate(() => localStorage.getItem('zzu_token'))).toBeNull()
   await page.goto('/sell')
+  const photo = { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('test') }
+  await page.locator('input[type=file]').setInputFiles([
+    photo, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('skip') },
+    { ...photo, name: 'back.png' },
+  ])
+  await expect(page.getByRole('alert')).toContainText('notes.txt')
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(2)
+  await page.getByRole('button', { name: 'Move photo left' }).last().click()
+  await page.getByRole('button', { name: 'Continue to item' }).click()
   await page.getByLabel('Title').fill(listing.title)
   expect(restored).toBe(true)
   await page.getByLabel('Description').fill(listing.description)
@@ -85,15 +94,6 @@ test('student can register and publish a structured listing', async ({ page }) =
   await page.getByRole('option', { name: 'Good', exact: true }).click()
   await page.getByLabel('Course code').fill('CPTS 121')
   await page.getByLabel('Campus meetup area').fill('CUB')
-  await page.getByRole('button', { name: 'Continue to photos' }).click()
-  const photo = { name: 'cover.png', mimeType: 'image/png', buffer: Buffer.from('test') }
-  await page.locator('input[type=file]').setInputFiles([
-    photo, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('skip') },
-    { ...photo, name: 'back.png' },
-  ])
-  await expect(page.getByRole('alert')).toContainText('notes.txt')
-  await expect(page.getByRole('button', { name: 'Remove photo' })).toHaveCount(2)
-  await page.getByRole('button', { name: 'Move photo left' }).last().click()
   await page.getByRole('button', { name: 'Preview listing' }).click()
   await expect(page.getByRole('heading', { name: 'Ready for the marketplace?' })).toBeVisible()
   await page.getByRole('button', { name: 'Publish listing' }).click()
@@ -143,7 +143,7 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   await expect(page).toHaveURL(/condition=like_new/)
   await page.getByRole('button', { name: /Show 1 listing/ }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).not.toBeVisible()
-  await expect(page.locator('.floating-sell')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Sell' })).toBeVisible()
   await expect(page.getByRole('group', { name: 'Applied filters' })).toBeVisible()
 
   await page.goto('/')

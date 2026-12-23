@@ -1,19 +1,24 @@
 :root {
   color-scheme: light;
-  --canvas: #fbfbfd;
-  --band: #f5f5f7;
+  --canvas: #fbfaf8;
+  --band: #f4f1ec;
   --surface: #fff;
-  --surface-2: #ececf0;
-  --ink: #1d1d1f;
-  --gray: #595960;
+  --surface-2: #eae6e0;
+  --ink: #1f1b1a;
+  --gray: #5e5753;
   --crimson: #a60f2d;
+  --crimson-deep: #5c0a1b;
   --crimson-tint: rgb(166 15 45 / 8%);
   --accent-text: var(--crimson);
   --line: rgb(0 0 0 / 12%);
   --line-strong: rgb(0 0 0 / 32%);
-  --glass: rgb(251 251 253 / 78%);
+  --glass: rgb(251 250 248 / 80%);
   --glass-strong: rgb(255 255 255 / 93%);
   --scrim: rgb(0 0 0 / 42%);
+  --glass-control: rgb(255 255 255 / 62%);
+  --glass-hover: white;
+  --glass-edge: rgb(0 0 0 / 12%);
+  --glass-shine: white;
 
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter Variable", sans-serif;
   --text-caption: .75rem;
@@ -54,6 +59,9 @@
   --shadow-raised: 0 12px 32px rgb(0 0 0 / 14%);
 
   --ease: cubic-bezier(.32, .72, 0, 1);
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-carousel: cubic-bezier(.65, 0, .35, 1);
+  --t-carousel: .9s;
   --t-fast: .2s;
   --t-med: .4s;
   --t-slow: .6s;
@@ -81,19 +89,23 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --canvas: #000;
-  --band: #1c1c1e;
-  --surface: #1c1c1e;
-  --surface-2: #2c2c2e;
+  --canvas: #100e0e;
+  --band: #1a1716;
+  --surface: #211d1c;
+  --surface-2: #322c2a;
   --ink: #f5f5f7;
-  --gray: #b3b3bb;
+  --gray: #b9b1ac;
   --crimson-tint: rgb(166 15 45 / 25%);
-  --accent-text: #fff;
+  --accent-text: #ff9dac;
   --line: rgb(255 255 255 / 15%);
   --line-strong: rgb(255 255 255 / 44%);
-  --glass: rgb(0 0 0 / 72%);
-  --glass-strong: rgb(28 28 30 / 94%);
+  --glass: rgb(16 14 14 / 78%);
+  --glass-strong: rgb(33 29 28 / 95%);
   --scrim: rgb(0 0 0 / 65%);
+  --glass-control: rgb(255 255 255 / 8%);
+  --glass-hover: rgb(255 255 255 / 18%);
+  --glass-edge: rgb(255 255 255 / 18%);
+  --glass-shine: rgb(255 255 255 / 24%);
   --shadow: 0 6px 24px rgb(0 0 0 / 35%);
   --shadow-raised: 0 12px 32px rgb(0 0 0 / 60%);
 }
@@ -103,5 +115,6 @@
     --gray: var(--ink);
     --line: currentColor;
     --line-strong: currentColor;
+    --glass-edge: currentColor;
   }
 }

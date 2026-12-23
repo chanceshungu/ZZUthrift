@@ -103,6 +103,8 @@ for (const { width, zoom } of [{ width: 1280, zoom: 2 }, { width: 320, zoom: 1 }
 
       await page.goto(new URL('/sell', baseURL).href)
       await expect(page.getByRole('heading', { name: 'List an item' })).toBeVisible()
+      await expectTextToFit(page, '.wizard-step h2, .wizard-step .hint, .wizard-actions button')
+      await page.getByRole('button', { name: 'Skip photos for now' }).click()
       await expect(page.getByLabel('Title')).toBeVisible()
       await expectTextToFit(page, '.page-title, .wizard-progress button, .wizard-step h2, .field label, .wizard-actions button')
     } finally {
@@ -127,6 +129,6 @@ test('navigation honors reduced transparency and stronger contrast', async ({ pa
     const { backgroundColor, borderBottomColor, color } = getComputedStyle(element)
     return { backgroundColor, borderBottomColor, color }
   })
-  expect(colors.backgroundColor).toBe('rgb(251, 251, 253)')
+  expect(colors.backgroundColor).toBe('rgb(251, 250, 248)')
   expect(colors.borderBottomColor).toBe(colors.color)
 })
