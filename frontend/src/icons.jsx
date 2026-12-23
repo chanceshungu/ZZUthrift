@@ -22,8 +22,14 @@ export const PlusCircleIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" 
 export const BookmarkIcon = ({ filled, ...p }) => <Icon {...p}><path d="M6 4.5A1.5 1.5 0 0 1 7.5 3h9A1.5 1.5 0 0 1 18 4.5V21l-6-4-6 4Z" fill={filled ? 'currentColor' : 'none'} /></Icon>
 export const UserIcon = (p) => <Icon {...p}><circle cx="12" cy="8.2" r="3.4" /><path d="M4.8 20c1.3-3.4 4-5 7.2-5s5.9 1.6 7.2 5" /></Icon>
 export const SearchIcon = (p) => <Icon {...p}><circle cx="10.8" cy="10.8" r="6.3" /><path d="m20 20-4.35-4.35" /></Icon>
-export const SunIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.3M12 19.2v2.3M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.3M19.2 12h2.3M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6" /></Icon>
-export const MoonIcon = (p) => <Icon {...p}><path d="M20 14.3A8.5 8.5 0 1 1 9.7 4a6.8 6.8 0 0 0 10.3 10.3Z" /></Icon>
+// One shape that changes from a sun to a moon.
+export const ThemeIcon = ({ moon, size = 20 }) => (
+  <Icon size={size} className={'theme-icon' + (moon ? ' moon' : '')}>
+    <mask id="theme-bite" stroke="none"><path d="M0 0h24v24H0z" fill="white" /><circle className="theme-shadow" cx="17" cy="7.5" r="7" fill="black" /></mask>
+    <circle className="theme-body" cx="12" cy="12" r="8.5" fill="currentColor" stroke="none" mask="url(#theme-bite)" />
+    <path className="theme-rays" d="M12 2.5v2.3M12 19.2v2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M2.5 12h2.3M19.2 12h2.3M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+  </Icon>
+)
 export const HeartIcon = ({ filled, ...p }) => <Icon {...p}><path d="M12 20.2S3.8 15.2 3.8 9.4A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.2 2.8c0 5.8-8.2 10.8-8.2 10.8Z" fill={filled ? 'currentColor' : 'none'} /></Icon>
 export const ShareIcon = (p) => <Icon {...p}><circle cx="18" cy="5" r="2.4" /><circle cx="6" cy="12" r="2.4" /><circle cx="18" cy="19" r="2.4" /><path d="m8.1 10.8 7.8-4.3M8.1 13.2l7.8 4.3" /></Icon>
 export const EyeIcon = (p) => <Icon {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.6" /></Icon>

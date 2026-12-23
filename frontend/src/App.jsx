@@ -7,8 +7,8 @@ import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
 import { EmptyState } from './components/shared'
 import { pageTitle } from './page-title'
 import {
-  ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MessageIcon, MoonIcon,
-  PlusCircleIcon, SearchIcon, SunIcon, TagIcon, UserIcon, XIcon,
+  ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MessageIcon,
+  PlusCircleIcon, SearchIcon, TagIcon, ThemeIcon, UserIcon, XIcon,
 } from './icons'
 
 const Home = lazy(() => import('./pages/Home'))
@@ -209,7 +209,7 @@ function TopNav() {
             <SearchIcon />
           </button>
           <button className="icon-btn" onClick={toggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
-            {theme === 'dark' ? <SunIcon size={20} /> : <MoonIcon size={20} />}
+            <ThemeIcon moon={theme !== 'dark'} />
           </button>
         </div>
         <Link to="/" className="wordmark">ZZU Thrift</Link>

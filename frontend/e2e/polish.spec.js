@@ -51,22 +51,78 @@ test('same-page links still jump to their section', async ({ page }) => {
   await expect.poll(() => page.locator('#marketplace').evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThan(120)
 })
 
-test('a category photo stays steady under a mouse on its bottom edge', async ({ page }) => {
+test('the photos are only pictures, and the menu picks a category', async ({ page }) => {
   await mock(page)
   await page.goto('/')
-  const panel = page.locator('.category-panel').nth(2)
-  await panel.scrollIntoViewIfNeeded()
-  await page.waitForTimeout(400)
-  const box = await panel.boundingBox()
-  await page.evaluate(() => {
-    window.leaves = 0
-    document.querySelectorAll('.category-panel').forEach(node => node.addEventListener('pointerleave', () => window.leaves++))
+  await page.getByRole('button', { name: 'Pause moving photos' }).click()
+  const photo = page.locator('.photo.open img')
+  const shown = await photo.getAttribute('src')
+  const box = await photo.boundingBox()
+  const middle = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.click(...middle)
+  await expect(photo).toHaveAttribute('src', shown)
+  // The cropped photos at the sides do nothing either.
+  const side = await page.locator('.photo').nth(1).boundingBox()
+  await page.mouse.click(side.x + side.width / 2, side.y + side.height / 2)
+  await expect(photo).toHaveAttribute('src', shown)
+  await expect(page).toHaveURL(/\/$/)
+  await page.mouse.move(...middle)
+  await page.mouse.down()
+  await page.mouse.move(middle[0] - 120, middle[1], { steps: 4 })
+  await page.mouse.up()
+  await expect(photo).not.toHaveAttribute('src', shown)
+  await page.getByRole('combobox', { name: 'Category' }).click()
+  await page.getByRole('option', { name: 'Clothes' }).click()
+  await expect(page).toHaveURL(/\/category\/clothes$/)
+  await expect(page.getByRole('combobox', { name: 'Category' })).toContainText('Clothes')
+  await expect(page.locator('.photo-row')).toHaveCount(0)
+})
+
+test('photos never fly across each other when they change quickly', async ({ page }) => {
+  await mock(page)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Pause moving photos' }).click()
+  // Two quick moves, then every photo is checked in each frame.
+  const crossed = await page.evaluate(async () => {
+    const next = document.querySelector('[aria-label="Next photo"]')
+    const photos = [...document.querySelectorAll('.photo')]
+    next.click()
+    await new Promise(done => setTimeout(done, 300))
+    next.click()
+    let crossed = false
+    for (const end = performance.now() + 900; performance.now() < end;) {
+      await new Promise(requestAnimationFrame)
+      const shown = photos.filter(node => Number(getComputedStyle(node).opacity) > .05).map(node => node.getBoundingClientRect()).sort((a, b) => a.x - b.x)
+      if (shown.some((box, index) => index && box.x < shown[index - 1].right - 2)) crossed = true
+    }
+    return crossed
   })
-  for (let i = 0; i < 15; i++) {
-    await page.mouse.move(box.x + 30 + i % 2, box.y + box.height - 3)
-    await page.waitForTimeout(80)
-  }
-  expect(await page.evaluate(() => window.leaves)).toBe(0)
+  expect(crossed).toBe(false)
+})
+
+test('choosing a type underlines it without pushing the page down', async ({ page }) => {
+  await mock(page)
+  await page.goto('/')
+  const trades = page.getByRole('button', { name: 'Trades' })
+  const line = () => trades.evaluate(node => new DOMMatrix(getComputedStyle(node, '::after').transform).a * parseFloat(getComputedStyle(node, '::after').scale))
+  expect(await line()).toBe(0)
+  await trades.click()
+  await expect(trades).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(line).toBe(1)
+  await expect(page.getByRole('group', { name: 'Applied filters' })).toBeHidden()
+  await trades.click()
+  await expect(trades).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('extra filters stay out of the computer row, and one from a link can still be removed', async ({ page }) => {
+  await mock(page)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto('/?max_price=50')
+  await expect(page.getByRole('combobox', { name: 'Sort' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /filters/i })).toHaveCount(0)
+  await expect(page.getByLabel('Maximum price')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Up to $50' }).click()
+  await expect(page).not.toHaveURL(/max_price/)
 })
 
 test('the theme follows the device until someone picks one', async ({ page }) => {

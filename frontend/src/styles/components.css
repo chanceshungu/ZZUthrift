@@ -273,6 +273,12 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 }
 @media print { .side-nav { display: none; } }
 
+.theme-icon * { transform-origin: 12px 12px; }
+.theme-icon .theme-body { transform: scale(.5); }
+.theme-icon .theme-shadow { transform: translate(14px, -10px); }
+.theme-icon.moon .theme-body { transform: none; }
+.theme-icon.moon .theme-shadow { transform: none; }
+.theme-icon.moon .theme-rays { transform: rotate(-60deg) scale(.3); opacity: 0; }
 .icon-btn {
   border: 0;
   padding: 0;

@@ -2,20 +2,20 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import CampusMap from '../components/CampusMap'
 import CampusPreview from '../components/CampusPreview'
-import CategoryPanels from '../components/CategoryPanels'
+import PhotoCarousel from '../components/PhotoCarousel'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard, ListingSkeleton } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
 import useGlide from '../components/useGlide'
 import { getBrowseFilters, getRecentListings, saveBrowseFilters } from '../discovery'
-import { ArrowRightIcon, GiftIcon, ShieldCheckIcon, SlidersIcon, SwapIcon, TagIcon, XIcon } from '../icons'
+import { ArrowRightIcon, ShieldCheckIcon, SlidersIcon, XIcon } from '../icons'
 import { track } from '../telemetry'
 
 const TYPES = [
-  { value: 'sell', label: 'For sale', icon: TagIcon },
-  { value: 'trade', label: 'Trades', icon: SwapIcon },
-  { value: 'free', label: 'Free', icon: GiftIcon },
+  { value: 'sell', label: 'For sale' },
+  { value: 'trade', label: 'Trades' },
+  { value: 'free', label: 'Free' },
 ]
 const PAGE_SIZE = 30
 const HEADLINE = 'Your next find is one Coug away'.split(' ')
@@ -61,7 +61,6 @@ export default function Home() {
   const [saved, setSaved] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [showFilters, setShowFilters] = useState(false)
-  const [showMoreFilters, setShowMoreFilters] = useState(Boolean(condition || courseCode || maxPrice || pickup))
   const filterDialog = useRef(null)
   const [recent, setRecent] = useState([])
   const [recommendations, setRecommendations] = useState([])
@@ -192,8 +191,6 @@ export default function Home() {
     } catch (err) { setSaveError(err.message) }
   }
 
-  const advancedFilterCount = [condition, courseCode, maxPrice, pickup].filter(Boolean).length
-  const showAdvancedFilters = showMoreFilters || showFilters
   const isLanding = !validRouteCategory && !activeQ
   const appliedFilters = [
     type && { key: 'type', label: TYPES.find(item => item.value === type)?.label },
@@ -203,7 +200,7 @@ export default function Home() {
     courseCode && { key: 'course_code', label: courseCode },
   ].filter(Boolean)
 
-  const filterChips = appliedFilters.length > 0 && <div className="applied-filters" role="group" aria-label="Applied filters">
+  const filterChips = appliedFilters.length > 0 && <div className={'applied-filters' + (appliedFilters.every(filter => filter.key === 'type') ? ' only-type' : '')} role="group" aria-label="Applied filters">
     <span>Active</span>
     {appliedFilters.map(filter => <button key={filter.key} onClick={() => patch({ [filter.key]: '' })}>{filter.label}<XIcon size={16} /></button>)}
     <button className="clear-filter-chips" onClick={() => patch({ type: '', condition: '', course_code: '', max_price: '', pickup_area: '' })}>Clear all</button>
@@ -242,7 +239,7 @@ export default function Home() {
           </div>
         </div>
 
-        <CategoryPanels category={category} onChoose={chooseCategory} rotate={isLanding && !category} />
+        {isLanding && <PhotoCarousel />}
 
         <FilterContainer className="filters-shell" id="market-filters"
           {...(showFilters ? { ref: filterDialog, 'aria-label': 'Filters', onClose: () => setShowFilters(false),
@@ -258,19 +255,18 @@ export default function Home() {
               {TYPES.map(item => (
                 <button key={item.value} className={'chip' + (type === item.value ? ' on' : '')}
                   aria-pressed={type === item.value} onClick={() => patch({ type: type === item.value ? '' : item.value })}>
-                  <item.icon size={16} />{item.label}
+                  {item.label}
                 </button>
               ))}
               </div>
               <div className="filter-utilities">
+                <div className="sort-control"><span>Category</span><SelectMenu id="market-category" ariaLabel="Category" value={category}
+                  onChange={value => { if (value !== category) chooseCategory(value) }} options={[{ value: '', label: 'All categories' }, ...CATEGORIES]} /></div>
                 <div className="sort-control"><span>Sort</span><SelectMenu id="market-sort" ariaLabel="Sort" value={sort} onChange={value => patch({ sort: value })}
                   options={[...(activeQ ? [{ value: 'relevance', label: 'Best match' }] : []), { value: 'newest', label: 'Newest first' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }]} /></div>
-                <button className={'more-filters-btn' + (showAdvancedFilters ? ' on' : '')} onClick={() => setShowMoreFilters(value => !value)} aria-expanded={showAdvancedFilters}>
-                  <SlidersIcon size={16} /> More filters {advancedFilterCount > 0 && <b>{advancedFilterCount}</b>}
-                </button>
               </div>
             </div>
-            <div className={'select-filters advanced-filters' + (showAdvancedFilters ? ' visible' : '')}>
+            {showFilters && <div className="select-filters advanced-filters">
               <div className="filter-field"><span>Condition</span><SelectMenu id="market-condition" ariaLabel="Condition" value={condition} onChange={value => patch({ condition: value })}
                 options={[{ value: '', label: 'Any condition' }, ...Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))]} /></div>
               <label><span>Maximum price ($)</span><input className="filter-input" type="number" min="0" step="0.01"
@@ -280,7 +276,7 @@ export default function Home() {
                 value={pickup} onChange={event => patch({ pickup_area: event.target.value })} /></label>
               {category === 'textbooks' && <label><span>Course code</span><input className="filter-input" value={courseCode}
                 onChange={event => patch({ course_code: event.target.value })} placeholder="CHEM 105" /></label>}
-            </div>
+            </div>}
           </div>
           {showFilters && filterChips}
           <button className="btn btn-crimson mobile-apply-filters" onClick={() => setShowFilters(false)}>
