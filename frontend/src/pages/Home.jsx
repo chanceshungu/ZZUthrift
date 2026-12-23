@@ -7,6 +7,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard, ListingSkeleton } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
+import useGlide from '../components/useGlide'
 import { getBrowseFilters, getRecentListings, saveBrowseFilters } from '../discovery'
 import { ArrowRightIcon, GiftIcon, ShieldCheckIcon, SlidersIcon, SwapIcon, TagIcon, XIcon } from '../icons'
 import { track } from '../telemetry'
@@ -53,6 +54,7 @@ export default function Home() {
   const categoryLabel = CATEGORIES.find(item => item.value === category)?.label
 
   const [listings, setListings] = useState([])
+  const [grid, rememberPlaces] = useGlide(listings)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [hasMore, setHasMore] = useState(false)
@@ -121,6 +123,7 @@ export default function Home() {
     const fetchListings = () => api(`/listings?${query}`)
       .then(items => {
         if (!active) return
+        rememberPlaces()
         setListings(items)
         setHasMore(items.length === PAGE_SIZE)
         if (activeQ && items.length === 0) track('search_no_results', { query: activeQ })
@@ -317,7 +320,7 @@ export default function Home() {
             secondaryLabel={hasDiscoveryFilters ? 'List an item' : undefined}
             secondaryTo={user ? '/sell' : '/register'} />
         ) : (
-          <div className="grid">{listings.map(listing => <ListingCard key={listing.id} listing={listing} />)}</div>
+          <div className="grid" ref={grid}>{listings.map(listing => <ListingCard key={listing.id} listing={listing} />)}</div>
         )}
         {!error && listings.length > 0 && hasMore && (
           <div className="load-more"><button className="btn btn-ghost" onClick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button></div>

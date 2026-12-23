@@ -109,6 +109,8 @@ test('the download message leaves room above the account buttons', async ({ page
   await page.goto('/profile')
   const button = page.getByRole('button', { name: 'Download my data' })
   await button.click()
-  const message = await page.getByText('Your data is ready in your downloads.').boundingBox()
-  expect((await button.boundingBox()).y - message.y - message.height).toBeGreaterThanOrEqual(12)
+  const message = await page.getByText('Your data is ready in your downloads.').elementHandle()
+  // Both are measured in the same frame, since the page may still be sliding in.
+  const gap = await button.evaluate((node, above) => node.getBoundingClientRect().top - above.getBoundingClientRect().bottom, message)
+  expect(gap).toBeGreaterThanOrEqual(12)
 })
