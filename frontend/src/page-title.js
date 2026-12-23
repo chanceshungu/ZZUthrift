@@ -23,5 +23,5 @@ function pageName(pathname, query) {
 
 export function pageTitle(pathname, query) {
   const name = pageName(pathname, query)
-  return name ? `${name} | ${SITE}` : `${SITE} — Coug-to-Coug Marketplace`
+  return name ? `${name} | ${SITE}` : `${SITE} | Coug-to-Coug Marketplace`
 }
