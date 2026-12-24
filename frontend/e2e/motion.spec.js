@@ -29,10 +29,14 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.goto('/')
     const sort = page.getByRole('combobox', { name: 'Sort' })
     const menu = page.locator('#market-sort-options')
-    const moving = () => menu.evaluate(node => node.getAnimations({ subtree: true }).length > 0)
+    // The page records the start itself, so a slow computer cannot miss the animation.
+    await menu.evaluate(node => {
+      window.moved = false
+      node.addEventListener('transitionrun', () => { window.moved = true })
+    })
     await sort.click()
-    expect(await moving()).toBe(reducedMotion === 'no-preference')
     await expect(menu).toHaveCSS('opacity', '1')
+    expect(await page.evaluate(() => window.moved)).toBe(reducedMotion === 'no-preference')
     await page.getByRole('option', { name: 'Price: low to high' }).click()
     await expect(menu).toBeHidden()
     await expect(sort).toContainText('Price: low to high')

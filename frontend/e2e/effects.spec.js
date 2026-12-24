@@ -12,10 +12,16 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   test(`the sun turns into a moon with motion set to ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion, colorScheme: 'light' })
     await page.goto('/')
+    // The page records the start itself, so a slow computer cannot miss the animation.
+    await page.getByRole('button', { name: 'Switch to dark mode' }).evaluate(node => {
+      window.moved = false
+      node.addEventListener('transitionrun', () => { window.moved = true })
+    })
     await page.getByRole('button', { name: 'Switch to dark mode' }).click()
     const button = page.getByRole('button', { name: 'Switch to light mode' })
     await expect(button).toBeVisible()
-    expect(await button.evaluate(node => node.getAnimations({ subtree: true }).length > 0)).toBe(reducedMotion === 'no-preference')
+    await expect.poll(() => button.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0)
+    expect(await page.evaluate(() => window.moved)).toBe(reducedMotion === 'no-preference')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   })
 
@@ -23,7 +29,6 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await page.emulateMedia({ reducedMotion })
     await page.goto('/login')
     const box = page.getByLabel(/I am 18 years/)
-    // Clicked and measured in one step, so a slow computer cannot miss the animation.
     const parts = await box.evaluate(node => {
       node.click()
       return node.getAnimations({ subtree: true }).map(animation => animation.effect.pseudoElement)

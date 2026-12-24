@@ -964,7 +964,7 @@
 .sign-in-checks { font-size: var(--text-small); }
 .sign-in-checks .check-field { gap: var(--space-3); min-height: var(--space-11); }
 .sign-in-more { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--space-3); }
-.sign-in-more .btn { padding-inline: 0; font-size: var(--text-small); }
+.sign-in-more .btn { padding-inline: 0; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
 .hint.sign-in-note { margin: var(--space-6) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: var(--text-caption); }
 @media (max-width: 900px) {
   .sign-in { grid-template-columns: minmax(0, 27rem); justify-content: center; min-height: 0; background: none; border: 0; border-radius: 0; overflow: visible; }

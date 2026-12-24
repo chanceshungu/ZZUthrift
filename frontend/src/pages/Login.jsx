@@ -168,7 +168,7 @@ export function CodeFlow({ register }) {
                 </button>
                 <button type="button" className="btn btn-link" disabled={busy}
                   onClick={() => { setSentAt(0); setCode(''); setDebugCode(''); setError(''); errors.clear() }}>
-                  Use a different email
+                  Use another email
                 </button>
               </div>
             </form>

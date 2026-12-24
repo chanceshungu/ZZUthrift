@@ -48,7 +48,7 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]]) 
       await page.getByLabel(/I agree to the/).check()
       await send.tap()
       await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible()
-      await expect.poll(() => room(page.getByRole('button', { name: 'Use a different email' }), nav)).toBeGreaterThanOrEqual(0)
+      await expect.poll(() => room(page.getByRole('button', { name: 'Use another email' }), nav)).toBeGreaterThanOrEqual(0)
     })
 
     test('chat keeps the last message and the meeting spots above the message box', async ({ page }) => {
