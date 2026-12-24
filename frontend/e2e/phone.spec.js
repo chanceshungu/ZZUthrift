@@ -36,6 +36,21 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]]) 
       await expect.poll(() => room(button, page.locator('.bottom-nav'))).toBeGreaterThanOrEqual(8)
     })
 
+    test('signing in needs no scrolling, and the code has its own screen', async ({ page }) => {
+      await page.route('http://localhost:8000/**', route =>
+        route.fulfill(route.request().url().endsWith('/auth/request-code') ? { json: { ok: true } } : { status: 401, json: {} }))
+      await page.goto('/login')
+      const nav = page.locator('.bottom-nav')
+      const send = page.getByRole('button', { name: 'Email me a code' })
+      await expect.poll(() => room(send, nav)).toBeGreaterThanOrEqual(0)
+      await page.getByLabel('WSU email').fill('student@wsu.edu')
+      await page.getByLabel(/I am 18 years/).check()
+      await page.getByLabel(/I agree to the/).check()
+      await send.tap()
+      await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible()
+      await expect.poll(() => room(page.getByRole('button', { name: 'Use a different email' }), nav)).toBeGreaterThanOrEqual(0)
+    })
+
     test('chat keeps the last message and the meeting spots above the message box', async ({ page }) => {
       await mock(page)
       await page.goto('/inbox/3')

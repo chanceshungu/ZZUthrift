@@ -2,9 +2,8 @@ import ListingImage from './ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, notify } from '../api'
-import { serverDate } from '../dates'
 import { useAuth } from '../auth'
-import { ChevronDownIcon, HeartIcon, MapPinIcon, PlusIcon, StarIcon, XIcon } from '../icons'
+import { ChevronDownIcon, HeartIcon, PlusIcon, StarIcon, XIcon } from '../icons'
 import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
 
@@ -59,16 +58,6 @@ export function Stars({ avg, count }) {
       {' '}<span className="hint">{avg} · {count} rating{count === 1 ? '' : 's'}</span>
     </span>
   )
-}
-
-function postedAgo(value) {
-  if (!value) return 'Recently viewed'
-  const days = Math.max(0, Math.floor((Date.now() - serverDate(value).getTime()) / 86400000))
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  if (days < 7) return `${days}d ago`
-  if (days < 35) return `${Math.floor(days / 7)}w ago`
-  return `${Math.floor(days / 30)}mo ago`
 }
 
 export function ListingSkeleton() {
@@ -141,12 +130,6 @@ export function ListingCard({ listing, onFavoriteChange }) {
       <Link to={`/listing/${listing.id}`} className="card-body">
         <Price listing={listing} />
         <span className="card-title">{listing.title}</span>
-        <span className="card-meta">
-          {CATEGORIES.find(c => c.value === listing.category)?.label}
-          {listing.condition ? ` · ${CONDITION_LABEL[listing.condition]}` : ''}
-          {listing.size ? ` · ${listing.size}` : ''}
-        </span>
-        <span className="card-pickup"><MapPinIcon size={16} /> {listing.pickup_area || 'Campus meetup'} · {postedAgo(listing.created_at)}</span>
       </Link>
     </div>
   )

@@ -30,7 +30,8 @@ export const ThemeIcon = ({ moon, size = 20 }) => (
     <path className="theme-rays" d="M12 2.5v2.3M12 19.2v2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M2.5 12h2.3M19.2 12h2.3M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
   </Icon>
 )
-export const HeartIcon = ({ filled, ...p }) => <Icon {...p}><path d="M12 20.2S3.8 15.2 3.8 9.4A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.2 2.8c0 5.8-8.2 10.8-8.2 10.8Z" fill={filled ? 'currentColor' : 'none'} /></Icon>
+const HEART = 'M12 20.2S3.8 15.2 3.8 9.4A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.2 2.8c0 5.8-8.2 10.8-8.2 10.8Z'
+export const HeartIcon = ({ filled, ...p }) => <Icon {...p}><path d={HEART} /><path className={'heart-fill' + (filled ? ' on' : '')} d={HEART} fill="currentColor" /></Icon>
 export const ShareIcon = (p) => <Icon {...p}><circle cx="18" cy="5" r="2.4" /><circle cx="6" cy="12" r="2.4" /><circle cx="18" cy="19" r="2.4" /><path d="m8.1 10.8 7.8-4.3M8.1 13.2l7.8 4.3" /></Icon>
 export const EyeIcon = (p) => <Icon {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.6" /></Icon>
 export const MessageIcon = (p) => <Icon {...p}><path d="M4 5.5h16v11H9.5L5 20v-3.5H4Z" /></Icon>

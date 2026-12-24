@@ -43,6 +43,7 @@ function Thread({ id }) {
   const [offers, setOffers] = useState([])
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  const [sentId, setSentId] = useState(null)
   const [error, setError] = useState('')
   const [hasOlder, setHasOlder] = useState(true)
   const [otherTyping, setOtherTyping] = useState(false)
@@ -116,6 +117,7 @@ function Thread({ id }) {
     try {
       const message = await api(`/conversations/${id}/messages`, { method: 'POST', body: { body: draft.trim(), client_id: retryId(draft.trim()) } })
       retryId.done()
+      setSentId(message.id)
       setMessages(current => mergeMessages(current, [message]))
       setDraft(current => current === draft ? '' : current)
       sendRealtime({ type: 'typing', conversation_id: Number(id), typing: false })
@@ -223,7 +225,7 @@ function Thread({ id }) {
 
       <div className="thread">
         {hasOlder && messages.length > 0 && <button disabled={loadingOlder} className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}
-        {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs')}>
+        {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs') + (message.id === sentId ? ' sent' : '')}>
           {message.body}<div className="bubble-time">{serverDate(message.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
           {message.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(message.id)}>Report</button>}
         </div>)}

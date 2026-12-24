@@ -185,7 +185,6 @@ test.describe('V1 features in the unified marketplace', () => {
     const preview = page.getByRole('button', { name: 'Preview Blue sofa' })
     await preview.tap()
     await expect(page.getByText(listing.description)).toBeVisible()
-    await expect(page.getByText('Furniture · Poor')).toBeVisible()
     await preview.tap()
     await expect(page.getByText(listing.description)).not.toBeVisible()
     await page.goto('/?search=blue+sofa')

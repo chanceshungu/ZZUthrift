@@ -19,6 +19,24 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   })
 
+  test(`checkboxes fill and draw their check with motion set to ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('/login')
+    const box = page.getByLabel(/I am 18 years/)
+    // Clicked and measured in one step, so a slow computer cannot miss the animation.
+    const parts = await box.evaluate(node => {
+      node.click()
+      return node.getAnimations({ subtree: true }).map(animation => animation.effect.pseudoElement)
+    })
+    if (reducedMotion === 'reduce') expect(parts).toEqual([])
+    else expect(parts).toEqual(expect.arrayContaining(['::before', '::after']))
+    await expect(box).toBeChecked()
+    await expect.poll(() => box.evaluate(node => getComputedStyle(node, '::after').backgroundSize)).toBe('100% 100%')
+    await box.press('Space')
+    await expect(box).not.toBeChecked()
+    await expect.poll(() => box.evaluate(node => getComputedStyle(node, '::after').backgroundSize)).toBe('0px 100%')
+  })
+
   test(`items fade at the edges with motion set to ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
     await page.setViewportSize({ width: 1280, height: 900 })

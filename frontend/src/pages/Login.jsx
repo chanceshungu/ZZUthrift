@@ -101,78 +101,85 @@ export function CodeFlow({ register }) {
 
   return (
     <div className="container page">
-      <div className="panel panel-narrow">
-        <h1 className="page-title">{demo ? (register ? 'Try registration' : 'Try a demo account') : register ? 'Join ZZU Thrift' : 'Welcome back'}</h1>
-        <p className="hint form-intro">
-          {demo ? 'Use a sample account. Your code will appear here, and no email will be sent.' : register
-            ? 'ZZU Thrift is for WSU students. Sign up with your @wsu.edu email. No password needed.'
-            : 'Enter your @wsu.edu email and we\u2019ll send a one-time code. No password to remember.'}
-        </p>
-        <p className="hint">Email verification confirms access to a WSU email address. It does not confirm enrollment, identity, age, or trustworthiness.</p>
-        {error && <div role="alert" className="error-msg login-error">{error}</div>}
-        {!sentAt ? (
-          <form className="form" noValidate onSubmit={requestCode}>
-            {register && (
-              <div className="field">
-                <label htmlFor="name">Name</label>
-                <input id="name" readOnly={busy} value={name} onChange={e => setName(e.target.value)}
-                  required placeholder="Your display name" autoComplete="name" maxLength={120} {...errors.props('name')} />
-                {errors.message('name')}
-              </div>
-            )}
-            <div className="field">
-              <label htmlFor="email">{demo ? 'Sample account' : 'WSU email'}</label>
-              {demo ? (
-                <select id="email" disabled={busy} value={email} onChange={e => setEmail(e.target.value)}>
-                  {!register && accounts.map(([address, display]) => <option key={address} value={address}>{display}</option>)}
-                  <option value="demo.student@wsu.edu">Demo Student</option>
-                </select>
-              ) : (
-                <input id="email" readOnly={busy} type="email" value={email} onChange={e => setEmail(e.target.value)}
-                  required name="email" placeholder="student@wsu.edu" autoComplete="email" {...errors.props('email')} />
+      <div className="panel sign-in">
+        <img className="sign-in-photo" loading="lazy" src="/campus/1.webp" alt="" width="1120" height="747" />
+        <div className="sign-in-form">
+          <h1 className="page-title">{sentAt ? (demo || debugCode ? 'Enter your code' : 'Check your email') : demo ? (register ? 'Try registration' : 'Try a demo account') : register ? 'Join ZZU Thrift' : 'Welcome back'}</h1>
+          {!sentAt && <p className="hint form-intro">
+            {demo ? 'Use a sample account. Your code will appear here, and no email will be sent.' : register
+              ? 'For WSU students. No password needed.'
+              : 'We\u2019ll email you a code. No password needed.'}
+          </p>}
+          {error && <div role="alert" className="error-msg login-error">{error}</div>}
+          {!sentAt ? (
+            <form className="form" noValidate onSubmit={requestCode}>
+              {register && (
+                <div className="field">
+                  <label htmlFor="name">Name</label>
+                  <input id="name" readOnly={busy} value={name} onChange={e => setName(e.target.value)}
+                    required placeholder="Your display name" autoComplete="name" maxLength={120} {...errors.props('name')} />
+                  {errors.message('name')}
+                </div>
               )}
-              {errors.message('email')}
-            </div>
-            <label className="check-field"><input type="checkbox" checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} disabled={busy} required /> I am 18 years of age or older.</label>
-            <label className="check-field"><input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} disabled={busy} required /> <span>I agree to the <Link to="/legal#terms" target="_blank">Terms of Use</Link> and acknowledge the <Link to="/legal#privacy" target="_blank">Privacy Policy</Link>.</span></label>
-            <button className="btn btn-crimson btn-block" disabled={busy}>
-              {busy ? 'Sending…' : demo ? 'Get demo code' : 'Email me a code'}
-            </button>
-          </form>
-        ) : (
-          <form className="form" noValidate onSubmit={verify}>
-            <p role="status" className="hint">
-              {expired ? 'This code has expired. Resend the code to continue.'
-                : debugCode ? 'Use this development code to continue.'
-                  : `If ${email.trim()} can sign in, check your inbox and spam folder. Use the newest code within 10 minutes.`}
-            </p>
-            {debugCode && !expired && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong>{demo && <small>No email was sent.</small>}</div>}
-            <div className="field">
-              <label htmlFor="code">6-digit code</label>
-              <input key={sentAt} id="code" readOnly={busy || expired} value={code} onChange={e => setCode(e.target.value)}
-                required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
-                placeholder="000000" autoFocus
-                className="login-code" autoComplete="one-time-code" {...errors.props('code')} />
-              {errors.message('code')}
-            </div>
-            <button className="btn btn-crimson btn-block" disabled={busy || expired}>
-              {pending === 'verify' ? 'Checking…' : 'Sign in'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-block"
-              disabled={busy || cooldown > 0} onClick={requestCode}>
-              {pending === 'send' ? 'Sending…' : cooldown ? `Resend code in ${cooldown}s` : 'Resend code'}
-            </button>
-            <button type="button" className="btn btn-ghost btn-block" disabled={busy}
-              onClick={() => { setSentAt(0); setCode(''); setDebugCode(''); setError(''); errors.clear() }}>
-              Use a different email
-            </button>
-          </form>
-        )}
-        <p className="hint login-switch">
-          {register
-            ? <>Already on ZZU Thrift? <Link to="/login">Log in</Link></>
-            : <>First time here? <Link to="/register">{demo ? 'Try registration' : 'Join with your WSU email'}</Link></>}
-        </p>
+              <div className="field">
+                <label htmlFor="email">{demo ? 'Sample account' : 'WSU email'}</label>
+                {demo ? (
+                  <select id="email" disabled={busy} value={email} onChange={e => setEmail(e.target.value)}>
+                    {!register && accounts.map(([address, display]) => <option key={address} value={address}>{display}</option>)}
+                    <option value="demo.student@wsu.edu">Demo Student</option>
+                  </select>
+                ) : (
+                  <input id="email" readOnly={busy} type="email" value={email} onChange={e => setEmail(e.target.value)}
+                    required name="email" placeholder="student@wsu.edu" autoComplete="email" {...errors.props('email')} />
+                )}
+                {errors.message('email')}
+              </div>
+              <div className="sign-in-checks">
+                <label className="check-field"><input type="checkbox" checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} disabled={busy} required /> I am 18 years of age or older.</label>
+                <label className="check-field"><input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} disabled={busy} required /> <span>I agree to the <Link to="/legal#terms" target="_blank">Terms of Use</Link> and acknowledge the <Link to="/legal#privacy" target="_blank">Privacy Policy</Link>.</span></label>
+              </div>
+              <button className="btn btn-crimson btn-block" disabled={busy}>
+                {busy ? 'Sending…' : demo ? 'Get demo code' : 'Email me a code'}
+              </button>
+            </form>
+          ) : (
+            <form className="form" noValidate onSubmit={verify}>
+              <p role="status" className="hint form-intro">
+                {expired ? 'This code has expired. Resend the code to continue.'
+                  : debugCode ? 'Use this development code to continue.'
+                    : `If ${email.trim()} can sign in, check your inbox and spam folder. Use the newest code within 10 minutes.`}
+              </p>
+              {debugCode && !expired && <div className="dev-login-code" role="status"><span>Development sign-in code</span><strong>{debugCode}</strong>{demo && <small>No email was sent.</small>}</div>}
+              <div className="field">
+                <label htmlFor="code">6-digit code</label>
+                <input key={sentAt} id="code" readOnly={busy || expired} value={code} onChange={e => setCode(e.target.value)}
+                  required inputMode="numeric" pattern="[0-9]{6}" maxLength={6}
+                  placeholder="000000" autoFocus
+                  className="login-code" autoComplete="one-time-code" {...errors.props('code')} />
+                {errors.message('code')}
+              </div>
+              <button className="btn btn-crimson btn-block" disabled={busy || expired}>
+                {pending === 'verify' ? 'Checking…' : 'Sign in'}
+              </button>
+              <div className="sign-in-more">
+                <button type="button" className="btn btn-link"
+                  disabled={busy || cooldown > 0} onClick={requestCode}>
+                  {pending === 'send' ? 'Sending…' : cooldown ? `Resend code in ${cooldown}s` : 'Resend code'}
+                </button>
+                <button type="button" className="btn btn-link" disabled={busy}
+                  onClick={() => { setSentAt(0); setCode(''); setDebugCode(''); setError(''); errors.clear() }}>
+                  Use a different email
+                </button>
+              </div>
+            </form>
+          )}
+          {!sentAt && <><p className="hint login-switch">
+            {register
+              ? <>Already on ZZU Thrift? <Link to="/login">Log in</Link></>
+              : <>First time here? <Link to="/register">{demo ? 'Try registration' : 'Create an account'}</Link></>}
+          </p>
+          <p className="hint sign-in-note">A WSU email shows someone can use that mailbox. It does not confirm enrollment, identity, age, or trustworthiness.</p></>}
+        </div>
       </div>
     </div>
   )

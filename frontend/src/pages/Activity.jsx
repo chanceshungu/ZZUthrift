@@ -54,6 +54,9 @@ export default function Activity() {
     setNotifications(current => current.map(item => ({ ...item, read: true })))
   }
   const setPreference = async (key, value) => {
+    // The switch moves at once, and goes back if it could not be saved.
+    const show = on => setUser(current => current && { ...current, [key]: on })
+    show(value)
     try {
       if (key === 'notify_browser' && value && window.Notification?.permission === 'default') {
         const permission = await window.Notification.requestPermission()
@@ -61,8 +64,11 @@ export default function Activity() {
         if (permission !== 'granted') value = false
       }
       const updated = await api('/users/me', { method: 'PATCH', body: { [key]: value } })
-      setUser(updated)
-    } catch (err) { setError(err.message) }
+      show(updated[key])
+    } catch (err) {
+      show(user[key])
+      setError(err.message)
+    }
   }
   const startCounter = item => {
     const current = Number(item.amount || 0)
@@ -132,7 +138,7 @@ export default function Activity() {
       </div>
 
       <section className="notification-preferences panel"><div className="notification-preferences-head"><div><h2>Notification settings</h2><p>Important account and safety notices always stay on.</p></div></div><div className="preference-grid">
-        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
+        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" role="switch" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
       </div></section>
     </div>
   )

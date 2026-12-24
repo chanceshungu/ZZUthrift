@@ -20,8 +20,8 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .section-label-row, .empty-state-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .section-label-row { justify-content: space-between; }
 .stars { display: inline-flex; vertical-align: text-bottom; color: var(--accent-text); }
-.verified-badge svg, .seller-verified svg, .card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg { vertical-align: text-bottom; }
-.card-pickup svg, .listing-facts dd svg, .meetup-row .hint svg { color: var(--accent-text); }
+.verified-badge svg, .seller-verified svg, .listing-facts dd svg, .meetup-row .hint svg { vertical-align: text-bottom; }
+.listing-facts dd svg, .meetup-row .hint svg { color: var(--accent-text); }
 .verified-badge, .eyebrow { font-size: var(--text-small); color: var(--gray); font-weight: 500; }
 .verified-badge { display: inline-block; white-space: nowrap; margin-inline-start: var(--space-2); }
 .app-toast {
@@ -69,7 +69,33 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .field textarea { resize: vertical; min-height: 7rem; }
 .field [aria-invalid="true"] { border-color: var(--accent-text); }
 .check-field { display: flex; align-items: center; gap: var(--space-2); min-height: var(--space-12); }
-.check-field input { flex-shrink: 0; width: var(--space-5); height: var(--space-5); accent-color: var(--crimson); }
+/* Crimson fills the box from the middle, then the check draws itself from left to right. */
+.check-field input {
+  appearance: none; position: relative; flex-shrink: 0; width: 22px; height: 22px; margin: 0; cursor: pointer;
+  border: 1.5px solid var(--line-strong); border-radius: 7px; background: var(--surface);
+  transition: scale var(--t-med) cubic-bezier(.34, 1.8, .64, 1), border-color var(--t-fast) var(--ease);
+}
+.check-field input::before, .check-field input::after { content: ""; position: absolute; inset: -1.5px; }
+.check-field input::before {
+  border-radius: inherit; background: var(--crimson); clip-path: circle(0 at 50% 50%);
+  transition: clip-path var(--t-med) var(--ease);
+}
+.check-field input::after {
+  background: linear-gradient(white, white) left / 0 100% no-repeat;
+  clip-path: polygon(23% 53%, 30% 46%, 43% 59%, 70% 29%, 77.5% 36%, 43.5% 73.5%);
+  transition: background-size var(--t-fast) var(--ease);
+}
+.check-field input:checked { border-color: var(--crimson); }
+.check-field input:checked::before { clip-path: circle(75% at 50% 50%); }
+.check-field input:checked::after { background-size: 100% 100%; transition: background-size var(--t-med) var(--ease) .14s; }
+.check-field input:active:not(:disabled) { scale: .82; transition-duration: .1s; }
+.check-field input:disabled { opacity: .6; cursor: default; }
+@media (hover: hover) { .check-field:hover input:not(:disabled) { border-color: var(--accent-text); } }
+@media (forced-colors: active) {
+  .check-field input { appearance: auto; }
+  .check-field input::before, .check-field input::after { content: none; }
+}
+@media print { .check-field input { appearance: auto; } .check-field input::before, .check-field input::after { content: none; } }
 ::placeholder { opacity: 1; color: var(--gray); }
 .hint { font-size: var(--text-small); color: var(--gray); margin-top: var(--space-1); }
 .compact-form { padding: var(--space-4); }
@@ -138,6 +164,9 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
   color: var(--ink); background: var(--surface);
 }
 .fav-btn { right: var(--space-3); top: var(--space-3); }
+/* Saving fills the heart from the bottom up. */
+.heart-fill { clip-path: inset(100% 0 0); transition: clip-path var(--t-slow) var(--ease); }
+.heart-fill.on { clip-path: inset(0); }
 .fav-btn[aria-pressed="true"] { color: var(--crimson); background: white; }
 .card-description { position: absolute; bottom: var(--space-3); left: var(--space-3); right: var(--space-3); pointer-events: none; }
 .card-description button { left: 0; bottom: 0; pointer-events: auto; }
@@ -153,14 +182,12 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .card-body { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-3); color: var(--ink); }
 .card-title, .card-price { font-size: var(--text-body); letter-spacing: -.015em; }
 .card-price { font-weight: 600; }
-.card-meta, .card-pickup { color: var(--gray); font-size: var(--text-small); }
 .card-body > span { overflow-wrap: anywhere; }
 .skeleton-card::before, .skeleton-card::after { content: ""; display: block; }
 .skeleton-card::after {
-  width: 80%; height: 5rem; margin-top: var(--space-4);
-  background: linear-gradient(var(--surface-2) 0 0) 0 0 / 32% 22%,
-    linear-gradient(var(--surface-2) 0 0) 0 44% / 100% 22%,
-    linear-gradient(var(--surface-2) 0 0) 0 88% / 68% 22%;
+  width: 80%; height: 3rem; margin-top: var(--space-4);
+  background: linear-gradient(var(--surface-2) 0 0) 0 0 / 32% 36%,
+    linear-gradient(var(--surface-2) 0 0) 0 100% / 100% 36%;
   background-repeat: no-repeat;
 }
 @media (max-width: 960px) {
