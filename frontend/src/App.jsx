@@ -261,11 +261,10 @@ function SideNav() {
 function BottomNav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
-  const showSell = !/^\/listing\/[^/]+\/?$/.test(pathname)
   const tabs = [
     ['/', 'Home', HomeIcon],
     ['/wanted', 'Wanted', CompassIcon],
-    ...(showSell ? [['/sell', 'Sell', PlusCircleIcon]] : []),
+    ['/sell', 'Sell', PlusCircleIcon],
     ['/saved', 'Saved', BookmarkIcon],
     [user ? `/profile/${user.id}` : '/login', 'Profile', UserIcon],
   ]

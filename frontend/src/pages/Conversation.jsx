@@ -16,6 +16,12 @@ import { CAMPUS_SPOTS, findSpot } from '../campus-spots'
 const MEETUP_SPOTS = [...CAMPUS_SPOTS.map(spot => spot.meetAt), 'the Stadium Way Starbucks']
 const MESSAGE_PAGE_SIZE = 100
 
+// The planner opens above the message box, so bring it into view and start there.
+const showPlanner = node => {
+  node?.querySelector('button')?.focus({ preventScroll: true })
+  node?.scrollIntoView({ block: 'nearest' })
+}
+
 export default function Conversation() {
   const { id } = useParams()
   return <Thread key={id} id={id} />
@@ -225,9 +231,11 @@ function Thread({ id }) {
         <div ref={endRef} />
       </div>
 
-      <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint"><MapPinIcon size={16} /> Meet at</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
-      {meetupOpen && <div className="meetup-planner panel"><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><SelectMenu id="meet-spot" ariaLabel="Public meetup spot" value={meetupSpot} onChange={setMeetupSpot} options={MEETUP_SPOTS} />{findSpot(meetupSpot) && <CampusMapButton spot={findSpot(meetupSpot)} />}</div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
-      <form className="composer" onSubmit={send}><input maxLength={4000} value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
+      {meetupOpen && <div className="meetup-planner panel" ref={showPlanner}><div className="field"><label htmlFor="meet-spot">Public meetup spot</label><SelectMenu id="meet-spot" ariaLabel="Public meetup spot" value={meetupSpot} onChange={setMeetupSpot} options={MEETUP_SPOTS} />{findSpot(meetupSpot) && <CampusMapButton spot={findSpot(meetupSpot)} />}</div><div className="field-grid"><div className="field"><label htmlFor="meet-date">Date</label><input id="meet-date" type="date" value={meetupDate} onChange={event => setMeetupDate(event.target.value)} /></div><div className="field"><label htmlFor="meet-time">Time</label><input id="meet-time" type="time" value={meetupTime} onChange={event => setMeetupTime(event.target.value)} /></div></div><button className="btn btn-crimson" onClick={scheduleMeetup}>Add proposal to message</button></div>}
+      <div className="message-dock">
+        <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint"><MapPinIcon size={16} /> Meet at</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" aria-expanded={meetupOpen} onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
+        <form className="composer" onSubmit={send}><input maxLength={4000} value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
+      </div>
     </div>
   )
 }
