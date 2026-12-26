@@ -211,6 +211,9 @@ test('keyboard search lets students select a suggestion or dismiss and return fo
   await open.click()
   const input = page.getByRole('combobox', { name: 'Search the marketplace' })
   await expect(input).toBeFocused()
+  // The rounded field shows focus with its own edge instead of a box around the text.
+  await expect(input).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.search-input-row')).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
   await input.press('Escape')
   await expect(open).toBeFocused()
   await open.press('Enter')
@@ -226,6 +229,8 @@ test('invalid student email shows a focused, inline error', async ({ page }) => 
   await page.route('http://localhost:8000/auth/refresh', route => route.fulfill({ status: 401, json: {} }))
   await page.goto('/login')
   const email = page.getByLabel('WSU email')
+  await email.click()
+  await expect(email).toHaveCSS('outline-offset', '-1px')
   await email.fill('someone@example.org')
   await page.getByRole('button', { name: 'Email me a code' }).click()
   await expect(email).toBeFocused()

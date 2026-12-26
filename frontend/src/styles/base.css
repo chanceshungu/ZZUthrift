@@ -17,6 +17,11 @@ button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--accent-text); outline-offset: 3px; }
+/* Browsers show focus on text boxes even after a click, so theirs is a thin edge on the box itself. */
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus-visible {
+  outline: 1.5px solid var(--ink); outline-offset: -1px;
+}
+:where([aria-invalid="true"]):focus-visible { outline-color: var(--accent-text); }
 ::selection { background: var(--crimson); color: white; }
 h1, h2, h3, .page-title {
   letter-spacing: var(--tracking);

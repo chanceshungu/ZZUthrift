@@ -693,7 +693,6 @@
   background: var(--surface);
   transition: none;
 }
-.composer input:focus-visible { border-color: var(--accent-text); }
 .meetup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 0 var(--space-1); }
 .meetup-row .hint { flex: none; white-space: nowrap; }
 .meetup-row .chip { font-size: var(--text-caption); padding: 8px var(--space-3); }
@@ -757,7 +756,7 @@
   border-radius: var(--r-input);
   background: var(--surface);
 }
-.counter-amount:focus-within { border-color: var(--crimson); box-shadow: 0 0 0 3px rgba(166,15,45,.09); }
+.counter-amount:focus-within { border-color: var(--ink); }
 .counter-amount span { padding-left: 12px; color: var(--gray); font-weight: 600; }
 .counter-amount input, .counter-note {
   width: 100%;
@@ -770,7 +769,6 @@
 }
 .counter-amount input { padding: var(--space-2) 12px var(--space-2) var(--space-1); font-weight: 600; }
 .counter-note { padding: 8px var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--r-input); background: var(--surface); }
-.counter-note:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px rgba(166,15,45,.09); }
 .counter-form-actions { display: flex; gap: 8px; }
 .counter-form-actions .btn { min-height: var(--space-11); white-space: nowrap; }
 .offer-activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }

@@ -44,6 +44,14 @@
   .unread-dot { animation: dot-pop .5s var(--spring); }
   .skeleton-card { animation: skeleton-pulse 1.1s ease-in-out infinite alternate; }
 
+  /* The search panel springs open, then its choices follow one by one. */
+  .search-dialog[open] { animation: search-open .45s var(--spring); }
+  .search-dialog[open]::backdrop { animation: scrim-in var(--t-med) var(--ease); }
+  :is(.search-shortcuts a, #search-suggestions li) { animation: rise-in var(--t-med) var(--ease) calc(var(--i, 0) * 45ms + 60ms) backwards; }
+  :is(.search-shortcuts a, #search-suggestions li):nth-child(2) { --i: 1; }
+  :is(.search-shortcuts a, #search-suggestions li):nth-child(3) { --i: 2; }
+  :is(.search-shortcuts a, #search-suggestions li):nth-child(n + 4) { --i: 3; }
+
   /* Menus spring open from their button, and the choices follow one by one. */
   .editorial-select-trigger svg { transition: transform var(--t-med) var(--spring); }
   .editorial-select-menu {
@@ -85,6 +93,8 @@
   }
 }
 @keyframes rise-in { from { opacity: 0; translate: 0 2rem; } }
+@keyframes search-open { from { opacity: 0; translate: 0 -20px; scale: .94; } }
+@keyframes scrim-in { from { opacity: 0; } }
 @keyframes option-in { from { opacity: 0; translate: -12px 0; } }
 @keyframes hero-settle { from { opacity: 0; scale: 1.12; } }
 @keyframes hero-drift { to { translate: 0 14%; } }

@@ -345,61 +345,47 @@ html:has(.nav-dialog[open]) { overflow: hidden; }
 .nav-dialog::backdrop { background: var(--scrim); }
 .nav-dialog[open] { animation: nav-enter var(--t-med) var(--ease); }
 @keyframes nav-enter { from { opacity: 0; transform: translateY(calc(-1 * var(--space-3))); } }
-.search-dialog { width: 100%; }
-.nav-search {
-  margin-inline: auto;
-  padding-top: calc(var(--space-7) + env(safe-area-inset-top, 0px));
-  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
-  padding-bottom: var(--space-10);
-  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
-  max-width: 56rem;
+.search-dialog {
+  width: min(40rem, 100% - 2 * var(--space-3)); max-height: calc(100dvh - 2 * var(--space-3) - env(safe-area-inset-top, 0px));
+  margin: calc(clamp(var(--space-3), 11vh, 7rem) + env(safe-area-inset-top, 0px)) auto auto;
+  border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: var(--shadow-raised);
 }
+.nav-search { padding: var(--space-3); }
 .search-input-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--line-strong);
+  display: flex; align-items: center; gap: var(--space-3); padding-left: var(--space-5);
+  border: 1px solid transparent; border-radius: var(--r-pill); background: var(--surface-2);
+  transition: border-color var(--t-fast) var(--ease);
 }
+.search-input-row > svg { flex: none; color: var(--gray); }
+/* The whole field shows focus with a thin edge, so the input needs no box of its own. */
+.search-input-row:has(input:focus) { border-color: var(--line-strong); }
 .search-input-row input {
-  min-width: 0;
-  flex: 1;
-  min-height: var(--nav-height);
-  background: transparent;
-  padding: 0;
-  border: 0;
-  font-size: var(--text-lead);
-  letter-spacing: var(--tracking);
+  min-width: 0; flex: 1; min-height: var(--space-12); padding: 0; border: 0; background: transparent;
+  font-size: var(--text-body); outline-color: transparent; text-overflow: ellipsis; caret-color: var(--accent-text);
 }
+@media (max-width: 430px) { .search-input-row { gap: var(--space-2); padding-left: var(--space-4); } }
 .search-input-row input::placeholder { color: var(--gray); opacity: 1; }
 .search-shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-  padding-top: var(--space-5);
-  font-size: var(--text-small);
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-6);
+  padding: var(--space-4) var(--space-5) var(--space-3); font-size: var(--text-small);
 }
-#search-suggestions { list-style: none; padding: 0; margin-block: var(--space-4); }
+.search-shortcuts a { color: var(--gray); font-weight: 500; }
+#search-suggestions { list-style: none; padding: 0; margin-block: var(--space-3) 0; }
 #search-suggestions li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-3);
-  overflow-wrap: anywhere;
-  border-radius: var(--r-input);
-  cursor: pointer;
+  display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere; border-radius: var(--r-input); cursor: pointer;
 }
 #search-suggestions li[aria-selected='true'] { background: var(--surface-2); }
-#search-suggestions small { font-size: var(--text-small); color: var(--gray); }
+.suggestion-photo { flex: none; width: var(--space-11); height: var(--space-11); overflow: hidden; border-radius: 10px; background: var(--surface-2); }
+.suggestion-photo img { width: 100%; height: 100%; object-fit: cover; }
+.suggestion-name { flex: 1; min-width: 0; }
+.suggestion-price { font-weight: 600; }
 .search-submit {
-  color: var(--accent-text);
-  background: transparent;
-  border: 0;
-  padding: var(--space-4) 0 0;
-  text-align: left;
-  overflow-wrap: anywhere;
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--space-11); margin-top: var(--space-2); padding: var(--space-2) var(--space-5);
+  border: 0; border-radius: var(--r-input); background: transparent; color: var(--accent-text); font-size: var(--text-small); font-weight: 500;
+  text-align: left; overflow-wrap: anywhere;
 }
+.search-submit svg { flex: none; }
 .account-dialog { margin-left: auto; width: 24rem; height: 100dvh; }
 .account-inner {
   display: grid;
@@ -461,6 +447,7 @@ html:has(.nav-dialog[open]) { overflow: hidden; }
   .btn-crimson:hover { background: color-mix(in srgb, var(--crimson), black 10%); }
   .btn-ghost:hover, .btn-danger:hover, .icon-btn:hover, #search-suggestions li:hover { background: var(--surface-2); }
   .btn-link:hover, .back-to-top:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .search-shortcuts a:hover { color: var(--ink); text-decoration: none; }
   .masthead a:hover { color: var(--accent-text); text-decoration: none; }
   .footer-links a:hover, .bottom-nav a:hover { color: var(--ink); }
   .bottom-nav a:hover { text-decoration: none; }

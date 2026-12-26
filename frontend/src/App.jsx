@@ -4,7 +4,8 @@ import { api, imgUrl } from './api'
 import { AuthProvider, useAuth } from './auth'
 import { ThemeProvider, useTheme } from './theme'
 import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
-import { EmptyState } from './components/shared'
+import { EmptyState, Price } from './components/shared'
+import ListingImage from './components/ListingImage'
 import { pageTitle } from './page-title'
 import {
   ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MessageIcon,
@@ -152,7 +153,7 @@ function SearchDialog({ onDismiss }) {
         if (term) select()
       }}>
         <div className="search-input-row">
-          <SearchIcon size={24} />
+          <SearchIcon size={20} />
           <input role="combobox" aria-label="Search the marketplace" placeholder="Search the marketplace"
             aria-autocomplete="list" aria-expanded={items.length > 0} aria-controls="search-suggestions"
             aria-activedescendant={active >= 0 ? `suggestion-${active}` : undefined}
@@ -167,10 +168,9 @@ function SearchDialog({ onDismiss }) {
           {items.map((listing, i) => (
             <li key={listing.id} id={`suggestion-${i}`} role="option" aria-selected={active === i}
               onMouseDown={event => event.preventDefault()} onClick={() => select(listing)}>
-              <span>{listing.title}</span>
-              <small>{listing.pickup_area || 'Campus meetup'} · {listing.listing_type === 'sell'
-                ? `$${Number(listing.price).toFixed(Number(listing.price) % 1 ? 2 : 0)}`
-                : listing.listing_type}</small>
+              <span className="suggestion-photo">{listing.images?.[0] && <ListingImage image={listing.images[0]} width={44} height={44} sizes="44px" />}</span>
+              <span className="suggestion-name">{listing.title}</span>
+              <Price listing={listing} className="suggestion-price" />
             </li>
           ))}
         </ul>
