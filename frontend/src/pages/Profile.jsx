@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
-import { EmptyState, ListingCard, StarRow, Stars } from '../components/shared'
+import { EmptyState, ListingCard, MoreMenu, StarRow, Stars } from '../components/shared'
 import AccountPrivacy from '../components/AccountPrivacy'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
@@ -193,10 +193,10 @@ export default function Profile() {
   const shownAvatar = avatarPreview || (!removeAvatar && profile.avatar_url ? imgUrl(profile.avatar_url) : '')
   const visibilityOptions = [{ value: 'public', label: 'Public' }, { value: 'wsu', label: 'WSU email holders' }, { value: 'hidden', label: 'Hidden' }]
   const completionItems = [
-    ['Profile photo', Boolean(profile.avatar_url)],
-    ['Bio', Boolean(profile.bio?.trim())],
-    ['Major', Boolean(profile.major)],
-    ['School year', Boolean(profile.school_year)],
+    ['photo', Boolean(profile.avatar_url)],
+    ['bio', Boolean(profile.bio?.trim())],
+    ['major', Boolean(profile.major)],
+    ['school year', Boolean(profile.school_year)],
   ]
   const completion = Math.round(completionItems.filter(([, complete]) => complete).length / completionItems.length * 100)
   const reviewableListings = allListings.filter(listing => ['sold', 'traded'].includes(listing.status) && listing.sold_to_user_id === user?.id)
@@ -279,8 +279,7 @@ export default function Profile() {
                 <h1>{profile.name}</h1>
                 <div className="profile-badges">
                   {profile.verified_wsu && <span className="verified-badge"><CheckIcon size={16} /> Verified WSU email</span>}
-                  {profile.major && <span>{profile.major}</span>}
-                  {profile.school_year && <span>{profile.school_year}</span>}
+                  {(profile.major || profile.school_year) && <span>{[profile.major, profile.school_year].filter(Boolean).join(' · ')}</span>}
                 </div>
                 {profile.verified_wsu && <p className="hint">Email access verified. Enrollment and identity are self-reported.</p>}
               </div>
@@ -300,10 +299,7 @@ export default function Profile() {
             <div className="profile-actions-row">
               {profile.rating_count > 0 && <Stars avg={profile.rating_avg} count={profile.rating_count} />}
               {isMe && <button className="btn btn-ghost" onClick={startEditing}>Edit profile</button>}
-              {user && !isMe && <div className="trust-actions">
-                <button className="link-button" onClick={reportUser}>Report user</button>
-                <button className="link-button danger-link" onClick={blockUser}>Block user</button>
-              </div>}
+              {user && !isMe && <MoreMenu items={[['Report user', reportUser], ['Block user', blockUser]]} />}
             </div>
             {trustNotice && <p className="success-msg" role="status">{trustNotice}</p>}
           </div>
@@ -311,9 +307,8 @@ export default function Profile() {
       </section>
 
       {isMe && !editing && completion < 100 && <section className="profile-completion panel">
-        <div className="completion-copy"><h2>{completion ? `Your profile is ${completion}% complete` : 'Set up your profile'}</h2><p>These details help other Cougs know who they’re meeting.</p></div>
+        <div className="completion-copy"><h2>{completion ? `Your profile is ${completion}% complete` : 'Set up your profile'}</h2><p>Still to add: {completionItems.filter(([, complete]) => !complete).map(([label]) => label).join(', ')}.</p></div>
         <progress className="completion-progress" aria-label="Profile completion" value={completion} max={100} />
-        <div className="completion-items">{completionItems.map(([label, complete]) => <span className={complete ? 'done' : ''} key={label}><CheckIcon size={16} /> {label}</span>)}</div>
       </section>}
 
       <h2 className="section-label">{isMe ? 'Your active listings' : `${profile.name.split(' ')[0]}'s active listings`}</h2>
@@ -326,8 +321,8 @@ export default function Profile() {
       )}
 
       <h2 className="section-label">Ratings</h2>
-      <div className="panel">
-        {ratings.length === 0 && <EmptyState compact title="No ratings yet" description="Ratings appear after completed exchanges." />}
+      {ratings.length === 0 && <p className="hint">No ratings yet. They appear after completed exchanges.</p>}
+      {(ratings.length > 0 || (user && !isMe && reviewableListings.length > 0)) && <div className="panel">
         {ratings.length > 0 && <div className="review-summary"><div><strong>{reviewAverage('communication')}</strong><span>Communication</span></div><div><strong>{reviewAverage('accuracy')}</strong><span>Accuracy</span></div><div><strong>{reviewAverage('reliability')}</strong><span>Reliability</span></div></div>}
         {ratings.map(rating => (
           <div className="rating-row" key={rating.id}>
@@ -338,7 +333,7 @@ export default function Profile() {
           </div>
         ))}
         {user && !isMe && <RateForm userId={Number(id)} listings={reviewableListings} onRated={load} />}
-      </div>
+      </div>}
       {isMe && !editing && <AccountPrivacy />}
     </div>
   )

@@ -39,6 +39,7 @@ export const ChevronLeftIcon = (p) => <Icon {...p}><path d="m15 5-7 7 7 7" /></I
 export const ChevronDownIcon = (p) => <Icon {...p}><path d="m5 8.5 7 7 7-7" /></Icon>
 export const XIcon = (p) => <Icon {...p}><path d="m6 6 12 12M18 6 6 18" /></Icon>
 export const CheckIcon = (p) => <Icon {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>
+export const MoreIcon = (p) => <Icon {...p}><path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="3" strokeLinecap="round" /></Icon>
 export const PlusIcon = (p) => <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>
 export const StarIcon = ({ filled, ...p }) => <Icon {...p}><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8Z" fill={filled ? 'currentColor' : 'none'} /></Icon>
 export const HelpIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2.9-1.2 1.8M12 16.6v.1" /></Icon>

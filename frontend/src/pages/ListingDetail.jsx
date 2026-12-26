@@ -5,12 +5,13 @@ import { api, imgUrl, notify } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
-import { CheckIcon, ChevronLeftIcon, HeartIcon, MapPinIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
-import { CATEGORIES, CONDITION_LABEL, ListingCard, Price, STATUS_LABEL, Stars } from '../components/shared'
+import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
+import { CATEGORIES, CONDITION_LABEL, ListingCard, MoreMenu, Price, STATUS_LABEL, Stars } from '../components/shared'
 import { CampusMapButton } from '../components/CampusMap'
 import { findSpot } from '../campus-spots'
 import { track } from '../telemetry'
 import { rememberListing } from '../discovery'
+import { forgetOpened, openedListing } from '../open-listing'
 
 function Gallery({ images, title }) {
   const [index, setIndex] = useState(0)
@@ -49,7 +50,7 @@ function Facts({ listing }) {
     ['Size', listing.size],
     ['Course', listing.course_code],
     ['ISBN', listing.isbn],
-    ['Meetup', listing.pickup_area && <><MapPinIcon size={16} /> {listing.pickup_area}</>],
+    ['Meetup', listing.pickup_area],
     ['Price', listing.negotiable && 'Open to offers'],
   ].filter(([, value]) => value)
 
@@ -104,7 +105,7 @@ export default function ListingDetail() {
 function Listing({ id }) {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
-  const [listing, setListing] = useState(null)
+  const [listing, setListing] = useState(() => openedListing(id))
   const [related, setRelated] = useState([])
   const [loadError, setLoadError] = useState('')
   const [dialog, setDialog] = useState('')
@@ -116,6 +117,7 @@ function Listing({ id }) {
   const [error, setError] = useState('')
   const retryId = useRetryId()
 
+  useEffect(forgetOpened, [])
   useEffect(() => {
     if (loading) return
     let current = true
@@ -151,7 +153,7 @@ function Listing({ id }) {
     </div>
   )
   if (!listing) return (
-    <div className="container detail-page" role="status">
+    <div className="container detail-page" role="status" data-listing={id}>
       <div className="detail-toolbar"><span className="sr-only">Loading listing…</span></div>
       <div className="detail-layout detail-placeholder" aria-hidden="true">
         <div className="detail-photo" /><div className="detail-panel" />
@@ -273,12 +275,18 @@ function Listing({ id }) {
   }
 
   return (
-    <div className="container detail-page">
+    <div className="container detail-page" data-listing={id}>
       <div className="detail-toolbar">
         <button type="button" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate('/#marketplace')}>
           <ChevronLeftIcon size={16} /> Back
         </button>
-        <button type="button" onClick={share} aria-label="Share listing"><ShareIcon size={16} /> Share</button>
+        <div className="detail-tools">
+          <button type="button" onClick={share} aria-label="Share listing"><ShareIcon size={16} /> Share</button>
+          {user && <MoreMenu disabled={busy} items={isOwner ? [['Delete listing', removeListing]] : [
+            ['Report listing', () => open('report')],
+            ...(seller ? [['Block seller', blockSeller]] : []),
+          ]} />}
+        </div>
       </div>
 
       <div className="detail-layout">
@@ -330,20 +338,12 @@ function Listing({ id }) {
               </span>
               <span>
                 <strong>{seller.name}</strong>
-                {seller.verified_wsu && <span className="seller-verified"><CheckIcon size={16} /> Verified WSU email <span className="hint">(mailbox access)</span></span>}
-                <Stars avg={seller.rating_avg} count={seller.rating_count} />
-                <span className="seller-stats">{seller.response_time_label || 'New seller'} · {seller.completed_sales || 0} completed</span>
+                {seller.verified_wsu && <span className="seller-verified">Verified WSU email <span className="hint">(mailbox access)</span></span>}
+                {seller.rating_count > 0 && <Stars avg={seller.rating_avg} count={seller.rating_count} />}
+                <span className="seller-stats">{seller.response_time_label || 'New seller'} · {seller.completed_sales || 0} completed{seller.rating_count ? '' : ' · No ratings'}</span>
               </span>
               <ChevronLeftIcon size={16} />
             </Link>
-          )}
-          {isOwner ? (
-            <button className="link-button" onClick={removeListing} disabled={busy}>Delete listing</button>
-          ) : user && (
-            <div className="trust-actions">
-              <button className="link-button" onClick={() => open('report')}>Report listing</button>
-              {seller && <button className="link-button" disabled={busy} onClick={blockSeller}>Block seller</button>}
-            </div>
           )}
         </div>
         <Facts listing={listing} />

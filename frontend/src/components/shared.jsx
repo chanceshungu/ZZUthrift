@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, notify } from '../api'
 import { useAuth } from '../auth'
-import { ChevronDownIcon, HeartIcon, PlusIcon, StarIcon, XIcon } from '../icons'
+import { ChevronDownIcon, HeartIcon, MoreIcon, PlusIcon, StarIcon, XIcon } from '../icons'
+import { openListing } from '../open-listing'
 import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
 
@@ -32,6 +33,26 @@ export function EmptyState({ title, description, actionLabel, actionTo, onAction
         {secondaryLabel && <Link className="btn btn-ghost" to={secondaryTo}>{secondaryLabel}</Link>}
       </div>}
     </section>
+  )
+}
+
+// Less common actions, kept out of the way behind three dots.
+export function MoreMenu({ items, disabled }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef(null)
+  return (
+    <div className="more-menu"
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
+      onKeyDown={event => { if (event.key === 'Escape' && open) { setOpen(false); trigger.current.focus() } }}>
+      <button type="button" ref={trigger} className="icon-btn" aria-label="More options" aria-expanded={open}
+        onClick={() => { trigger.current.focus(); setOpen(!open) }}><MoreIcon size={20} /></button>
+      {open && <div className="more-menu-list" onMouseDown={event => event.preventDefault()}>
+        {items.map(([label, action]) => (
+          <button key={label} type="button" disabled={disabled}
+            onClick={() => { trigger.current.focus(); setOpen(false); action() }}>{label}</button>
+        ))}
+      </div>}
+    </div>
   )
 }
 
@@ -82,6 +103,7 @@ export function ListingCard({ listing, onFavoriteChange }) {
   }
   useEffect(() => () => clearTimeout(hoverTimer.current), [])
   const cover = listing.images?.[0]
+  const open = event => openListing(event, { ...listing, is_favorited: fav }, navigate)
 
   const toggleFav = async (e) => {
     e.preventDefault()
@@ -97,7 +119,7 @@ export function ListingCard({ listing, onFavoriteChange }) {
   return (
     <div className="card">
       <div className="card-media">
-        <Link to={`/listing/${listing.id}`} aria-label={listing.title}>
+        <Link to={`/listing/${listing.id}`} aria-label={listing.title} onClick={open}>
           <div className="card-img">
             {cover ? <ListingImage image={cover} alt={listing.title} height={1000}
               sizes="(max-width: 720px) 45vw, (max-width: 960px) 30vw, (max-width: 1280px) 22vw, 272px" />
@@ -127,7 +149,7 @@ export function ListingCard({ listing, onFavoriteChange }) {
         </button>
       </div>
 
-      <Link to={`/listing/${listing.id}`} className="card-body">
+      <Link to={`/listing/${listing.id}`} className="card-body" onClick={open}>
         <Price listing={listing} />
         <span className="card-title">{listing.title}</span>
       </Link>

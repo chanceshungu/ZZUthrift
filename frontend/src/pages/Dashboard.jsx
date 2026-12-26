@@ -60,10 +60,10 @@ export default function Dashboard() {
     {error && <div className="error-msg" role="alert">{error}</div>}
 
     <section className="dashboard-stats" aria-label="Seller overview">
-      <div><strong>{stats.active}</strong><span>Active listings</span></div>
-      <div><strong>{stats.offers}</strong><span>Pending offers</span></div>
-      <div><strong>{conversations.length}</strong><span>Conversations</span></div>
-      <div><strong>{stats.saves}</strong><span>Total saves</span></div>
+      <div><strong>{stats.active}</strong><span>Active</span></div>
+      <div><strong>{stats.offers}</strong><span>Offers</span></div>
+      <div><strong>{conversations.length}</strong><span>Chats</span></div>
+      <div><strong>{stats.saves}</strong><span>Saves</span></div>
     </section>
 
     <div className="dashboard-columns">

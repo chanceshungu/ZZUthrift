@@ -163,6 +163,7 @@ test.describe('in Pullman', () => {
 test('the download message leaves room above the account buttons', async ({ page }) => {
   await mock(page, signedIn)
   await page.goto('/profile')
+  await page.getByText('Your data and account').click()
   const button = page.getByRole('button', { name: 'Download my data' })
   await button.click()
   const message = await page.getByText('Your data is ready in your downloads.').elementHandle()

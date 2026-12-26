@@ -39,7 +39,7 @@ export default function CampusMap({ spot: initialSpot = CAMPUS_SPOTS[0], startOp
 export function CampusMapButton({ spot }) {
   const [open, setOpen] = useState(false)
   return <>
-    <button type="button" className="btn btn-link campus-map-open" onClick={() => setOpen(true)}><MapPinIcon size={16} /> {spot ? 'See it on the map' : 'See safe meetup spots'}</button>
+    <button type="button" className="btn btn-link campus-map-open" onClick={() => setOpen(true)}>{spot ? 'See it on the map' : 'See safe meetup spots'}</button>
     {open && createPortal(<MapDialog spot={spot} onClose={() => setOpen(false)} />, document.body)}
   </>
 }

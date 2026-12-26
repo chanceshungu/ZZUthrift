@@ -51,6 +51,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
   const draftKey = `zzu_listing_draft_${user?.id || 'guest'}`
   const restored = useRef(savedDraft(draftKey))
   const [step, setStep] = useState(0)
+  const [direction, setDirection] = useState()
   const [form, setForm] = useState(restored.current?.form || EMPTY_FORM)
   const [images, setImages] = useState(() =>
     (restored.current?.images || []).map(image => typeof image === 'string' ? { url: image } : image)
@@ -139,11 +140,17 @@ export default function GuidedListingForm({ onSubmit, busy }) {
     })
   }
 
+  const goTo = index => {
+    setError('')
+    setDirection(index > step ? 'forward' : 'back')
+    setStep(index)
+  }
+
   const next = () => {
     setError('')
     errors.clear()
     if (step === 1 && !validateItem(form, 'gl', errors)) return
-    setStep(step + 1)
+    goTo(step + 1)
   }
 
   const submit = async event => {
@@ -166,13 +173,13 @@ export default function GuidedListingForm({ onSubmit, busy }) {
   const previewListing = { ...form, price: Number(form.price || 0), images }
 
   return (
-    <form className="guided-form" noValidate onSubmit={submit}>
+    <form className="guided-form" data-direction={direction} noValidate onSubmit={submit}>
       <nav className="wizard-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
         {STEPS.map((label, index) => (
           <button key={label} type="button" className={index <= step ? 'on' : ''}
             aria-current={index === step ? 'step' : undefined}
             disabled={index >= step || busy || uploading}
-            onClick={() => { setError(''); setStep(index) }}>
+            onClick={() => goTo(index)}>
             {label}
           </button>
         ))}
@@ -222,7 +229,7 @@ export default function GuidedListingForm({ onSubmit, busy }) {
       <div className="wizard-actions">
         {step > 0 && (
           <button type="button" className="btn btn-ghost" disabled={busy || uploading}
-            onClick={() => { setError(''); setStep(step - 1) }}>Back</button>
+            onClick={() => goTo(step - 1)}>Back</button>
         )}
         <button type="submit" className="btn btn-crimson" disabled={busy || uploading}>
           {busy ? 'Publishing…' : [images.length ? 'Continue to item' : 'Skip photos for now', 'Continue to details', 'Preview listing', 'Publish listing'][step]}

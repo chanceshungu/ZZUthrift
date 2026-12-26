@@ -14,6 +14,7 @@ export function rememberListing(listing) {
   if (!listing?.id) return
   const compact = {
     id: listing.id,
+    owner_id: listing.owner_id,
     title: listing.title,
     description: listing.description,
     created_at: listing.created_at,

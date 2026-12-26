@@ -161,6 +161,7 @@ describe('Marketplace page accessibility', () => {
 
   it('requires a code and typed confirmation before deleting an account', async () => {
     const check = renderPage('/profile/8', seller)
+    fireEvent.click(await screen.findByText('Your data and account'))
     fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
     const code = await screen.findByLabelText('Code from the email')
     expect(code).toHaveFocus()

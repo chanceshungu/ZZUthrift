@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, expireSession, notify } from '../api'
+import { ChevronDownIcon } from '../icons'
 import useFieldErrors from './useFieldErrors'
 
 export default function AccountPrivacy() {
@@ -69,8 +70,8 @@ export default function AccountPrivacy() {
     })
   }
 
-  return <section className="panel account-privacy" aria-labelledby="account-privacy">
-    <h2 id="account-privacy">Your data and account</h2>
+  return <details className="panel account-privacy">
+    <summary><h2>Your data and account</h2><ChevronDownIcon size={20} /></summary>
     {error && <div className="error-msg" role="alert">{error}</div>}
     {notice && <div className="success-msg" role="status">{notice}</div>}
     {!deleting ? <div className="account-privacy-actions">
@@ -100,5 +101,5 @@ export default function AccountPrivacy() {
         <button className="btn btn-danger" disabled={busy}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
       </div>
     </form>}
-  </section>
+  </details>
 }

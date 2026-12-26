@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
-import { EmptyState } from '../components/shared'
 
 const BROWSER_ALERTS = {
   granted: 'Show alerts when ZZU Thrift is in the background',
@@ -88,13 +87,13 @@ export default function Activity() {
 
   if (!notifications) return <div className="container page"><div className="empty">Loading activity…</div></div>
   return (
-    <div className="container page">
+    <div className="container page activity-page">
       <h1 className="page-title">Activity</h1>
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
       <div className="section-label-row"><h2 className="section-label">Alerts</h2>{notifications.some(item => !item.read) && <button className="link-button" onClick={markAllRead}>Mark all read</button>}</div>
       <div className="panel activity-list">
-        {notifications.length === 0 && <EmptyState compact title="No new alerts" description="Updates about your listings and messages will appear here." />}
+        {notifications.length === 0 && <p className="hint">Nothing new. Updates about your listings and messages show up here.</p>}
         {notifications.map(item => (
           <Link key={item.id} to={item.url || '#'} className={'activity-row' + (item.read ? '' : ' unread')}
             onClick={() => markRead(item)}>
@@ -106,7 +105,7 @@ export default function Activity() {
 
       <h2 className="section-label">Offers</h2>
       <div className="panel activity-list">
-        {offers.length === 0 && <EmptyState compact title="No offers yet" description="Offers you send or receive will appear here." />}
+        {offers.length === 0 && <p className="hint">No offers yet. Ones you send or receive show up here.</p>}
         {offers.map(item => {
           const lastOffererId = (item.last_offered_by || 'buyer') === 'buyer' ? item.buyer_id : item.seller_id
           const canRespond = item.status === 'pending' && user.id !== lastOffererId
@@ -126,7 +125,7 @@ export default function Activity() {
 
       <h2 className="section-label">Saved searches</h2>
       <div className="panel activity-list">
-        {searches.length === 0 && <EmptyState compact title="No saved searches" description="Save a marketplace search to hear about new matches." actionLabel="Browse listings" actionTo="/" />}
+        {searches.length === 0 && <p className="hint">Save a search to hear about new matches. <Link to="/#marketplace">Browse listings</Link></p>}
         {searches.map(item => (
           <div className="activity-row" key={item.id}>
             <Link to={`/?q=${encodeURIComponent(item.query)}${item.category ? `&category=${item.category}` : ''}${item.max_price != null ? `&max_price=${item.max_price}` : ''}`}>
@@ -137,9 +136,9 @@ export default function Activity() {
         ))}
       </div>
 
-      <section className="notification-preferences panel"><div className="notification-preferences-head"><div><h2>Notification settings</h2><p>Important account and safety notices always stay on.</p></div></div><div className="preference-grid">
+      <section><h2 className="section-label">Notification settings</h2><div className="panel activity-list">
         {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" role="switch" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
-      </div></section>
+      </div><p className="hint">Important account and safety notices always stay on.</p></section>
     </div>
   )
 }

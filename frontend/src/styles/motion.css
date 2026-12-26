@@ -52,6 +52,20 @@
   :is(.search-shortcuts a, #search-suggestions li):nth-child(3) { --i: 2; }
   :is(.search-shortcuts a, #search-suggestions li):nth-child(n + 4) { --i: 3; }
 
+  .more-menu-list { transform-origin: top right; animation: menu-open var(--t-med) var(--spring); }
+
+  /* The sell form slides the way you are going, the bar fills, and posting draws a check mark. */
+  [data-direction="forward"] .wizard-step { animation: step-forward var(--t-med) var(--ease); }
+  [data-direction="back"] .wizard-step { animation: step-back var(--t-med) var(--ease); }
+  .wizard-progress button::after { transition: scale var(--t-slow) var(--ease); }
+  .posted-check { animation: check-pop .6s var(--spring) backwards; }
+  .posted-check path { stroke-dasharray: 24; animation: check-draw .5s var(--ease) .3s backwards; }
+
+  /* A photo grows from its card into the item page. */
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(listing-photo) { animation-duration: .5s; animation-timing-function: var(--ease); }
+  ::view-transition-old(listing-photo), ::view-transition-new(listing-photo) { height: 100%; object-fit: cover; }
+
   /* Menus spring open from their button, and the choices follow one by one. */
   .editorial-select-trigger svg { transition: transform var(--t-med) var(--spring); }
   .editorial-select-menu {
@@ -95,6 +109,11 @@
 @keyframes rise-in { from { opacity: 0; translate: 0 2rem; } }
 @keyframes search-open { from { opacity: 0; translate: 0 -20px; scale: .94; } }
 @keyframes scrim-in { from { opacity: 0; } }
+@keyframes menu-open { from { opacity: 0; scale: .8; } }
+@keyframes step-forward { from { opacity: 0; translate: 2rem 0; } }
+@keyframes step-back { from { opacity: 0; translate: -2rem 0; } }
+@keyframes check-pop { from { opacity: 0; scale: .4; } }
+@keyframes check-draw { from { stroke-dashoffset: 24; } }
 @keyframes option-in { from { opacity: 0; translate: -12px 0; } }
 @keyframes hero-settle { from { opacity: 0; scale: 1.12; } }
 @keyframes hero-drift { to { translate: 0 14%; } }
