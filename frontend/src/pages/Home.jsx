@@ -374,7 +374,9 @@ function Band({ id, title, children }) {
   return (
     <section id={id} className="info-band" aria-labelledby={id + '-heading'} ref={section}>
       <div className="container">
-        <h2 id={id + '-heading'}>{title}</h2>
+        <h2 id={id + '-heading'}>{title.split(' ').map((word, i, words) => (
+          <Fragment key={i}>{i > 0 && ' '}<span className="lit-word" style={{ '--at': i / words.length }}>{word}</span></Fragment>
+        ))}</h2>
         {children}
       </div>
     </section>

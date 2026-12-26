@@ -191,6 +191,34 @@ function DemoLogin() {
   return user ? <span>{user.name}</span> : <Link to="/login">Try a demo account</Link>
 }
 
+// The header steps aside while the page moves down and returns as soon as it moves up.
+function useHeaderAway(pathname) {
+  useEffect(() => {
+    const root = document.documentElement
+    let away = false
+    let last = window.scrollY
+    let turn = last
+    const show = value => { away = value; root.classList.toggle('header-away', value) }
+    const onScroll = () => {
+      // Phones can bounce past either end of the page.
+      const y = Math.max(0, Math.min(window.scrollY, root.scrollHeight - window.innerHeight))
+      // A jump, such as going Back to a saved place, is not someone scrolling.
+      if (Math.abs(y - last) > window.innerHeight / 2) turn = y
+      last = y
+      turn = away ? Math.max(turn, y) : Math.min(turn, y)
+      // A chat keeps the header, because its item is pinned right below it.
+      if (!away && document.querySelector('.conversation-pinned')) return
+      if (away ? turn - y > 12 || y < 120 : y - turn > 60 && y >= 120) {
+        show(!away)
+        turn = y
+      }
+    }
+    show(false)
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [pathname])
+}
+
 function TopNav() {
   const { user } = useAuth()
   const { theme, toggle } = useTheme()
@@ -198,6 +226,7 @@ function TopNav() {
   const [dialog, setDialog] = useState(null)
   const close = () => setDialog(null)
   const location = useLocation()
+  useHeaderAway(location.pathname)
 
   useEffect(() => { setDialog(null) }, [location.key])
 
@@ -543,6 +572,7 @@ export default function App() {
             </aside>
           )}
           <TopNav />
+          <div className="scroll-progress" aria-hidden="true" />
           <SideNav />
           <main id="main" tabIndex={-1}>
             <Suspense fallback={<div className="route-loading" role="status"><span className="sr-only">Loading page…</span></div>}>

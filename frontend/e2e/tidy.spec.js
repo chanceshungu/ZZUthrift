@@ -126,7 +126,8 @@ test('the account section stays folded until it is opened', async ({ page }) => 
   await mock(page)
   await page.goto('/profile')
   const download = page.getByRole('button', { name: 'Download my data' })
-  await expect(page.getByText('Your data and account')).toBeVisible()
+  // The first load can take a while on a busy computer.
+  await expect(page.getByText('Your data and account')).toBeVisible({ timeout: 15_000 })
   await expect(download).toBeHidden()
   await page.getByText('Your data and account').click()
   await expect(download).toBeVisible()

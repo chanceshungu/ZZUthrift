@@ -1,5 +1,14 @@
 /* Landing */
-.hero { position: relative; isolation: isolate; overflow: hidden; background: var(--crimson-deep); color: white; }
+.hero {
+  position: relative; isolation: isolate; overflow: hidden; margin-left: var(--side-bar);
+  border-radius: 0 0 40px 40px; background: var(--crimson-deep); color: white;
+}
+/* The photo starts beside the side bar, but its words line up with the rest of the page. */
+.hero > .container {
+  --full: calc(var(--content) + 2 * var(--gutter));
+  width: min(var(--full), 100% + var(--side-bar)); max-width: none;
+  margin-left: calc(max(0px, (100% + var(--side-bar) - var(--full)) / 2) - var(--side-bar));
+}
 .hero > .container { display: flex; align-items: center; min-height: clamp(30rem, 48vw, 42rem); padding-block: var(--space-12); }
 .hero-photo {
   position: absolute; z-index: -1; inset: 0 0 0 auto; width: 74%; height: 100%; object-fit: cover; object-position: 50% 30%;
@@ -12,8 +21,12 @@
 .hero :focus-visible, #trust :focus-visible { outline-color: white; }
 .btn-light { background: white; color: #a60f2d; }
 .btn-outline-light { color: white; border-color: white; background: rgb(92 10 27 / 55%); }
-.info-band { padding-block: var(--section-space); }
+/* What shows around the home photo's corners matches the marketplace below it. */
+main:has(> .hero) { background: var(--band); }
+.info-band { padding-block: var(--section-space); background: var(--canvas); }
 .info-band p { color: var(--gray); }
+/* It passes over the home photo. */
+.market-band { position: relative; z-index: var(--z-item); }
 .market-band, #safety { background: var(--band); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8); margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .steps li { position: relative; counter-increment: step; padding-top: var(--space-5); border-top: 1px solid var(--line-strong); }

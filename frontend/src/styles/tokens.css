@@ -51,6 +51,8 @@
   --content: 1160px;
   --nav-height: 48px;
   --bottom-nav: 64px;
+  --bottom-bar: 0px;
+  --side-bar: var(--side-nav);
   --side-nav: 64px;
   --nav-offset: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
   --r-card: 20px;
@@ -79,6 +81,9 @@
   --blur-nav: saturate(180%) blur(20px);
 }
 
+@media (max-width: 760px) {
+  :root { --side-bar: 0px; --bottom-bar: calc(var(--bottom-nav) + env(safe-area-inset-bottom, 0px)); }
+}
 /* Keeps page content clear of the side bar. */
 @media (min-width: 761px) {
   :root { --gutter: max(clamp(var(--space-5), 5vw, 64px), calc(var(--side-nav) + var(--space-6))); }

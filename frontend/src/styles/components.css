@@ -276,6 +276,12 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .nav-actions { gap: var(--space-1); }
 .nav-actions:last-child { justify-content: flex-end; }
 
+/* How far down the page you are. It only fills where the browser can follow the scroll. */
+.scroll-progress {
+  position: fixed; z-index: var(--z-overlay); inset: env(safe-area-inset-top, 0px) 0 auto; height: 3px;
+  background: var(--crimson); transform-origin: left; scale: 0 1; pointer-events: none;
+}
+
 /* Side bar */
 .side-nav {
   position: fixed; z-index: var(--z-sticky); inset: 0 auto 0 0;
