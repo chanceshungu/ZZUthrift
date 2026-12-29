@@ -103,8 +103,12 @@ versions go live only when you press **Manual Deploy**.
    shell. Reload and open **Operations** from the account menu. It must say LIVE PRODUCTION.
 6. Open the backup job and select **Trigger Run**. Check that both kinds of files appear in the backup
    bucket and that the backup warning in Operations goes away.
-7. Turn on Render's failure notifications. Point an uptime monitor at `/api/ready`, send its alerts to
-   `chance.shungu@wsu.edu` and trigger one test alert.
+7. Turn on Render's failure notifications. In Sentry, point the free plan's uptime monitor at
+   `/api/ready`. Copy the project's DSN into `SENTRY_DSN` on the web service. To send a test alert, run
+   this in its shell and check that the email arrives:
+   `python -c "from app import errors; errors.start(); raise RuntimeError('Test alert')"`.
+   Sentry gets the kind of error, the lines of code and the route pattern. The full message stays in
+   Render's logs. Search them for the report's `reference`. `backend/app/errors.py` decides what is sent.
 8. Do the practice restore below.
 
 If a check fails, pause invitations and read the logs. Only go back to an app version that works with

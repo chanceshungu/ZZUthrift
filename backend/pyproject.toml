@@ -15,6 +15,7 @@ dependencies = [
     "PyJWT>=2.9,<3",
     "python-multipart>=0.0.12,<1",
     "pyvips[binary]>=3.2,<4",
+    "sentry-sdk>=2.40,<3",
     "sqlalchemy>=2.0,<3",
     "uvicorn[standard]>=0.32,<1",
 ]

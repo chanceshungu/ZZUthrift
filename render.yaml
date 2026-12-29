@@ -49,6 +49,9 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      # Error alerts. Leave it empty to turn them off. See docs/hosting.md.
+      - key: SENTRY_DSN
+        sync: false
       - key: STORAGE_BACKEND
         value: s3
       - key: S3_BUCKET

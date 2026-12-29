@@ -57,6 +57,7 @@ export default function Legal() {
         <li><strong>ZZU Thrift operators.</strong> The people who run ZZU Thrift can see your name, WSU email, join date, account status, listings and wanted posts. They use this to run the site, review reports, and remove content or suspend accounts that break the rules.</li>
         <li><strong>Messages and offers.</strong> The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.</li>
         <li><strong>Service providers.</strong> Our hosting, database, image storage and email providers process information to run the service.</li>
+        <li><strong>Error reports.</strong> When something breaks, our server sends a technical report to Sentry, an error monitoring service, so we can fix it. It says what kind of error it was, which kind of page it was on and which lines of our code failed. We leave out your name, email, IP address, messages and photos. Your browser never contacts Sentry.</li>
         <li><strong>The campus map.</strong> The map loads only if you open it. It comes from Esri, which provides WSU's map service. Esri then receives your IP address and data about how you use the map, and may store data in your browser. We don't send Esri your name, email or messages.</li>
         <li><strong>Legal and safety needs.</strong> We may disclose information when the law requires it or to address safety, fraud or security incidents.</li>
       </ul>

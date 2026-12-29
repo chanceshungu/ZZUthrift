@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import schemas, ws
+from .. import errors, schemas, ws
 from ..auth import ENVIRONMENT, client_ip, enforce_rate_limit, get_current_user, get_optional_user
 from ..database import get_db
 from ..models import (
@@ -579,6 +579,15 @@ def update_offer(
     db.commit()
     db.refresh(offer)
     return offer
+
+
+@router.post("/crashes", status_code=202)
+def record_crash(data: schemas.CrashIn, request: Request, db: Session = Depends(get_db)):
+    enforce_rate_limit(f"crash:{client_ip(request)}", 10, 3600, db=db)
+    # Anyone can send these, so they may only use part of the daily allowance.
+    enforce_rate_limit("crash:everyone", 50, 86400, db=db)
+    errors.report_browser_crash(data.name, data.message, data.page, data.places)
+    return {"accepted": True}
 
 
 @router.post("/events", status_code=202)

@@ -18,7 +18,7 @@ a hosting account that does not exist yet. **Owner** means only the operator can
 | Have a Washington attorney review the terms, privacy policy, retention periods and age limit. | Lawyer |
 | Switch on the daily backup job, which is built and tested locally, and complete one practice restore. See [hosting](hosting.md#backups-and-recovery). | Setup |
 | Confirm that real sign-in email arrives and that visitors have separate rate limits. | Setup |
-| Set up the uptime monitor. Alerts go to `chance.shungu@wsu.edu` for now. Name a backup person. | Setup |
+| Add `SENTRY_DSN` on Render and send one test alert. The uptime monitor is running. Name a backup person. | Setup |
 
 ## App Launch Checklist
 
@@ -71,5 +71,5 @@ requests have limits and timeouts. Setup: give the app a database login that can
 | Sign-in | Done. Sessions end after 30 days, and students can sign out everywhere. Owner: operators sign in with email codes only, so protect their WSU mailboxes with multi-factor sign-in. |
 | Access control | Done, with two-account tests. Buyers' identities are now visible only to the buyer and seller. |
 | Input and uploads | Done. Request size, paging and list lengths are limited. |
-| Logs and alerts | Request IDs, private structured logs and cleanup and backup warnings are in place. Setup: an uptime monitor. No error-tracking service is connected. |
+| Logs and alerts | Request IDs, private structured logs and cleanup and backup warnings are in place. Sentry watches `/api/ready` and receives errors without personal details. Setup: `SENTRY_DSN` and one test alert. |
 | Load | Main searches are paged and rate-limited. Not done: a load test. The inbox loads every conversation at once, and the app must run as one instance. |

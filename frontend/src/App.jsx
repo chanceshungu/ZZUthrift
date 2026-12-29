@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom'
 import { api, imgUrl } from './api'
 import { AuthProvider, useAuth } from './auth'
+import { reportCrash } from './crash'
 import { ThemeProvider, useTheme } from './theme'
 import { connectRealtime, disconnectRealtime, onRealtime } from './realtime'
 import { EmptyState, Price } from './components/shared'
@@ -557,6 +558,7 @@ function Footer() {
 class ErrorBoundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
+  componentDidCatch(error) { reportCrash(error) }
   render() {
     if (this.state.failed) return <div className="container page"><div className="empty">
       <div className="big">Something went wrong</div><p>Reload the page to try again.</p>

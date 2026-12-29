@@ -72,7 +72,8 @@ async def api_security_headers(request: Request, call_next):
         try:
             response = await call_next(request)
         except Exception:
-            logger.exception("Request %s failed", request_id)
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            logger.exception("Request %s failed", request_id, extra={"reference": request_id, "route": route})
             response = JSONResponse({"detail": f"Something went wrong. Reference: {request_id}"}, 500)
     # Log the route pattern only. Real paths, queries, bodies and addresses can identify students.
     route = request.scope.get("route")

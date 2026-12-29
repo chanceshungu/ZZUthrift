@@ -33,7 +33,7 @@ async function send(url, options) {
     return await fetch(url, options)
   } catch (err) {
     if (err.name === 'TimeoutError') throw new Error('The server took too long to answer. Check whether your change was saved before trying again.')
-    throw new TypeError('Check your connection and try again.')
+    throw Object.assign(new TypeError('Check your connection and try again.'), { offline: true })
   }
 }
 

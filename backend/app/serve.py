@@ -15,6 +15,9 @@ def main():
     if not os.getenv("CORS_ORIGINS") and os.getenv("RENDER_EXTERNAL_URL"):
         os.environ["CORS_ORIGINS"] = os.environ["RENDER_EXTERNAL_URL"].rstrip("/")
 
+    from . import errors
+
+    errors.start()
     from .auth import validate_production_config
     from .site import build_site
 

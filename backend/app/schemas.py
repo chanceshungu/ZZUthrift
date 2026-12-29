@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, computed_field
 
@@ -397,6 +397,17 @@ class OfferOut(ORM):
     seller_confirmed: bool
     created_at: datetime
     updated_at: datetime
+
+
+class CrashIn(BaseModel):
+    """A crash in the browser. It carries no account, address or page contents."""
+
+    name: str = Field(pattern=r"^[A-Za-z]{1,40}$")
+    message: str = Field(max_length=300)
+    page: str = Field(pattern=r"^/[a-z/:-]{0,60}$")
+    places: list[Annotated[str, Field(pattern=r"^[\w.-]{1,80}\.jsx?:\d{1,7}:\d{1,7}$")]] = Field(
+        min_length=1, max_length=20
+    )
 
 
 class EventIn(BaseModel):
