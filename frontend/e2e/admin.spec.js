@@ -132,9 +132,10 @@ test('a student reports a wanted post and unblocks someone', async ({ page }) =>
 
   await page.goto('/profile/7')
   await page.getByText('Your data and account').click()
-  const name = await page.locator('.blocked-people .activity-row span').boundingBox()
-  const unblock = await page.getByRole('button', { name: 'Unblock Kai Park' }).boundingBox()
-  expect(unblock.y).toBeLessThan(name.y + name.height)
+  // Measured together, because the page may still be sliding into place.
+  const gap = await page.locator('.blocked-people .activity-row').evaluate(row =>
+    row.querySelector('button').getBoundingClientRect().top - row.querySelector('span').getBoundingClientRect().bottom)
+  expect(gap).toBeLessThan(0)
   await page.getByRole('button', { name: 'Unblock Kai Park' }).click()
   await expect(page.getByText('You unblocked Kai Park.')).toBeVisible()
   await expect(page.getByText('People you blocked')).toHaveCount(0)

@@ -38,8 +38,9 @@ test('the home photo scrolls away without changing', async ({ page }) => {
   const following = await page.locator('.hero').evaluate(node =>
     node.getAnimations({ subtree: true }).filter(item => item.timeline !== document.timeline).length)
   expect(following).toBe(0)
-  const [hero, market] = await Promise.all(['.hero', '.market-band'].map(name => page.locator(name).boundingBox()))
-  expect(Math.abs(hero.y + hero.height - market.y)).toBeLessThan(1)
+  const gap = await page.evaluate(() =>
+    document.querySelector('.market-band').getBoundingClientRect().top - document.querySelector('.hero').getBoundingClientRect().bottom)
+  expect(Math.abs(gap)).toBeLessThan(1)
 })
 
 test.describe('on a phone', () => {
