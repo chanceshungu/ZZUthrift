@@ -25,7 +25,6 @@
 main:has(> .hero) { background: var(--band); }
 .info-band { padding-block: var(--section-space); background: var(--canvas); }
 .info-band p { color: var(--gray); }
-/* It passes over the home photo. */
 .market-band { position: relative; z-index: var(--z-item); }
 .market-band, #safety { background: var(--band); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-8); margin: 0; padding: 0; list-style: none; counter-reset: step; }
@@ -821,7 +820,12 @@ main:has(> .hero) { background: var(--band); }
   .counter-form-actions { justify-content: flex-end; }
   .offer-activity-row { grid-template-columns: 1fr; }
   .offer-activity-row .activity-actions { justify-content: flex-start; }
-  .conversation-pinned { top: calc(var(--nav-offset) + var(--space-12) + var(--space-3)); }
+  /* The item joins the header as one bar, so messages never show around it. */
+  .conversation-page { padding-top: 0; }
+  .conversation-pinned {
+    top: var(--nav-offset); margin-inline: calc(-1 * max(var(--gutter), env(safe-area-inset-left, 0px))) calc(-1 * max(var(--gutter), env(safe-area-inset-right, 0px)));
+    padding-inline: calc(var(--gutter) - var(--space-2)); border-width: 0 0 1px; border-radius: 0; background: var(--canvas); box-shadow: none;
+  }
   .conversation-pinned .convo-thumb { width: 44px; height: 44px; }
   .conversation-pinned .verified-badge { display: none; }
   .convo-sold { max-width: 100px; white-space: normal; line-height: 1.15; }

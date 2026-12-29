@@ -37,27 +37,6 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
       await expect.poll(() => headerBottom(page)).toBe(48)
     })
 
-    test('the home photo pulls in while the marketplace covers it', async ({ page }) => {
-      const width = () => page.locator('.hero').evaluate(node => Math.round(node.getBoundingClientRect().width))
-      const full = await width()
-      await scrollBy(page, 420)
-      if (!moves) { expect(await width()).toBe(full); return }
-      await expect.poll(width).toBeLessThan(full - 20)
-      // Whatever is drawn just under the marketplace's top edge belongs to the marketplace.
-      expect(await page.evaluate(() => {
-        const band = document.querySelector('.market-band')
-        return band.contains(document.elementFromPoint(innerWidth / 2, band.getBoundingClientRect().top + 4))
-      })).toBe(true)
-      // Other changes redraw the big photo on every frame, which makes scrolling stutter.
-      const changed = await page.locator('.hero').evaluate(node => node.getAnimations({ subtree: true })
-        .filter(item => item.timeline !== document.timeline)
-        .flatMap(item => item.effect.getKeyframes()).flatMap(Object.keys))
-      expect(changed).toContain('scale')
-      expect(changed.filter(name => !['scale', 'translate', 'opacity', 'offset', 'computedOffset', 'easing', 'composite'].includes(name))).toEqual([])
-      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-      await expect.poll(width).toBe(full)
-    })
-
     test('the line at the top follows the page', async ({ page }) => {
       const filled = () => page.locator('.scroll-progress').evaluate(node => node.getBoundingClientRect().width / innerWidth)
       expect(await filled()).toBe(0)
@@ -68,7 +47,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
   })
 }
 
-for (const [width, height] of [[1366, 768], [390, 844], [1920, 1440]]) {
+for (const [width, height] of [[1366, 768], [1920, 1440]]) {
   test(`every section headline is fully lit once it can be read at ${width} by ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/')

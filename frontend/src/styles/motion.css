@@ -11,21 +11,23 @@
   .card:nth-child(4n + 3) { --i: 2; }
   .card:nth-child(4n + 4) { --i: 3; }
 
-  /* Info sections: each part enters in turn once the section is on screen. */
-  .info-band .container > *, .steps li { transition: opacity var(--t-slow) var(--ease), translate .8s var(--ease), scale .8s var(--ease); }
-  .info-band .container > :nth-child(2) { transition-delay: .12s; }
-  .info-band .container > :nth-child(n + 3) { transition-delay: .24s; }
-  .info-band.waiting .container > * { opacity: 0; translate: 0 var(--space-10); }
-  .info-band.waiting .container > .steps { opacity: 1; translate: none; }
-  .info-band.waiting .campus-photo { translate: calc(-1 * var(--space-12)) 0; scale: .96; }
-  .info-band.waiting .container > svg { translate: none; scale: .4; }
-  .steps li:nth-child(2) { transition-delay: .3s; }
-  .steps li:nth-child(3) { transition-delay: .5s; }
-  .info-band.waiting .steps li { opacity: 0; translate: 0 var(--space-8); }
-  .steps li::after { transition: scale 1s var(--ease) .3s; }
-  .steps li:nth-child(2)::after { transition-delay: .6s; }
-  .steps li:nth-child(3)::after { transition-delay: .9s; }
-  .info-band.waiting .steps li::after { scale: 0 1; }
+  /* Info sections: each part enters in turn once the section is on screen. Phones show them right away. */
+  @media (min-width: 761px) {
+    .info-band .container > *, .steps li { transition: opacity var(--t-slow) var(--ease), translate .8s var(--ease), scale .8s var(--ease); }
+    .info-band .container > :nth-child(2) { transition-delay: .12s; }
+    .info-band .container > :nth-child(n + 3) { transition-delay: .24s; }
+    .info-band.waiting .container > * { opacity: 0; translate: 0 var(--space-10); }
+    .info-band.waiting .container > .steps { opacity: 1; translate: none; }
+    .info-band.waiting .campus-photo { translate: calc(-1 * var(--space-12)) 0; scale: .96; }
+    .info-band.waiting .container > svg { translate: none; scale: .4; }
+    .steps li:nth-child(2) { transition-delay: .3s; }
+    .steps li:nth-child(3) { transition-delay: .5s; }
+    .info-band.waiting .steps li { opacity: 0; translate: 0 var(--space-8); }
+    .steps li::after { transition: scale 1s var(--ease) .3s; }
+    .steps li:nth-child(2)::after { transition-delay: .6s; }
+    .steps li:nth-child(3)::after { transition-delay: .9s; }
+    .info-band.waiting .steps li::after { scale: 0 1; }
+  }
 
   /* Other pages: the content rises as the page opens. */
   .page > * { animation: rise-in var(--t-slow) var(--ease) calc(var(--i, 0) * 70ms) backwards; }
@@ -67,7 +69,8 @@
   ::view-transition-old(listing-photo), ::view-transition-new(listing-photo) { height: 100%; object-fit: cover; }
 
   .masthead { transition: translate var(--t-med) var(--ease); }
-  .header-away .masthead:not(:has(:focus-visible)) { translate: 0 -100%; }
+  /* On phones it stays, or the page would run under the clock. */
+  @media (min-width: 761px) { .header-away .masthead:not(:has(:focus-visible)) { translate: 0 -100%; } }
 
   /* Menus spring open from their button, and the choices follow one by one. */
   .editorial-select-trigger svg { transition: transform var(--t-med) var(--spring); }
@@ -83,36 +86,25 @@
   .editorial-select-menu button:nth-child(3) { --i: 2; }
   .editorial-select-menu button:nth-child(n + 4) { --i: 3; }
 
-  /* The photo drifts slower than the page, and cards grow into view, where the browser supports it. */
-  @supports (animation-timeline: view()) {
-    .scroll-progress { animation: progress linear both; animation-timeline: scroll(root); }
+  /* Cards grow into view, where the browser supports it. Phones scroll plainly: there, these effects read as overlapping and half-loaded items. */
+  @media (min-width: 761px) {
+    @supports (animation-timeline: view()) {
+      .scroll-progress { animation: progress linear both; animation-timeline: scroll(root); }
 
-    /* Once its last line has been on screen, the home photo pulls in and the marketplace passes over it. */
-    /* Only size, place and opacity change. Anything else redraws the photo on every frame, and it falls behind the scroll. */
-    .hero { view-timeline: --hero block; view-timeline-inset: 0px var(--bottom-bar); transform-origin: bottom; }
-    .hero:not(:has(:focus-visible)) { animation: hero-shrink linear both, hero-sink cubic-bezier(.6, 0, 1, 1) both; animation-timeline: --hero; animation-range: exit; }
-    .hero::after {
-      content: ""; position: absolute; inset: 0; background: black; opacity: 0; pointer-events: none;
-      animation: hero-dim linear both; animation-timeline: --hero; animation-range: exit;
-    }
+      /* Headlines light up word by word, early enough that the last section also finishes. */
+      .info-band h2 { view-timeline: --headline; }
+      .info-band.waiting .container > h2 { opacity: 1; translate: none; }
+      .lit-word { animation: light-up linear both; animation-timeline: --headline; animation-range: cover calc(4% + var(--at) * 14%) cover calc(14% + var(--at) * 14%); }
 
-    /* Headlines light up word by word, early enough that the last section also finishes. */
-    .info-band h2 { view-timeline: --headline; }
-    .info-band.waiting .container > h2 { opacity: 1; translate: none; }
-    .lit-word { animation: light-up linear both; animation-timeline: --headline; animation-range: cover calc(4% + var(--at) * 14%) cover calc(14% + var(--at) * 14%); }
-
-    .hero-photo {
-      animation: hero-settle 1.8s var(--ease) backwards, hero-drift linear both;
-      animation-timeline: auto, scroll(root); animation-range: normal, 0 48rem;
+      .grid .card-media { animation: card-grow linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+      /* Items soften as they pass the header or the bottom of the screen. */
+      .grid .card:not(:focus-within) > * {
+        animation: card-grow linear both, edge-in linear both, edge-out linear forwards;
+        animation-timeline: view(), view(), view(block var(--nav-offset) 0px);
+        animation-range: entry 0% entry 70%, entry 0% entry 60%, exit 20% exit 90%;
+      }
+      .grid .card:not(:focus-within) > :not(.card-media) { animation-name: none, edge-in, edge-out; }
     }
-    .grid .card-media { animation: card-grow linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
-    /* Items soften as they pass the header or the bottom of the screen. */
-    .grid .card:not(:focus-within) > * {
-      animation: card-grow linear both, edge-in linear both, edge-out linear forwards;
-      animation-timeline: view(), view(), view(block var(--nav-offset) 0px);
-      animation-range: entry 0% entry 70%, entry 0% entry 60%, exit 20% exit 90%;
-    }
-    .grid .card:not(:focus-within) > :not(.card-media) { animation-name: none, edge-in, edge-out; }
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -135,12 +127,8 @@
 @keyframes check-draw { from { stroke-dashoffset: 24; } }
 @keyframes option-in { from { opacity: 0; translate: -12px 0; } }
 @keyframes hero-settle { from { opacity: 0; scale: 1.12; } }
-@keyframes hero-shrink { to { scale: .86; } }
-@keyframes hero-sink { to { translate: 0 30%; } }
-@keyframes hero-dim { to { opacity: .65; } }
 @keyframes progress { to { scale: 1; } }
 @keyframes light-up { from { opacity: .2; } }
-@keyframes hero-drift { to { translate: 0 14%; } }
 @keyframes card-grow { from { scale: .86; } }
 @keyframes edge-in { from { opacity: 0; } }
 @keyframes edge-out { to { opacity: 0; } }

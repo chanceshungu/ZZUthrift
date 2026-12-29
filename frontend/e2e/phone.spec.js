@@ -51,6 +51,16 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]]) 
       await expect.poll(() => room(page.getByRole('button', { name: 'Use another email' }), nav)).toBeGreaterThanOrEqual(0)
     })
 
+    test('the item in a chat sits right under the header, with no messages showing around it', async ({ page }) => {
+      await mock(page)
+      await page.goto('/inbox/3')
+      await expect(page.locator('.bubble')).toHaveCount(14)
+      await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }))
+      const [header, pinned] = await Promise.all(['.masthead', '.conversation-pinned'].map(name => page.locator(name).boundingBox()))
+      expect(Math.abs(pinned.y - header.y - header.height)).toBeLessThanOrEqual(1)
+      expect([Math.round(pinned.x), Math.round(pinned.width)]).toEqual([0, width])
+    })
+
     test('chat keeps the last message and the meeting spots above the message box', async ({ page }) => {
       await mock(page)
       await page.goto('/inbox/3')

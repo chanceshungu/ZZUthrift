@@ -252,7 +252,10 @@ function TopNav() {
               <span className="avatar avatar-sm">{user.avatar_url
                 ? <img width="32" height="32" src={imgUrl(user.avatar_url)} alt="" /> : (user.name?.[0] || 'U')}</span>
             </button>
-          </> : <Link className="nav-login" to="/login">Log in</Link>}
+          </> : <>
+            <Link className="nav-login" to="/login">Log in</Link>
+            <Link className="btn btn-crimson nav-join" to="/register"><span>Create account</span><span>Sign up</span></Link>
+          </>}
         </div>
       </div>
       {dialog === 'search' && <SearchDialog onDismiss={close} />}

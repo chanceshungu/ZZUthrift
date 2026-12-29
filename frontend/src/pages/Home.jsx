@@ -221,7 +221,7 @@ export default function Home() {
               <p style={{ '--i': 6 }}>Buy, sell, and trade with fellow WSU students right here in Pullman.</p>
               <div className="hero-actions" style={{ '--i': 7 }}>
                 <a className="btn btn-light" href="#marketplace">Browse the marketplace</a>
-                <Link className="btn btn-outline-light" to={sellPath}>Sell something</Link>
+                <Link className="btn btn-outline-light" to={sellPath}>{user ? 'Sell something' : 'Create account'}</Link>
               </div>
             </div>
           </div>

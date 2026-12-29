@@ -273,6 +273,10 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 [data-theme='dark'] .wordmark::before { background: var(--ink); }
 .nav-login { display: grid; align-items: center; min-height: var(--space-10); }
 .nav-login { padding-inline: var(--space-3); font-weight: 500; }
+.masthead .nav-join { position: relative; min-height: var(--space-9); padding: 0 var(--space-4); color: white; font-size: inherit; white-space: nowrap; }
+/* A finger gets the full height of the header. */
+.nav-join::after { content: ""; position: absolute; inset: -5px 0; }
+.nav-join span + span { display: none; }
 .nav-actions { gap: var(--space-1); }
 .nav-actions:last-child { justify-content: flex-end; }
 
@@ -485,6 +489,9 @@ html:has(.nav-dialog[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .side-nav { display: none; }
   .nav-actions { gap: 0; }
+  /* The Profile tab already leads to Log in. */
+  .masthead .nav-login, .nav-join span { display: none; }
+  .nav-join span + span { display: inline; }
   .masthead-inner {
     padding-left: max(var(--space-2), env(safe-area-inset-left, 0px));
     padding-right: max(var(--space-2), env(safe-area-inset-right, 0px));
