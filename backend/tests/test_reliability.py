@@ -60,13 +60,14 @@ def age_deletion(listing_id, days):
 
 
 def test_consent_history_is_kept_when_terms_change(client, monkeypatch):
+    current = auth.TERMS_VERSION
     register(client)
     register(client)  # Signing in again under the same terms adds nothing.
     monkeypatch.setattr(auth, "TERMS_VERSION", "2027-01-01")
     monkeypatch.setitem(CONSENT, "terms_version", "2027-01-01")
     register(client)
     with SessionLocal() as db:
-        assert [row.version for row in db.query(ConsentRecord).order_by(ConsentRecord.id)] == ["2026-12-22", "2027-01-01"]
+        assert [row.version for row in db.query(ConsentRecord).order_by(ConsentRecord.id)] == [current, "2027-01-01"]
 
 
 def test_deleted_listing_can_be_restored_by_its_owner_only(client):

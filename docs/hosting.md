@@ -64,7 +64,9 @@ Review the [legal and safety operations guide](legal-operations.md), verify the 
    still work. Then repeat from the refused network with a made-up
    `CF-Connecting-IP` header. It must stay refused. If either check fails, ask
    Render which header it always overwrites and update `CLIENT_IP_HEADER`.
-5. Sign in as an operator. **Operations** must say LIVE PRODUCTION and, after
+5. Register on the live site, then give that account admin access by running
+   `python -m app.admin YOUR_WSU_EMAIL` in the server's shell. Reload the site and open
+   **Operations** from the account menu. It must say LIVE PRODUCTION and, after
    the first run, show no cleanup warning.
 6. Point an uptime monitor at `/api/ready` and send its alerts to
    `chance.shungu@wsu.edu`. Trigger one test alert.

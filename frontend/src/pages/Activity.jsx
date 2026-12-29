@@ -137,7 +137,8 @@ export default function Activity() {
       </div>
 
       <section><h2 className="section-label">Notification settings</h2><div className="panel activity-list">
-        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" role="switch" checked={user[key] !== false} onChange={event => setPreference(key, event.target.checked)} /></label>)}
+        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" role="switch" checked={user[key] !== false && (key !== 'notify_browser' || browserAlerts === 'granted')}
+          disabled={key === 'notify_browser' && ['denied', 'unsupported'].includes(browserAlerts)} onChange={event => setPreference(key, event.target.checked)} /></label>)}
       </div><p className="hint">Important account and safety notices always stay on.</p></section>
     </div>
   )

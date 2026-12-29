@@ -45,14 +45,16 @@ def self_delete(db: Session, user: User) -> None:
 
 
 def needs_review(db: Session, user: User) -> bool:
-    """Whether an unresolved report concerns this account, its listings or its messages."""
+    """Whether an unresolved report concerns this account or anything it posted."""
     listings = db.query(Listing.id).filter_by(owner_id=user.id)
     messages = db.query(Message.id).filter_by(sender_id=user.id)
+    wanted = db.query(WantedPost.id).filter_by(user_id=user.id)
     return db.query(Report.id).filter(
         Report.status != ReportStatus.resolved,
         ((Report.target_type == "user") & (Report.target_id == user.id))
         | ((Report.target_type == "listing") & Report.target_id.in_(listings))
-        | ((Report.target_type == "message") & Report.target_id.in_(messages)),
+        | ((Report.target_type == "message") & Report.target_id.in_(messages))
+        | ((Report.target_type == "wanted") & Report.target_id.in_(wanted)),
     ).first() is not None
 
 

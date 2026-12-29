@@ -37,14 +37,14 @@ export function EmptyState({ title, description, actionLabel, actionTo, onAction
 }
 
 // Less common actions, kept out of the way behind three dots.
-export function MoreMenu({ items, disabled }) {
+export function MoreMenu({ items, disabled, label = 'More options' }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef(null)
   return (
     <div className="more-menu"
       onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}
       onKeyDown={event => { if (event.key === 'Escape' && open) { setOpen(false); trigger.current.focus() } }}>
-      <button type="button" ref={trigger} className="icon-btn" aria-label="More options" aria-expanded={open}
+      <button type="button" ref={trigger} className="icon-btn" aria-label={label} aria-expanded={open}
         onClick={() => { trigger.current.focus(); setOpen(!open) }}><MoreIcon size={20} /></button>
       {open && <div className="more-menu-list" onMouseDown={event => event.preventDefault()}>
         {items.map(([label, action]) => (

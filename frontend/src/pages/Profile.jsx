@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { EmptyState, ListingCard, MoreMenu, StarRow, Stars } from '../components/shared'
 import AccountPrivacy from '../components/AccountPrivacy'
+import ModerateDialog from '../components/ModerateDialog'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
 import useFieldErrors from '../components/useFieldErrors'
@@ -68,6 +69,8 @@ export default function Profile() {
   const errors = useFieldErrors()
   const { id } = useParams()
   const { user, setUser } = useAuth()
+  const navigate = useNavigate()
+  const [target, setTarget] = useState(null)
   const isMe = user && user.id === Number(id)
   const [profile, setProfile] = useState(null)
   const [listings, setListings] = useState([])
@@ -187,8 +190,10 @@ export default function Profile() {
   const blockUser = async () => {
     if (!confirm(`Block ${profile.name}?`)) return
     await api(`/users/${id}/block`, { method: 'POST' })
-    setTrustNotice('User blocked. Their listings and messages are now hidden.')
+    setTrustNotice('User blocked. Their listings and messages are now hidden. To undo this, open “Your data and account” on your profile.')
   }
+
+  const moderate = kind => setTarget({ kind, id: profile.id, name: profile.name })
 
   const shownAvatar = avatarPreview || (!removeAvatar && profile.avatar_url ? imgUrl(profile.avatar_url) : '')
   const visibilityOptions = [{ value: 'public', label: 'Public' }, { value: 'wsu', label: 'WSU email holders' }, { value: 'hidden', label: 'Hidden' }]
@@ -299,7 +304,12 @@ export default function Profile() {
             <div className="profile-actions-row">
               {profile.rating_count > 0 && <Stars avg={profile.rating_avg} count={profile.rating_count} />}
               {isMe && <button className="btn btn-ghost" onClick={startEditing}>Edit profile</button>}
-              {user && !isMe && <MoreMenu items={[['Report user', reportUser], ['Block user', blockUser]]} />}
+              {user && !isMe && <MoreMenu items={[['Report user', reportUser], ['Block user', blockUser],
+                ...(user.is_admin ? [
+                  ...(profile.avatar_url ? [['Remove photo as admin', () => moderate('photo')]] : []),
+                  ...(profile.bio ? [['Remove bio as admin', () => moderate('bio')]] : []),
+                  ['Suspend as admin', () => moderate('suspend')],
+                ] : [])]} />}
             </div>
             {trustNotice && <p className="success-msg" role="status">{trustNotice}</p>}
           </div>
@@ -335,6 +345,11 @@ export default function Profile() {
         {user && !isMe && <RateForm userId={Number(id)} listings={reviewableListings} onRated={load} />}
       </div>}
       {isMe && !editing && <AccountPrivacy />}
+      {target && <ModerateDialog target={target} onClose={() => setTarget(null)} onDone={() => {
+        setTarget(null)
+        if (target.kind === 'suspend') navigate('/admin?tab=members')
+        else load()
+      }} />}
     </div>
   )
 }

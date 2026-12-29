@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { CATEGORIES, EmptyState, ListingCard, Stars } from '../components/shared'
+import { CATEGORIES, EmptyState, ListingCard, MoreMenu, Stars } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
+import ModerateDialog from '../components/ModerateDialog'
+import ReportDialog from '../components/ReportDialog'
 
 export default function Wanted() {
   const { user } = useAuth()
@@ -16,6 +18,8 @@ export default function Wanted() {
   const [category, setCategory] = useState('textbooks')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [reporting, setReporting] = useState(null)
+  const [removing, setRemoving] = useState(null)
 
   const load = () => api('/wanted').then(setPosts).catch(() => setPosts([]))
   useEffect(() => { load() }, [])
@@ -101,9 +105,12 @@ export default function Wanted() {
                   </div>
                   {p.description && <p className="wanted-description">{p.description}</p>}
                 </div>
+                {user?.is_admin && !mine && <button className="btn btn-ghost" aria-label={`Remove ${p.title}`}
+                  onClick={() => setRemoving({ kind: 'wanted', id: p.id, name: p.title })}>Remove</button>}
                 {mine
                   ? <button className="btn btn-ghost" onClick={() => close(p.id)}>Close post</button>
                   : <Link to="/sell" className="btn btn-ghost">I've got one. List it</Link>}
+                {user && !mine && <MoreMenu label={`More options for ${p.title}`} items={[['Report post', () => setReporting(p.id)]]} />}
               </div>
               {mine && p.matches.length > 0 && (
                 <>
@@ -129,6 +136,8 @@ export default function Wanted() {
           )
         })}
       </div>
+      {reporting && <ReportDialog type="wanted" id={reporting} onClose={() => setReporting(null)} />}
+      {removing && <ModerateDialog target={removing} onClose={() => setRemoving(null)} onDone={() => { setRemoving(null); load() }} />}
     </div>
   )
 }

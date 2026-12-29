@@ -25,7 +25,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from . import auth, cleanup, ws
 from .database import Base, engine
-from .routers import auth_routes, listings, messages, safety, users, wanted
+from .routers import admin, auth_routes, listings, messages, safety, users, wanted
 
 
 def _enabled(name: str, default: str = "true") -> bool:
@@ -113,6 +113,7 @@ app.include_router(messages.router)
 app.include_router(users.router)
 app.include_router(wanted.router)
 app.include_router(safety.router)
+app.include_router(admin.router)
 app.include_router(ws.router)
 
 app.mount(

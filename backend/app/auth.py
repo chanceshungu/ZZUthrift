@@ -44,7 +44,7 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
-TERMS_VERSION = "2026-12-22"
+TERMS_VERSION = "2026-12-28"
 
 
 def eligible(user: User | None) -> bool:
@@ -217,6 +217,19 @@ def send_notification_email(to_email: str, subject: str, body: str) -> None:
     except HTTPException:
         return
     mail.deliver(to_email, subject, f"{body}\n\nOpen ZZU Thrift to see the details.")
+
+
+def send_report_alert(to_email: str) -> None:
+    """Operators must hear about reports even while optional alerts are off."""
+    try:
+        enforce_rate_limit(f"report-alert:{to_email.strip().lower()}", 10, 3600)
+    except HTTPException:
+        return  # Every report still shows in Operations.
+    mail.deliver(
+        to_email,
+        "New report on ZZU Thrift",
+        "Someone sent a report that needs a review.\n\nSign in to ZZU Thrift and open Operations to see it.",
+    )
 
 
 def make_token(user: User, session_id: int) -> str:

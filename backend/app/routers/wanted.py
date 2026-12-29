@@ -93,7 +93,9 @@ def get_post(
     post = (
         db.query(WantedPost)
         .options(joinedload(WantedPost.user))
-        .filter(WantedPost.id == post_id, WantedPost.user.has(User.suspended_at.is_(None)))
+        .filter(
+            WantedPost.id == post_id, WantedPost.active.is_(True), WantedPost.user.has(User.suspended_at.is_(None))
+        )
         .first()
     )
     if not post:

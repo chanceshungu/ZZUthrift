@@ -65,6 +65,7 @@ beforeEach(() => {
     if (path === '/users/8/ratings') return []
     if (path === '/listings/mine' || path === '/offers' || path.startsWith('/admin/')) {
       if (path === '/admin/status') return { environment: 'production', open_reports: 0, last_cleanup: null, cleanup_overdue: true }
+      if (path.startsWith('/admin/members')) return { total: 1, items: [{ ...buyer, created_at: '2026-01-12T15:30:00', email_verified_at: null, suspended_at: null, is_admin: false, listing_count: 1, wanted_count: 0 }] }
       return []
     }
     if (path === '/listings/deleted') return [{ id: 40, title: 'Desk lamp', restore_until: '2026-12-29T10:00:00' }]
@@ -189,6 +190,10 @@ describe('Marketplace page accessibility', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)
     expect(headings.indexOf('Alerts')).toBeLessThan(headings.indexOf('Notification settings'))
     expect(screen.getByText(/blocked in your browser/i)).toBeVisible()
+    const alerts = screen.getByRole('switch', { name: /Browser alerts/ })
+    expect(alerts).not.toBeChecked()
+    expect(alerts).toBeDisabled()
+    expect(screen.getByRole('switch', { name: /Messages/ })).toBeChecked()
     await check()
   })
 
@@ -215,6 +220,13 @@ describe('Marketplace page accessibility', () => {
     const check = renderPage('/admin', seller)
     expect(await screen.findByText(/LIVE PRODUCTION/)).toBeVisible()
     expect(screen.getByRole('alert')).toHaveTextContent('cleanup has not succeeded')
+    await check()
+  })
+
+  it('labels the member list for operators', async () => {
+    const check = renderPage('/admin?tab=members', seller)
+    expect(await screen.findByRole('button', { name: 'Suspend Jo Hale' })).toBeEnabled()
+    expect(screen.getByText('Email not confirmed')).toBeVisible()
     await check()
   })
 })

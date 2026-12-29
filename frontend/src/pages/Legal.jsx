@@ -54,6 +54,7 @@ export default function Legal() {
       <h3>Who can see it</h3>
       <ul>
         <li><strong>Other people.</strong> Your name, listings, ratings and completed-sale count are public. You choose whether your photo, bio, major and school year are public, visible to signed-in WSU email holders, or hidden. Other users don't see your email. Anyone with a photo's link can open it.</li>
+        <li><strong>ZZU Thrift operators.</strong> The people who run ZZU Thrift can see your name, WSU email, join date, account status, listings and wanted posts. They use this to run the site, review reports, and remove content or suspend accounts that break the rules.</li>
         <li><strong>Messages and offers.</strong> The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.</li>
         <li><strong>Service providers.</strong> Our hosting, database, image storage and email providers process information to run the service.</li>
         <li><strong>The campus map.</strong> The map loads only if you open it. It comes from Esri, which provides WSU's map service. Esri then receives your IP address and data about how you use the map, and may store data in your browser. We don't send Esri your name, email or messages.</li>

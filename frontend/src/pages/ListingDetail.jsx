@@ -1,11 +1,14 @@
 import ListingImage from '../components/ListingImage'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
+import ActionDialog from '../components/ActionDialog'
+import ModerateDialog from '../components/ModerateDialog'
+import ReportDialog from '../components/ReportDialog'
 import useRetryId from '../components/useRetryId'
-import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon, XIcon } from '../icons'
+import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon } from '../icons'
 import { CATEGORIES, CONDITION_LABEL, ListingCard, MoreMenu, Price, STATUS_LABEL, Stars } from '../components/shared'
 import { CampusMapButton } from '../components/CampusMap'
 import { findSpot } from '../campus-spots'
@@ -72,27 +75,6 @@ function Facts({ listing }) {
         </div>
       </div>
     </div>
-  )
-}
-
-function ActionDialog({ title, onClose, busy, error, children }) {
-  const dialog = useRef(null)
-  useEffect(() => {
-    const node = dialog.current
-    node.showModal()
-    return () => node.close()
-  }, [])
-
-  return (
-    <dialog className="detail-dialog" ref={dialog} aria-labelledby="action-title"
-      onCancel={event => { event.preventDefault(); if (!busy) onClose() }}>
-      <div className="detail-dialog-head">
-        <h2 id="action-title">{title}</h2>
-        <button type="button" className="icon-btn" aria-label="Close" disabled={busy} onClick={onClose}><XIcon /></button>
-      </div>
-      {error && <p className="error-msg" role="alert">{error}</p>}
-      {children}
-    </dialog>
   )
 }
 
@@ -247,19 +229,8 @@ function Listing({ id }) {
     })
   }
 
-  function reportListing(event) {
-    event.preventDefault()
-    const reason = new FormData(event.currentTarget).get('reason')
-    perform(async () => {
-      await api('/reports', { method: 'POST', body: {
-        target_type: 'listing', target_id: listing.id, reason, details: '',
-      } })
-      notify('Thanks. The listing was sent for review.')
-    })
-  }
-
   function blockSeller() {
-    if (!confirm(`Block ${seller.name}? Their listings and messages will be hidden.`)) return
+    if (!confirm(`Block ${seller.name}? Their listings and messages will be hidden. You can unblock them from your profile.`)) return
     perform(async () => {
       await api(`/users/${seller.id}/block`, { method: 'POST' })
       navigate('/')
@@ -282,6 +253,7 @@ function Listing({ id }) {
         </button>
         <div className="detail-tools">
           <button type="button" onClick={share} aria-label="Share listing"><ShareIcon size={16} /> Share</button>
+          {user?.is_admin && !isOwner && <button type="button" onClick={() => setDialog('moderate')}><ShieldCheckIcon size={16} /> Remove as admin</button>}
           {user && <MoreMenu disabled={busy} items={isOwner ? [['Delete listing', removeListing]] : [
             ['Report listing', () => open('report')],
             ...(seller ? [['Block seller', blockSeller]] : []),
@@ -358,11 +330,13 @@ function Listing({ id }) {
         </section>
       )}
 
-      {dialog && (
+      {dialog === 'moderate' && <ModerateDialog target={{ kind: 'listing', id: listing.id, name: listing.title }}
+        onClose={() => setDialog('')} onDone={() => navigate('/')} />}
+      {dialog === 'report' && <ReportDialog type="listing" id={listing.id} onClose={() => setDialog('')} />}
+      {dialog && !['moderate', 'report'].includes(dialog) && (
         <ActionDialog title={{
           message: `Message ${seller?.name.split(' ')[0] || 'the seller'}`,
           offer: 'Make an offer',
-          report: 'Report listing',
           close: trading ? 'Who traded for it?' : 'Who bought it?',
         }[dialog]} busy={busy} error={error} onClose={() => setDialog('')}>
           {dialog === 'message' && (
@@ -388,20 +362,6 @@ function Listing({ id }) {
                 <textarea id="offer-message" value={offerMessage} onChange={e => setOfferMessage(e.target.value)} maxLength={1000} />
               </div>
               <button className="btn btn-crimson" disabled={busy}>Send offer</button>
-            </form>
-          )}
-          {dialog === 'report' && (
-            <form className="form" onSubmit={reportListing}>
-              <div className="field">
-                <label htmlFor="report-reason">Why are you reporting this?</label>
-                <select id="report-reason" name="reason">
-                  <option value="misleading">Misleading or counterfeit</option>
-                  <option value="prohibited">Prohibited item</option>
-                  <option value="scam">Suspected scam</option>
-                  <option value="harassment">Harassment</option>
-                </select>
-              </div>
-              <button className="btn btn-crimson" disabled={busy}>Send report</button>
             </form>
           )}
           {dialog === 'close' && (

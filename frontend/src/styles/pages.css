@@ -999,7 +999,8 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 }
 .wanted-header { align-items: baseline; }
 .wanted-post-header { align-items: flex-start; }
-.wanted-post-header > div { flex: 1 1 18rem; min-width: 0; }
+.wanted-post-header .more-menu { margin-left: auto; }
+.wanted-post-header > div:first-child { flex: 1 1 18rem; min-width: 0; }
 .wanted-header h1 { margin: 0; }
 .wanted-form { margin-top: var(--space-4); max-width: 35rem; }
 .wanted-loading { margin-top: var(--space-6); }
@@ -1042,7 +1043,22 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 .account-privacy > :not(summary) { margin-block: var(--space-3) var(--space-4); }
 .account-privacy h2 { margin: 0; font-size: var(--text-lead); }
 .account-privacy .form { max-width: 32rem; }
+.blocked-people .activity-row { flex-direction: row; align-items: center; }
+.blocked-people h3 { margin: 0; font-size: var(--text-body); }
+.preference-switch:has(:disabled) { cursor: default; }
 .account-privacy-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.admin-tabs { display: flex; flex-wrap: wrap; column-gap: var(--space-6); margin-block: var(--space-5); }
+.admin-tabs .chip { flex: none; padding-inline: 0; }
+.detail-tools > button + button { margin-left: var(--space-3); }
+.admin-search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-4); }
+.admin-search input[type="search"] { flex: 1 1 16rem; min-width: 0; }
+.admin-item { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.admin-item img { flex: none; object-fit: cover; border-radius: var(--space-2); }
+.admin-item strong, .admin-context p { overflow-wrap: anywhere; }
+.admin-context { margin-top: var(--space-4); }
+.admin-context p { white-space: pre-line; }
+.admin-context .activity-actions { justify-content: flex-start; }
+.admin-more { display: flex; margin: var(--space-5) auto 0; }
 .environment { padding: var(--space-3) var(--space-4); border: 2px solid var(--line-strong); border-radius: var(--r-input); font-weight: 600; }
 .environment.live { border-color: var(--crimson); background: var(--crimson); color: white; }
 .dashboard-listing span > span { display: inline; }

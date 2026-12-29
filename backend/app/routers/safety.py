@@ -29,6 +29,7 @@ from ..models import (
     utcnow,
 )
 from ..moderation import ensure_allowed_text
+from .admin import alert_admins, tell_owner
 from .listings import close_offers
 
 router = APIRouter(tags=["trust and activity"])
@@ -66,13 +67,14 @@ def _require_admin(user: User):
 @router.post("/reports", response_model=schemas.ReportOut, status_code=201)
 def create_report(
     data: schemas.ReportIn,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     enforce_rate_limit(f"report:{user.id}", 10, 3600, db=db)
-    models = {"listing": Listing, "user": User, "message": Message}
+    models = {"listing": Listing, "user": User, "message": Message, "wanted": WantedPost}
     target = db.get(models[data.target_type], data.target_id)
-    if not target:
+    if not target or (data.target_type == "wanted" and not target.active):
         raise HTTPException(404, "Reported item not found")
     if data.target_type == "message":
         conversation = db.get(Conversation, target.conversation_id)
@@ -80,6 +82,7 @@ def create_report(
             raise HTTPException(404, "Reported item not found")
     report = Report(reporter_id=user.id, **data.model_dump())
     db.add(report)
+    alert_admins(db, background_tasks, f"A student reported a {'wanted post' if data.target_type == 'wanted' else data.target_type}.")
     db.commit()
     db.refresh(report)
     return report
@@ -112,6 +115,10 @@ def report_context(report_id: int, db: Session = Depends(get_db), user: User = D
         listing = db.get(Listing, report.target_id)
         if listing:
             return {"account_id": listing.owner_id, "listing_id": listing.id, "content": f"{listing.title}\n{listing.description}"}
+    elif report.target_type == "wanted":
+        post = db.get(WantedPost, report.target_id)
+        if post:
+            return {"account_id": post.user_id, "wanted_id": post.id, "content": f"{post.title}\n{post.description}"}
     elif report.target_type == "user":
         account = db.get(User, report.target_id)
         if account:
@@ -153,6 +160,7 @@ def remove_listing(
         raise HTTPException(404, "Listing not found")
     if listing.deleted_at is None:
         listing.deleted_at = utcnow()
+        tell_owner(db, listing.owner_id, "listing", data.rule, listing.title)
     if listing.status == ListingStatus.available:
         listing.status = ListingStatus.archived
     # Unpublish photos from conversation previews as well as the public catalog.
@@ -238,6 +246,11 @@ def block_user(user_id: int, db: Session = Depends(get_db), user: User = Depends
         db.add(Block(blocker_id=user.id, blocked_id=user_id))
         db.commit()
     return {"blocked": True}
+
+
+@router.get("/users/me/blocked", response_model=list[schemas.BlockedUser])
+def blocked_users(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    return db.query(User).join(Block, Block.blocked_id == User.id).filter(Block.blocker_id == user.id).order_by(User.name).all()
 
 
 @router.delete("/users/{user_id}/block")

@@ -14,6 +14,7 @@ export default function AccountPrivacy() {
   const [devCode, setDevCode] = useState('')
   const [code, setCode] = useState('')
   const [confirmText, setConfirmText] = useState('')
+  const [blocked, setBlocked] = useState([])
 
   const perform = async action => {
     if (busy) return
@@ -31,6 +32,16 @@ export default function AccountPrivacy() {
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
     setNotice('Your data is ready in your downloads.')
+  })
+
+  const showBlocked = event => {
+    if (event.currentTarget.open) api('/users/me/blocked').then(setBlocked).catch(err => setError(err.message))
+  }
+
+  const unblock = person => perform(async () => {
+    await api(`/users/${person.id}/block`, { method: 'DELETE' })
+    setBlocked(current => current.filter(item => item.id !== person.id))
+    setNotice(`You unblocked ${person.name}.`)
   })
 
   const signOutEverywhere = () => perform(async () => {
@@ -70,7 +81,7 @@ export default function AccountPrivacy() {
     })
   }
 
-  return <details className="panel account-privacy">
+  return <details className="panel account-privacy" onToggle={showBlocked}>
     <summary><h2>Your data and account</h2><ChevronDownIcon size={20} /></summary>
     {error && <div className="error-msg" role="alert">{error}</div>}
     {notice && <div className="success-msg" role="status">{notice}</div>}
@@ -101,5 +112,12 @@ export default function AccountPrivacy() {
         <button className="btn btn-danger" disabled={busy}>{busy ? 'Deleting…' : 'Delete permanently'}</button>
       </div>
     </form>}
+    {!deleting && blocked.length > 0 && <section className="blocked-people">
+      <h3>People you blocked</h3>
+      {blocked.map(person => <div className="activity-row" key={person.id}>
+        <span>{person.name}</span>
+        <button className="btn btn-ghost" disabled={busy} aria-label={`Unblock ${person.name}`} onClick={() => unblock(person)}>Unblock</button>
+      </div>)}
+    </section>}
   </details>
 }

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, computed_field
 
@@ -27,7 +28,8 @@ class VerifyCodeIn(BaseModel):
 
 class ModerationIn(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
-    reason: str = Field(min_length=3, max_length=1000)
+    reason: str = Field(min_length=3, max_length=1000)  # Private. Only admins see it.
+    rule: Literal["prohibited", "scam", "misleading", "harassment", "copyright", "other"] = "other"
 
 
 class ModerationActionOut(ORM):
@@ -37,6 +39,53 @@ class ModerationActionOut(ORM):
     target_id: int
     reason: str
     created_at: datetime
+
+
+class AdminMember(ORM):
+    id: int
+    name: str
+    email: str
+    created_at: datetime
+    email_verified_at: datetime | None
+    suspended_at: datetime | None
+    is_admin: bool
+    listing_count: int
+    wanted_count: int
+
+
+class AdminMembers(BaseModel):
+    total: int
+    items: list[AdminMember]
+
+
+class AdminItem(BaseModel):
+    id: int
+    title: str
+    created_at: datetime
+    owner_id: int
+    owner_name: str
+    owner_email: str
+
+
+class AdminListing(AdminItem):
+    price: float
+    listing_type: ListingType
+    status: ListingStatus
+    images: list["ImageOut"]
+
+
+class AdminListings(BaseModel):
+    total: int
+    items: list[AdminListing]
+
+
+class AdminWanted(AdminItem):
+    description: str
+
+
+class AdminWantedPosts(BaseModel):
+    total: int
+    items: list[AdminWanted]
 
 
 class TokenOut(BaseModel):
@@ -93,6 +142,11 @@ class UserPublic(ORM):
     verified_wsu: bool = False
     completed_sales: int = 0
     response_time_label: str = "New seller"
+
+
+class BlockedUser(ORM):
+    id: int
+    name: str
 
 
 class UserUpdate(BaseModel):
@@ -270,7 +324,7 @@ class StartConversationIn(BaseModel):
 
 
 class ReportIn(BaseModel):
-    target_type: str = Field(pattern="^(listing|user|message)$")
+    target_type: str = Field(pattern="^(listing|user|message|wanted)$")
     target_id: int = Field(gt=0)
     reason: str = Field(min_length=2, max_length=80)
     details: str = Field("", max_length=2000)
