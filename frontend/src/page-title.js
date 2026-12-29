@@ -3,7 +3,7 @@ import { CATEGORIES } from './components/shared'
 const SITE = 'ZZU Thrift'
 const TITLES = {
   legal: 'Terms and privacy', wanted: 'Wanted board', sell: 'List an item', login: 'Log in', register: 'Join',
-  saved: 'Saved listings', activity: 'Activity', dashboard: 'Your dashboard', admin: 'Operations',
+  saved: 'Saved listings', activity: 'Activity', dashboard: 'Your dashboard', admin: 'Operations', settings: 'Settings',
 }
 
 function pageName(pathname, query) {

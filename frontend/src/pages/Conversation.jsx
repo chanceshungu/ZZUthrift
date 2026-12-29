@@ -186,11 +186,11 @@ function Thread({ id }) {
   return (
     <div className="container page conversation-page">
       <div className="conversation-pinned">
-        <Link to={`/listing/${convo.listing.id}`} className="convo-row">
+        <div className="convo-row">
           <span className="convo-thumb">{cover && <ListingImage image={cover} width={54} height={54} sizes="54px" />}</span>
-          <span><strong>{convo.listing.title}</strong><div className="hint">with {other.name} · <Price listing={convo.listing} className="" /></div></span>
+          <div><Link className="convo-listing" to={`/listing/${convo.listing.id}`}><strong>{convo.listing.title}</strong></Link><div className="hint">with {other.name === 'Deleted account' ? other.name : <Link className="convo-person" to={`/profile/${other.id}`}>{other.name}</Link>} · <Price listing={convo.listing} className="" /></div></div>
           {other.verified_wsu && <span className="verified-badge" title="WSU mailbox access verified; identity and enrollment are self-reported."><CheckIcon size={16} /> Verified WSU email</span>}
-        </Link>
+        </div>
         {user.id === convo.seller.id && convo.listing.status === 'available' && <button className="btn btn-ghost convo-sold" onClick={markSold}>Mark sold to {convo.buyer.name.split(' ')[0]}</button>}
       </div>
       {error && <div className={error.startsWith('Report received') ? 'success-msg' : 'error-msg'} role="status">{error}</div>}

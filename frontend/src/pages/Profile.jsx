@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { EmptyState, ListingCard, MoreMenu, StarRow, Stars } from '../components/shared'
-import AccountPrivacy from '../components/AccountPrivacy'
 import ModerateDialog from '../components/ModerateDialog'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
@@ -190,7 +189,7 @@ export default function Profile() {
   const blockUser = async () => {
     if (!confirm(`Block ${profile.name}?`)) return
     await api(`/users/${id}/block`, { method: 'POST' })
-    setTrustNotice('User blocked. Their listings and messages are now hidden. To undo this, open “Your data and account” on your profile.')
+    setTrustNotice('User blocked. Their listings and messages are now hidden. To undo this, open Settings.')
   }
 
   const moderate = kind => setTarget({ kind, id: profile.id, name: profile.name })
@@ -304,6 +303,7 @@ export default function Profile() {
             <div className="profile-actions-row">
               {profile.rating_count > 0 && <Stars avg={profile.rating_avg} count={profile.rating_count} />}
               {isMe && <button className="btn btn-ghost" onClick={startEditing}>Edit profile</button>}
+              {isMe && <Link className="btn btn-ghost" to="/settings">Settings</Link>}
               {user && !isMe && <MoreMenu items={[['Report user', reportUser], ['Block user', blockUser],
                 ...(user.is_admin ? [
                   ...(profile.avatar_url ? [['Remove photo as admin', () => moderate('photo')]] : []),
@@ -344,7 +344,6 @@ export default function Profile() {
         ))}
         {user && !isMe && <RateForm userId={Number(id)} listings={reviewableListings} onRated={load} />}
       </div>}
-      {isMe && !editing && <AccountPrivacy />}
       {target && <ModerateDialog target={target} onClose={() => setTarget(null)} onDone={() => {
         setTarget(null)
         if (target.kind === 'suspend') navigate('/admin?tab=members')

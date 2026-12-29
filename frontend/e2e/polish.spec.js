@@ -160,14 +160,45 @@ test.describe('in Pullman', () => {
   })
 })
 
-test('the download message leaves room above the account buttons', async ({ page }) => {
+test('the download message is on screen even from the end of a phone page', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
   await mock(page, signedIn)
-  await page.goto('/profile')
-  await page.getByText('Your data and account').click()
-  const button = page.getByRole('button', { name: 'Download my data' })
-  await button.click()
-  const message = await page.getByText('Your data is ready in your downloads.').elementHandle()
-  // Both are measured in the same frame, since the page may still be sliding in.
-  const gap = await button.evaluate((node, above) => node.getBoundingClientRect().top - above.getBoundingClientRect().bottom, message)
-  expect(gap).toBeGreaterThanOrEqual(12)
+  await page.goto('/settings')
+  await page.getByRole('button', { name: /^Download my data/ }).click()
+  await expect(page.getByText('Your data is ready in your downloads.')).toBeInViewport({ ratio: 1 })
 })
+
+for (const [width, height] of [[320, 568], [390, 664], [1280, 800]]) {
+  test(`the major box is clear to read and its list opens in view at ${width} by ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    // The test tool glides the page to reach the box, and that glide would carry on after the click.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await mock(page, { ...signedIn, '/users/7': { ...owner, major: 'Computer Science' } })
+    await page.goto('/profile')
+    await page.getByRole('button', { name: 'Edit profile' }).click()
+    const major = page.getByRole('combobox', { name: 'Major', exact: true })
+    await expect(major).toBeVisible()
+    // Nothing sits on the words, which start where the other boxes' words start and stop before the arrow.
+    const [left, right] = await major.evaluate(node => [getComputedStyle(node).paddingLeft, parseFloat(getComputedStyle(node).paddingRight)])
+    expect(left).toBe(await page.getByLabel('Display name').evaluate(node => getComputedStyle(node).paddingLeft))
+    expect(right).toBeGreaterThanOrEqual(48)
+    await expect(page.locator('.major-picker > svg')).toHaveCount(0)
+    await major.click()
+    const list = page.locator('.major-picker-menu')
+    await expect(list.getByRole('option', { name: 'Computer Science', exact: true })).toBeVisible()
+    await expect.poll(() => list.evaluate(node => {
+      const box = node.getBoundingClientRect()
+      return [box.top + 2, box.bottom - 2].every(y => node.contains(document.elementFromPoint(box.left + 20, y)))
+    })).toBe(true)
+    // The page may move under a still mouse, which must not change the choice.
+    await page.waitForTimeout(300)
+    await expect(list.locator('.highlighted')).toHaveText('Computer Science')
+    const next = await list.getByRole('option', { name: 'Accounting', exact: true }).boundingBox()
+    await page.mouse.move(next.x + 30, next.y + 20, { steps: 3 })
+    await page.mouse.move(next.x + 40, next.y + 22)
+    await expect(list.locator('.highlighted')).toHaveText('Accounting')
+    await list.getByRole('option', { name: 'Accounting', exact: true }).click()
+    await expect(major).toHaveValue('Accounting')
+    await expect(list).toHaveCount(0)
+  })
+}

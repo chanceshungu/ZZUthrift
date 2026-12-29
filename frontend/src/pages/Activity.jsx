@@ -5,22 +5,14 @@ import { api } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 
-const BROWSER_ALERTS = {
-  granted: 'Show alerts when ZZU Thrift is in the background',
-  default: 'Show alerts when ZZU Thrift is in the background. Your browser will ask you first.',
-  denied: 'Blocked in your browser. Allow notifications for this site in your browser settings to use them.',
-  unsupported: 'This browser doesn’t support alerts.',
-}
-
 export default function Activity() {
-  const { user, setUser } = useAuth()
+  const { user } = useAuth()
   const [notifications, setNotifications] = useState(null)
   const [searches, setSearches] = useState([])
   const [offers, setOffers] = useState([])
   const [error, setError] = useState('')
   const [counter, setCounter] = useState(null)
   const [offerBusy, setOfferBusy] = useState(null)
-  const [browserAlerts, setBrowserAlerts] = useState(() => window.Notification?.permission || 'unsupported')
 
   const load = () => {
     setError('')
@@ -52,23 +44,6 @@ export default function Activity() {
     await api('/notifications/read-all', { method: 'POST' })
     setNotifications(current => current.map(item => ({ ...item, read: true })))
   }
-  const setPreference = async (key, value) => {
-    // The switch moves at once, and goes back if it could not be saved.
-    const show = on => setUser(current => current && { ...current, [key]: on })
-    show(value)
-    try {
-      if (key === 'notify_browser' && value && window.Notification?.permission === 'default') {
-        const permission = await window.Notification.requestPermission()
-        setBrowserAlerts(permission)
-        if (permission !== 'granted') value = false
-      }
-      const updated = await api('/users/me', { method: 'PATCH', body: { [key]: value } })
-      show(updated[key])
-    } catch (err) {
-      show(user[key])
-      setError(err.message)
-    }
-  }
   const startCounter = item => {
     const current = Number(item.amount || 0)
     const suggested = user.id === item.seller_id ? current + 5 : Math.max(1, current - 5)
@@ -88,7 +63,7 @@ export default function Activity() {
   if (!notifications) return <div className="container page"><div className="empty">Loading activity…</div></div>
   return (
     <div className="container page activity-page">
-      <h1 className="page-title">Activity</h1>
+      <div className="section-label-row"><h1 className="page-title">Activity</h1><Link to="/settings">Notification settings</Link></div>
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
       <div className="section-label-row"><h2 className="section-label">Alerts</h2>{notifications.some(item => !item.read) && <button className="link-button" onClick={markAllRead}>Mark all read</button>}</div>
@@ -135,11 +110,6 @@ export default function Activity() {
           </div>
         ))}
       </div>
-
-      <section><h2 className="section-label">Notification settings</h2><div className="panel activity-list">
-        {[['notify_messages', 'Messages', 'New replies in your conversations'], ['notify_offers', 'Offers', 'New offers and counteroffers'], ['notify_reviews', 'Reviews', 'New feedback after a handoff'], ['notify_saved_searches', 'Saved searches', 'Fresh listings that match your searches'], ['notify_browser', 'Browser alerts', BROWSER_ALERTS[browserAlerts]]].map(([key, title, description]) => <label className="preference-switch" key={key}><span><strong>{title}</strong><small>{description}</small></span><input type="checkbox" role="switch" checked={user[key] !== false && (key !== 'notify_browser' || browserAlerts === 'granted')}
-          disabled={key === 'notify_browser' && ['denied', 'unsupported'].includes(browserAlerts)} onChange={event => setPreference(key, event.target.checked)} /></label>)}
-      </div><p className="hint">Important account and safety notices always stay on.</p></section>
     </div>
   )
 }

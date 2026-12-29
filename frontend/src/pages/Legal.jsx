@@ -73,9 +73,9 @@ export default function Legal() {
 
       <h3>Your choices</h3>
       <ul>
-        <li><strong>Get a copy.</strong> Choose <strong>Download my data</strong> on <Link to="/profile">your profile</Link>.</li>
+        <li><strong>Get a copy.</strong> Choose <strong>Download my data</strong> in <Link to="/settings">Settings</Link>.</li>
         <li><strong>Correct it.</strong> Edit your profile and listings at any time. Email support about anything you can't change yourself.</li>
-        <li><strong>Delete your account.</strong> Choose <strong>Delete my account</strong> on your profile. We remove your email, profile, listings, photos, wanted posts, saved items and usage records. Messages you sent, offers, and ratings you gave or received stay as part of other people's records under the name “Deleted account”. We also keep moderation records and the terms you accepted. Messages and reports are still deleted after the periods above. If a safety report is open, an operator reviews the request first.</li>
+        <li><strong>Delete your account.</strong> Choose <strong>Delete my account</strong> in Settings. We remove your email, profile, listings, photos, wanted posts, saved items and usage records. Messages you sent, offers, and ratings you gave or received stay as part of other people's records under the name “Deleted account”. We also keep moderation records and the terms you accepted. Messages and reports are still deleted after the periods above. If a safety report is open, an operator reviews the request first.</li>
         <li><strong>Can't sign in?</strong> Email support from your account address. We aim to respond within 30 days and may ask you to prove you control the account. Never send us a sign-in code.</li>
       </ul>
       <p>ZZU Thrift is only for people aged 18 or older. If you believe someone younger has an account, tell us and we will review and remove it.</p>

@@ -44,7 +44,7 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
-TERMS_VERSION = "2026-12-28"
+TERMS_VERSION = "2026-12-29"
 
 
 def eligible(user: User | None) -> bool:
@@ -190,7 +190,7 @@ def send_deletion_email(to_email: str, code: str) -> None:
         "Confirm your ZZU Thrift account deletion",
         f"Your account deletion code is {code}\nIt expires in {CODE_TTL_MINUTES} minutes.\n"
         "Entering it permanently deletes your account. If you didn't ask for this, "
-        "do not share the code. Sign in and choose Sign out everywhere on your profile.",
+        "do not share the code. Sign in and choose Sign out everywhere in Settings.",
     )
 
 

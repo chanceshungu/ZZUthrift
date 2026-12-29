@@ -130,11 +130,11 @@ test('a student reports a wanted post and unblocks someone', async ({ page }) =>
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(sent).toEqual([['/reports', { target_type: 'wanted', target_id: 5, reason: 'scam', details: '' }]])
 
-  await page.goto('/profile/7')
-  await page.getByText('Your data and account').click()
-  const name = await page.locator('.blocked-people .activity-row span').boundingBox()
-  const unblock = await page.getByRole('button', { name: 'Unblock Kai Park' }).boundingBox()
-  expect(unblock.y).toBeLessThan(name.y + name.height)
+  await page.goto('/settings')
+  // Both are measured in the same frame, since the page may still be sliding in.
+  const gap = await page.getByRole('button', { name: 'Unblock Kai Park' }).evaluate(button =>
+    button.getBoundingClientRect().top - button.closest('li').querySelector('strong').getBoundingClientRect().bottom)
+  expect(gap).toBeLessThan(0)
   await page.getByRole('button', { name: 'Unblock Kai Park' }).click()
   await expect(page.getByText('You unblocked Kai Park.')).toBeVisible()
   await expect(page.getByText('People you blocked')).toHaveCount(0)

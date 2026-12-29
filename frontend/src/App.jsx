@@ -9,7 +9,7 @@ import ListingImage from './components/ListingImage'
 import { pageTitle } from './page-title'
 import {
   ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MessageIcon,
-  PlusCircleIcon, SearchIcon, TagIcon, ThemeIcon, UserIcon, XIcon,
+  PlusCircleIcon, SearchIcon, SlidersIcon, TagIcon, ThemeIcon, UserIcon, XIcon,
 } from './icons'
 
 const Home = lazy(() => import('./pages/Home'))
@@ -19,6 +19,7 @@ const EditListing = lazy(() => import('./pages/EditListing'))
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
 const Profile = lazy(() => import('./pages/Profile'))
+const Settings = lazy(() => import('./pages/Settings'))
 const Saved = lazy(() => import('./pages/Saved'))
 const Inbox = lazy(() => import('./pages/Inbox'))
 const Conversation = lazy(() => import('./pages/Conversation'))
@@ -97,6 +98,7 @@ function AccountMenu({ unread, onDismiss }) {
           <Link to="/inbox">Inbox {unread > 0 && <span>({unread} unread)</span>}</Link>
           <Link to="/wanted">Wanted board</Link>
           <Link to="/activity">Activity &amp; offers</Link>
+          <Link to="/settings">Settings</Link>
           {user.is_admin && <Link to="/admin">Operations</Link>}
         </nav>
         <Link to="/legal">Terms &amp; Privacy</Link>
@@ -275,6 +277,7 @@ function SideNav() {
     ['/saved', 'Saved', BookmarkIcon],
     ...(user ? [['/dashboard', 'Dashboard', ChartIcon], ['/activity', 'Activity', BellIcon]] : []),
     ['/#how-it-works', 'How it works', HelpIcon],
+    ...(user ? [['/settings', 'Settings', SlidersIcon]] : []),
   ]
 
   return (
@@ -496,6 +499,7 @@ function AppRoutes() {
       <Route path="/inbox" element={<RequireAuth><Inbox /></RequireAuth>} />
       <Route path="/inbox/:id" element={<RequireAuth><Conversation /></RequireAuth>} />
       <Route path="/activity" element={<RequireAuth><Activity /></RequireAuth>} />
+      <Route path="/settings" element={<RequireAuth><Settings /></RequireAuth>} />
       <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
       <Route path="/admin" element={<RequireAuth><Admin /></RequireAuth>} />
       <Route path="*" element={<div className="container page"><EmptyState title="This page does not exist" description="The listing may have moved or the address may be incorrect." actionLabel="Back to the marketplace" actionTo="/" /></div>} />

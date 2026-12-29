@@ -484,7 +484,7 @@ main:has(> .hero) { background: var(--band); }
 }
 .profile-about p { margin: var(--space-2) 0; overflow-wrap: anywhere; }
 .profile-member-since, .profile-editor-head p, .avatar-editor > .hint, .field-label-row > span,
-.profile-trust-grid span, .review-summary span, .completion-copy p, .preference-switch small {
+.profile-trust-grid span, .review-summary span, .completion-copy p {
   margin: 0; color: var(--gray); font-size: var(--text-small);
 }
 .profile-trust-grid, .review-summary { display: flex; flex-wrap: wrap; align-self: start; gap: var(--space-4) var(--space-10); }
@@ -510,27 +510,23 @@ main:has(> .hero) { background: var(--band); }
   display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3);
 }
 .major-picker { position: relative; }
-.major-picker > input { padding-inline: var(--space-10) var(--space-12); }
-.major-picker-search {
-  position: absolute; left: var(--space-4); top: 50%; transform: translateY(-50%);
-  color: var(--gray); pointer-events: none;
-}
-.major-picker-toggle { position: absolute; right: 0; top: 0; background: transparent; }
+.field .major-picker > input { padding-right: var(--space-12); }
+.major-picker-toggle { position: absolute; inset: 0 0 0 auto; height: auto; background: transparent; }
 .major-picker-toggle svg { transition: transform var(--t-fast) var(--ease); }
 .major-picker.open .major-picker-toggle svg { transform: rotate(180deg); }
 .major-picker-menu {
   position: absolute; inset: calc(100% + var(--space-1)) 0 auto; z-index: var(--z-dropdown);
-  max-height: min(16rem, 40vh); overflow-y: auto;
-  border: 1px solid var(--line); border-radius: var(--r-input);
+  max-height: min(40dvh, 20rem); overflow-y: auto; overscroll-behavior: contain;
+  padding: var(--space-1); border: 1px solid var(--line); border-radius: var(--r-input);
   background: var(--surface); box-shadow: var(--shadow-raised);
 }
 .major-picker-menu-head, .major-picker-menu button {
   display: flex; align-items: center; justify-content: space-between; text-align: left;
-  gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-4);
+  gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-3);
 }
 .major-picker-menu-head, .major-picker-empty { color: var(--gray); font-size: var(--text-small); }
-.major-picker-empty { padding: var(--space-4); }
-.major-picker-menu button { border: 0; background: transparent; min-height: var(--space-12); }
+.major-picker-empty { padding: var(--space-3); }
+.major-picker-menu button { border: 0; border-radius: var(--space-2); background: transparent; min-height: var(--space-11); }
 .major-picker-menu .highlighted { background: var(--surface-2); color: var(--accent-text); }
 .profile-completion.panel { display: grid; gap: var(--space-3); padding-block: var(--space-5); margin-top: var(--space-5); }
 .profile-completion .btn { justify-self: start; }
@@ -539,12 +535,6 @@ main:has(> .hero) { background: var(--band); }
 .completion-progress { height: var(--space-2); }
 .review-breakdown { margin-top: var(--space-2); }
 .review-summary { margin-bottom: var(--space-3); }
-.preference-switch {
-  display: flex; justify-content: space-between; align-items: center; gap: var(--space-4);
-  padding-block: var(--space-4);
-}
-.preference-switch + .preference-switch { border-top: .5px solid var(--line); }
-.preference-switch small { display: block; }
 /* A sliding switch. The knob stretches a little while it is pressed. */
 .preference-switch { cursor: pointer; }
 .preference-switch input {
@@ -740,7 +730,12 @@ main:has(> .hero) { background: var(--band); }
   backdrop-filter: var(--material-filter, none);
   box-shadow: var(--shadow);
 }
-.conversation-pinned .convo-row { flex: 1; padding: var(--space-2); }
+.conversation-pinned .convo-row { position: relative; flex: 1; padding: var(--space-2); }
+/* The row opens the item, except the name, which opens that person's profile. */
+.convo-listing { color: inherit; }
+.convo-listing::after { content: ""; position: absolute; inset: 0; }
+.convo-person { position: relative; z-index: 1; }
+.convo-person::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-4)); }
 .conversation-pinned .verified-badge { margin-left: auto; }
 .convo-sold { align-self: center; flex-shrink: 0; padding: var(--space-2) 12px; font-size: var(--text-caption); }
 .offer-stack { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }
@@ -848,7 +843,6 @@ main:has(> .hero) { background: var(--band); }
 .container.activity-page { max-width: 56rem; }
 .activity-list { padding: 0 var(--space-5); }
 .activity-list > .hint { margin: var(--space-4) 0; }
-.activity-page section > .hint { margin: var(--space-3) var(--space-5) 0; }
 .activity-row {
   display: flex;
   align-items: center;
@@ -1038,19 +1032,41 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
   .marketplace > .applied-filters > span { display: none; }
 }
 
-.account-privacy { margin-top: var(--space-5); }
-.account-privacy.panel { padding-block: var(--space-4); }
-.account-privacy summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--space-11); cursor: pointer; list-style: none; }
-.account-privacy summary::-webkit-details-marker { display: none; }
-.account-privacy summary svg { transition: rotate var(--t-med) var(--ease); }
-.account-privacy[open] summary svg { rotate: 180deg; }
-.account-privacy > :not(summary) { margin-block: var(--space-3) var(--space-4); }
-.account-privacy h2 { margin: 0; font-size: var(--text-lead); }
-.account-privacy .form { max-width: 32rem; }
-.blocked-people .activity-row { flex-direction: row; align-items: center; }
-.blocked-people h3 { margin: 0; font-size: var(--text-body); }
+/* Settings sits beside Edit profile. */
+.profile-actions-row > .btn:last-child { margin-right: auto; }
+/* Settings: you on the left, short groups of full-width rows on the right. Space separates them, not boxes. */
+.container.settings-page { display: grid; gap: var(--space-8); max-width: 66rem; }
+.settings-page strong { display: block; font-weight: 500; }
+.settings-page small { display: block; color: var(--gray); font-size: var(--text-small); }
+.setting-person { display: flex; align-items: center; gap: var(--space-4); }
+.setting-person .avatar { flex: none; width: 56px; font-size: var(--text-title); }
+.setting-person > div { min-width: 0; overflow-wrap: anywhere; }
+.setting-person a { font-size: var(--text-small); }
+.setting-groups { display: grid; gap: var(--space-10); }
+.setting-groups h2 { margin: 0 0 var(--space-2); font-size: var(--text-title); }
+.setting-groups ul { margin: 0; padding: 0; list-style: none; }
+.setting-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-5);
+  width: calc(100% + 2 * var(--space-4)); min-height: 60px; margin-inline: calc(-1 * var(--space-4)); padding: var(--space-2) var(--space-4);
+  border: 0; border-radius: var(--r-input); background: none; color: var(--ink); font: inherit; text-align: left;
+  transition: background-color var(--t-fast) var(--ease);
+}
+button.setting-row { cursor: pointer; }
+.setting-row svg { flex: none; color: var(--gray); transition: translate var(--t-fast) var(--ease); }
+.setting-row.danger strong { color: var(--accent-text); }
+.setting-row:has(input:disabled) strong { color: var(--gray); }
+.settings-page form p { margin: 0; }
+.setting-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.setting-actions .btn:not(.btn-crimson) { background: var(--surface-2); color: var(--ink); }
+@media (hover: hover) {
+  .setting-row:is(button, label):not(:disabled, :has(:disabled)):hover { background: var(--crimson-tint); }
+  button.setting-row:hover svg { translate: 4px 0; }
+}
+@media (min-width: 961px) {
+  .container.settings-page { grid-template-columns: 17rem minmax(0, 1fr); gap: var(--space-12) 5rem; align-items: start; }
+  .settings-page > header { position: sticky; top: calc(var(--nav-offset) + var(--space-8)); }
+}
 .preference-switch:has(:disabled) { cursor: default; }
-.account-privacy-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .admin-tabs { display: flex; flex-wrap: wrap; column-gap: var(--space-6); margin-block: var(--space-5); }
 .admin-tabs .chip { flex: none; padding-inline: 0; }
 .detail-tools > button + button { margin-left: var(--space-3); }

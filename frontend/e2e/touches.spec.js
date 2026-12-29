@@ -32,7 +32,7 @@ test('a notification switch slides at once and goes back if saving fails', async
     await new Promise(done => { finish = done })
     return { status: 503, json: { detail: 'Try later' } }
   })
-  await page.goto('/activity')
+  await page.goto('/settings')
   const offers = page.getByRole('switch', { name: /^Offers/ })
   await expect(page.getByRole('switch', { name: /^Messages/ })).toBeChecked()
   await expect(offers).not.toBeChecked()

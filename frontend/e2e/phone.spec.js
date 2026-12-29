@@ -90,3 +90,34 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]]) 
     }
   })
 }
+
+for (const width of [320, 390, 1280]) {
+  test(`the name in a chat opens that person's profile, and the rest opens the item, at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await mock(page)
+    await page.goto('/inbox/3')
+    const pinned = page.locator('.conversation-pinned')
+    const name = pinned.getByRole('link', { name: seller.name })
+    await expect(name).toHaveAttribute('href', `/profile/${seller.id}`)
+    await expect(pinned.locator('a a')).toHaveCount(0)
+    // A finger that lands just off the name still opens the profile.
+    const box = await name.boundingBox()
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href'), [box.x + 10, box.y + box.height + 8])
+    expect(hit).toBe(`/profile/${seller.id}`)
+    await name.click()
+    await expect(page).toHaveURL(`/profile/${seller.id}`)
+    await page.goBack()
+    const photoBox = await pinned.locator('.convo-thumb').boundingBox()
+    await page.mouse.click(photoBox.x + 20, photoBox.y + 20)
+    await expect(page).toHaveURL(`/listing/${listing.id}`)
+  })
+}
+
+test('a deleted account in a chat is not a link', async ({ page }) => {
+  await mock(page)
+  await page.route('http://localhost:8000/conversations/3', route =>
+    route.fulfill({ json: { id: 3, buyer, seller: { ...seller, name: 'Deleted account' }, listing } }))
+  await page.goto('/inbox/3')
+  await expect(page.locator('.conversation-pinned')).toContainText('with Deleted account')
+  await expect(page.locator('.conversation-pinned').getByRole('link', { name: 'Deleted account' })).toHaveCount(0)
+})

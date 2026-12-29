@@ -4,12 +4,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import { ThemeProvider } from '../theme'
 import Home from './Home'
 import ListingDetail from './ListingDetail'
 import CreateListing from './CreateListing'
 import Inbox from './Inbox'
 import Login from './Login'
 import Profile from './Profile'
+import Settings from './Settings'
 import Activity from './Activity'
 import Admin from './Admin'
 import Dashboard from './Dashboard'
@@ -39,6 +41,7 @@ function renderPage(url, user = null) {
           <Route path="/" element={<Home />} />
           <Route path="/listing/:id" element={<ListingDetail />} />
           <Route path="/profile/:id" element={<Profile />} />
+          <Route path="/settings" element={<ThemeProvider><Settings /></ThemeProvider>} />
           <Route path="/sell" element={<CreateListing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/inbox" element={<Inbox />} />
@@ -161,9 +164,8 @@ describe('Marketplace page accessibility', () => {
   })
 
   it('requires a code and typed confirmation before deleting an account', async () => {
-    const check = renderPage('/profile/8', seller)
-    fireEvent.click(await screen.findByText('Your data and account'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete my account' }))
+    const check = renderPage('/settings', seller)
+    fireEvent.click(await screen.findByRole('button', { name: /^Delete my account/ }))
     const code = await screen.findByLabelText('Code from the email')
     expect(code).toHaveFocus()
     await check()
@@ -177,18 +179,10 @@ describe('Marketplace page accessibility', () => {
     expect(api).toHaveBeenCalledWith('/users/me/delete', { method: 'POST', body: { code: '123456', confirm: 'DELETE' } })
   })
 
-  it('puts alerts before notification settings and explains blocked browser alerts', async () => {
+  it('explains blocked browser alerts beside the other notification settings', async () => {
     vi.stubGlobal('Notification', { permission: 'denied' })
-    const original = api.getMockImplementation()
-    api.mockImplementation(async path => {
-      if (path === '/notifications') return [{ id: 1, kind: 'new_message', title: 'New message from Jo', body: 'Is it available?', url: '/inbox/3', read: false, created_at: '2026-12-20T10:00:00' }]
-      if (path === '/saved-searches') return []
-      return original(path)
-    })
-    const check = renderPage('/activity', seller)
-    await screen.findByText('New message from Jo')
-    const headings = screen.getAllByRole('heading', { level: 2 }).map(node => node.textContent)
-    expect(headings.indexOf('Alerts')).toBeLessThan(headings.indexOf('Notification settings'))
+    const check = renderPage('/settings', seller)
+    await screen.findByRole('heading', { name: 'Notifications' })
     expect(screen.getByText(/blocked in your browser/i)).toBeVisible()
     const alerts = screen.getByRole('switch', { name: /Browser alerts/ })
     expect(alerts).not.toBeChecked()
