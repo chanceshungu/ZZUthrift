@@ -52,8 +52,9 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     // The first row is nearly under the header, the second is in the middle.
     await photos.first().evaluate(node => scrollTo({ top: node.getBoundingClientRect().bottom + scrollY - 110, behavior: 'instant' }))
     const opacity = index => photos.nth(index).evaluate(node => Number(getComputedStyle(node).opacity))
+    // Until the next frame is drawn, every item still looks the way it did before the jump.
+    await expect.poll(() => opacity(4)).toBe(1)
     if (reducedMotion === 'reduce') expect(await opacity(0)).toBe(1)
     else await expect.poll(() => opacity(0)).toBeLessThan(.6)
-    expect(await opacity(4)).toBe(1)
   })
 }
