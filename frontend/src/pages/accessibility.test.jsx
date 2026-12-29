@@ -64,7 +64,7 @@ beforeEach(() => {
     if (path === '/users/8') return seller
     if (path === '/users/8/ratings') return []
     if (path === '/listings/mine' || path === '/offers' || path.startsWith('/admin/')) {
-      if (path === '/admin/status') return { environment: 'production', open_reports: 0, last_cleanup: null, cleanup_overdue: true }
+      if (path === '/admin/status') return { environment: 'production', open_reports: 0, last_cleanup: null, cleanup_overdue: true, last_backup: null, backup_overdue: true }
       if (path.startsWith('/admin/members')) return { total: 1, items: [{ ...buyer, created_at: '2026-01-12T15:30:00', email_verified_at: null, suspended_at: null, is_admin: false, listing_count: 1, wanted_count: 0 }] }
       return []
     }
@@ -219,7 +219,9 @@ describe('Marketplace page accessibility', () => {
   it('warns operators that they are on the live system', async () => {
     const check = renderPage('/admin', seller)
     expect(await screen.findByText(/LIVE PRODUCTION/)).toBeVisible()
-    expect(screen.getByRole('alert')).toHaveTextContent('cleanup has not succeeded')
+    const [cleanupWarning, backupWarning] = screen.getAllByRole('alert')
+    expect(cleanupWarning).toHaveTextContent('cleanup has not succeeded')
+    expect(backupWarning).toHaveTextContent('backup has not succeeded')
     await check()
   })
 

@@ -48,6 +48,18 @@ jobs:
           uv export --locked --all-extras --no-emit-project --format requirements.txt --quiet -o "$RUNNER_TEMP/zzu-audit.txt"
           uv tool run --from pip-audit==2.10.1 pip-audit --require-hashes --disable-pip --strict -r "$RUNNER_TEMP/zzu-audit.txt"
 
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the image Render runs
+        run: docker build --tag zzu-thrift .
+      - name: Check that it can make backups
+        run: docker run --rm zzu-thrift sh -c "pg_dump --version && python -c 'import app.backup'"
+
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15

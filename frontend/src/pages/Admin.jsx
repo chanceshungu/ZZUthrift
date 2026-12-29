@@ -203,6 +203,9 @@ export default function Admin() {
     {status.cleanup_overdue && <p className="error-msg" role="alert">
       Daily cleanup has not succeeded in the last 36 hours, so expired data is not being deleted. {status.last_cleanup ? `Last success: ${serverDate(status.last_cleanup).toLocaleString()}.` : 'It has never succeeded here.'}
     </p>}
+    {status.backup_overdue && <p className="error-msg" role="alert">
+      The daily backup has not succeeded in the last 36 hours, so new data could be lost. {status.last_backup ? `Last success: ${serverDate(status.last_backup).toLocaleString()}.` : 'It has never succeeded here.'}
+    </p>}
     <div className="type-filters admin-tabs" role="group" aria-label="Operations sections">
       {TABS.map(([key, label]) => <button key={key} type="button" className={'chip' + (tab === key ? ' on' : '')} aria-pressed={tab === key}
         onClick={() => setParams(key === 'reports' ? {} : { tab: key }, { replace: true })}>

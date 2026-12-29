@@ -1,3 +1,5 @@
+import os
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
@@ -6,6 +8,9 @@ from ..database import get_db
 from ..models import AuthSession, ConsentRecord, User, utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# A whole classroom can share one address on campus Wi-Fi. Each email has its own, much lower limit.
+CODES_PER_NETWORK = int(os.getenv("CODES_PER_NETWORK", "150"))
 
 
 @router.post("/request-code")
@@ -17,7 +22,7 @@ def request_code(
 ):
     email = data.email.strip().lower()
     client_ip = auth.client_ip(request)
-    auth.enforce_rate_limit(f"otp-ip:{client_ip}", 10, 600, db=db)
+    auth.enforce_rate_limit(f"otp-ip:{client_ip}", CODES_PER_NETWORK, 600, db=db)
     auth.enforce_rate_limit(f"otp-email:{email}", 4, 600, db=db)
     if not auth.is_wsu_email(email):
         raise HTTPException(403, "ZZU Thrift is Cougs-only. Use your @wsu.edu email.")
@@ -56,7 +61,7 @@ def verify(
 ):
     email = data.email.strip().lower()
     client_ip = auth.client_ip(request)
-    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 20, 600, db=db)
+    auth.enforce_rate_limit(f"verify-ip:{client_ip}", 2 * CODES_PER_NETWORK, 600, db=db)
     auth.enforce_rate_limit(f"verify-email:{email}", 8, 600, db=db)
     user = db.query(User).filter(User.email == email).first()
     if not user or not auth.check_login_code(user, data.code.strip()):

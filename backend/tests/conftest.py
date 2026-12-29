@@ -20,6 +20,7 @@ for name in ("SMTP_HOST", "CLIENT_IP_HEADER", "AUTO_CLEANUP"):
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app import mail  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -30,6 +31,12 @@ def clean_database():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def send_mail_at_once(monkeypatch):
+    """Skip the background thread, so tests see the result."""
+    monkeypatch.setattr(mail._outbox, "submit", lambda send, *message: send(*message))
 
 
 @pytest.fixture

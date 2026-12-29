@@ -1,10 +1,23 @@
-# One free instance serves the Vite build, FastAPI and WebSockets.
-# No managed database, disk or other billable resources in this blueprint.
+# The live site on Render: one web server, one PostgreSQL database and a daily backup job.
+# Applying this file starts paid services. docs/hosting.md lists the prices and the steps.
+databases:
+  - name: zzu-thrift-db
+    plan: 0.1c-256mb
+    region: oregon
+    # Matches the pg_dump version in the Dockerfile and the version CI tests.
+    postgresMajorVersion: "17"
+    diskSizeGB: 1
+    storageAutoscalingEnabled: true
+    # Only the services below can reach the database, never the internet.
+    ipAllowList: []
+
 services:
+  # Serves the website, API and WebSockets. Keep it at one instance.
   - type: web
     name: zzu-thrift
     runtime: docker
-    plan: free
+    plan: 0.5c-512mb
+    region: oregon
     dockerfilePath: ./Dockerfile
     autoDeployTrigger: "off"
     healthCheckPath: /api/ready
@@ -25,7 +38,9 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: zzu-thrift-db
+          property: connectionString
       - key: EMAIL_PROVIDER
         value: resend
       - key: EMAIL_NOTIFICATIONS
@@ -39,7 +54,7 @@ services:
       - key: S3_BUCKET
         sync: false
       - key: S3_REGION
-        sync: false
+        value: auto
       - key: S3_ENDPOINT_URL
         sync: false
       - key: S3_PUBLIC_BASE_URL
@@ -47,4 +62,49 @@ services:
       - key: AWS_ACCESS_KEY_ID
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+
+  # Copies the database and photos to a separate private bucket at 10:00 UTC,
+  # which is 2 or 3 in the morning in Pullman.
+  - type: cron
+    name: zzu-thrift-backup
+    runtime: docker
+    plan: 0.5c-512mb
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    dockerCommand: python -m app.backup
+    schedule: "0 10 * * *"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: zzu-thrift-db
+          property: connectionString
+      - key: S3_REGION
+        value: auto
+      - key: S3_BUCKET
+        fromService:
+          type: web
+          name: zzu-thrift
+          envVarKey: S3_BUCKET
+      - key: S3_ENDPOINT_URL
+        fromService:
+          type: web
+          name: zzu-thrift
+          envVarKey: S3_ENDPOINT_URL
+      - key: AWS_ACCESS_KEY_ID
+        fromService:
+          type: web
+          name: zzu-thrift
+          envVarKey: AWS_ACCESS_KEY_ID
+      - key: AWS_SECRET_ACCESS_KEY
+        fromService:
+          type: web
+          name: zzu-thrift
+          envVarKey: AWS_SECRET_ACCESS_KEY
+      # The web server never gets these, so a break-in there cannot reach the backups.
+      - key: BACKUP_S3_BUCKET
+        sync: false
+      - key: BACKUP_ACCESS_KEY_ID
+        sync: false
+      - key: BACKUP_SECRET_ACCESS_KEY
         sync: false

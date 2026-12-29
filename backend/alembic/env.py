@@ -7,7 +7,7 @@ from sqlalchemy import engine_from_config, pool
 
 from alembic import context
 from app import models  # noqa: F401  (registers all tables on Base.metadata)
-from app.database import Base
+from app.database import Base, driver_url
 
 config = context.config
 if config.config_file_name is not None:
@@ -17,7 +17,7 @@ if config.config_file_name is not None:
 # The env var is the source of truth so dev/prod use the same commands.
 db_url = os.getenv("DATABASE_URL")
 if db_url:
-    config.set_main_option("sqlalchemy.url", db_url.replace("%", "%%"))
+    config.set_main_option("sqlalchemy.url", driver_url(db_url).replace("%", "%%"))
 
 target_metadata = Base.metadata
 

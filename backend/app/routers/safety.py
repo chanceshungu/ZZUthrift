@@ -215,15 +215,23 @@ def moderate_user(
 
 @router.get("/admin/status")
 def operations_status(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Say which system this is and whether scheduled deletion still works."""
+    """Say which system this is and whether the daily jobs still work."""
     _require_admin(user)
-    runs = db.query(JobRun).filter_by(name="cleanup").order_by(JobRun.id.desc())
-    last_ok = runs.filter_by(ok=True).first()
+
+    def last_success(name: str):
+        run = db.query(JobRun).filter_by(name=name, ok=True).order_by(JobRun.id.desc()).first()
+        return run.finished_at if run else None
+
+    cutoff = (utcnow() - timedelta(hours=36)).replace(tzinfo=None)
+    last_cleanup, last_backup = last_success("cleanup"), last_success("backup")
     return {
         "environment": ENVIRONMENT,
         "open_reports": db.query(Report).filter(Report.status != ReportStatus.resolved).count(),
-        "last_cleanup": last_ok.finished_at if last_ok else None,
-        "cleanup_overdue": not last_ok or last_ok.finished_at < (utcnow() - timedelta(hours=36)).replace(tzinfo=None),
+        "last_cleanup": last_cleanup,
+        "cleanup_overdue": not last_cleanup or last_cleanup < cutoff,
+        "last_backup": last_backup,
+        # Only the live site has a backup job.
+        "backup_overdue": ENVIRONMENT == "production" and (not last_backup or last_backup < cutoff),
     }
 
 

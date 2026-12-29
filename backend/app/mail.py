@@ -4,11 +4,18 @@ import logging
 import os
 import smtplib
 import ssl
+import time
+from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 
 import httpx
 
 logger = logging.getLogger(__name__)
+
+
+# Resend accepts 10 emails a second. Two senders stay near that, away from the threads that serve pages.
+# shortcut: a hard crash loses waiting emails. Store them in the database if that ever matters.
+_outbox = ThreadPoolExecutor(max_workers=2, thread_name_prefix="mail")
 
 
 def provider() -> str:
@@ -30,22 +37,37 @@ def validate_mail_config() -> None:
 
 
 def deliver(recipient: str, subject: str, body: str) -> None:
-    """Run in a background task. Never log recipients, codes, keys or response bodies."""
+    _outbox.submit(_send, recipient, subject, body)
+
+
+def _post_to_resend(message: dict) -> httpx.Response:
+    for wait in (1, 2, 3, 4, 0):
+        response = httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {os.environ['RESEND_API_KEY']}"},
+            json=message,
+            timeout=10,
+            follow_redirects=False,
+        )
+        if response.status_code == 429 and "quota_exceeded" in response.text:
+            logger.error("The Resend email allowance is used up. Sign-in codes are not being sent.")
+            break
+        if response.status_code != 429 or not wait:
+            break
+        time.sleep(wait)
+    return response
+
+
+def _send(recipient: str, subject: str, body: str) -> None:
+    """Never log recipients, codes, keys or response bodies."""
     try:
         if provider() == "resend":
-            response = httpx.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {os.environ['RESEND_API_KEY']}"},
-                json={
-                    "from": os.environ["RESEND_FROM"],
-                    "to": [recipient],
-                    "subject": subject,
-                    "text": body,
-                },
-                timeout=10,
-                follow_redirects=False,
-            )
-            response.raise_for_status()
+            _post_to_resend({
+                "from": os.environ["RESEND_FROM"],
+                "to": [recipient],
+                "subject": subject,
+                "text": body,
+            }).raise_for_status()
             return
         if provider() != "smtp":
             raise RuntimeError("Unknown email provider")

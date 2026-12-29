@@ -170,7 +170,7 @@ def _due() -> bool:
 
 
 async def run_daily() -> None:
-    """Run on the app's single instance, because the free host has no scheduler."""
+    """Run on the app's single instance, so it needs no separate scheduled job."""
     while True:
         try:
             if await asyncio.to_thread(_due):

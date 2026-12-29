@@ -16,7 +16,7 @@ a hosting account that does not exist yet. **Owner** means only the operator can
 | Choose the legal operator and a public postal address. Add them to the terms and contact section. | Owner |
 | Register a DMCA agent and publish the same details. See [legal operations](legal-operations.md). | Owner |
 | Have a Washington attorney review the terms, privacy policy, retention periods and age limit. | Lawyer |
-| Set up daily database and photo backups and complete one practice restore. See [hosting](hosting.md#backups-and-recovery). | Setup |
+| Switch on the daily backup job, which is built and tested locally, and complete one practice restore. See [hosting](hosting.md#backups-and-recovery). | Setup |
 | Confirm that real sign-in email arrives and that visitors have separate rate limits. | Setup |
 | Set up the uptime monitor. Alerts go to `chance.shungu@wsu.edu` for now. Name a backup person. | Setup |
 
@@ -59,7 +59,7 @@ requests have limits and timeouts. Setup: give the app a database login that can
 | Trash and restore | Done. Owners can restore a listing for 7 days. Listings a moderator removed cannot be restored by the owner. |
 | Deletion log | Done for accounts and moderation in `moderation_actions`. Setup: a database login that cannot edit the log. |
 | Migrations and rollback | Migrations only add. Tested on SQLite. CI now also runs them on PostgreSQL. |
-| Backups, point-in-time recovery, alerts, restore drill | Setup. Nothing exists yet. |
+| Backups, point-in-time recovery, alerts, restore drill | The daily backup job and its missed-backup warning are done, and a restore worked locally on December 28, 2026. Setup: the hosting accounts, Render's 3-day recovery and a restore of a real copy. |
 
 ## Build Apps That Don't Break
 
@@ -71,5 +71,5 @@ requests have limits and timeouts. Setup: give the app a database login that can
 | Sign-in | Done. Sessions end after 30 days, and students can sign out everywhere. Owner: operators sign in with email codes only, so protect their WSU mailboxes with multi-factor sign-in. |
 | Access control | Done, with two-account tests. Buyers' identities are now visible only to the buyer and seller. |
 | Input and uploads | Done. Request size, paging and list lengths are limited. |
-| Logs and alerts | Request IDs, private structured logs and a cleanup warning are in place. Setup: an uptime monitor. No error-tracking service is connected. |
+| Logs and alerts | Request IDs, private structured logs and cleanup and backup warnings are in place. Setup: an uptime monitor. No error-tracking service is connected. |
 | Load | Main searches are paged and rate-limited. Not done: a load test. The inbox loads every conversation at once, and the app must run as one instance. |

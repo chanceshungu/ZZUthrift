@@ -109,19 +109,26 @@ class LocalStorage(ImageStorage):
         (self.dir / name).unlink(missing_ok=True)
 
 
+def s3_client(endpoint: str | None, key: str | None = None, secret: str | None = None):
+    """Connect with the given keys, or with AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY."""
+    import boto3  # optional dep, imported only when selected
+    from botocore.config import Config
+
+    return boto3.client(
+        "s3",
+        region_name=os.getenv("S3_REGION") or None,
+        endpoint_url=endpoint or None,
+        aws_access_key_id=key,
+        aws_secret_access_key=secret,
+        config=Config(connect_timeout=5, read_timeout=20, retries={"mode": "standard", "total_max_attempts": 3}),
+    )
+
+
 class S3Storage(ImageStorage):
     def __init__(self):
-        import boto3  # optional dep, imported only when selected
-        from botocore.config import Config
-
         self.bucket = os.environ["S3_BUCKET"]
         self.prefix = os.environ["S3_PUBLIC_BASE_URL"].rstrip("/") + "/listings"
-        self.client = boto3.client(
-            "s3",
-            region_name=os.getenv("S3_REGION") or None,
-            endpoint_url=os.getenv("S3_ENDPOINT_URL") or None,
-            config=Config(connect_timeout=5, read_timeout=20, retries={"mode": "standard", "total_max_attempts": 3}),
-        )
+        self.client = s3_client(os.getenv("S3_ENDPOINT_URL"))
 
     def _put(self, name: str, data: bytes) -> None:
         self.client.put_object(

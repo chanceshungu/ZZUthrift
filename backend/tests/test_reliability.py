@@ -5,16 +5,18 @@ import logging
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from pyvips import Image
 from sqlalchemy.exc import IntegrityError
 from test_api import CONSENT, create_listing, headers, register
 
-from app import auth, cleanup
-from app.database import SessionLocal
+from app import auth, cleanup, mail
+from app.database import SessionLocal, engine
 from app.models import (
     ConsentRecord,
     Conversation,
@@ -460,7 +462,43 @@ def test_rejects_large_bodies_before_parsing(client, monkeypatch):
     assert client.post("/events", content=chunks()).status_code == 411
 
 
+def test_a_crowd_does_not_lock_up_the_database(client, monkeypatch):
+    """Requests once held connections while waiting for threads that were waiting for connections."""
+    token = register(client)
+    monkeypatch.setattr(engine.pool, "_timeout", 3)
+    with ThreadPoolExecutor(100) as crowd:
+        results = list(crowd.map(lambda _: client.get("/auth/me", headers=headers(token)).status_code, range(300)))
+    assert results == [200] * 300
+
+
+def test_a_classroom_can_sign_up_from_one_network(client):
+    codes = [client.post("/auth/request-code", json={"email": f"class{n}@wsu.edu"}).status_code for n in range(100)]
+    assert codes == [200] * 100
+
+
+@pytest.mark.parametrize(("refusal", "calls"), [("rate_limit_exceeded", 3), ("daily_quota_exceeded", 1)])
+def test_busy_email_provider_is_retried_but_a_used_up_allowance_is_not(monkeypatch, caplog, refusal, calls):
+    answers = [429, 429, 200]
+    sent, waits = [], []
+
+    def post(url, **_):
+        sent.append(url)
+        status = answers[len(sent) - 1]
+        return httpx.Response(status, request=httpx.Request("POST", url), json={"name": refusal})
+
+    monkeypatch.setenv("EMAIL_PROVIDER", "resend")
+    monkeypatch.setenv("RESEND_API_KEY", "test")
+    monkeypatch.setenv("RESEND_FROM", "codes@example.com")
+    monkeypatch.setattr(mail.httpx, "post", post)
+    monkeypatch.setattr(mail.time, "sleep", waits.append)
+    mail.deliver("student@wsu.edu", "Code", "123456")
+    assert len(sent) == calls and len(waits) == calls - 1
+    assert ("allowance is used up" in caplog.text) == (calls == 1)
+
+
 def test_client_address_header_is_opt_in(client, monkeypatch):
+    monkeypatch.setattr("app.routers.auth_routes.CODES_PER_NETWORK", 10)
+
     def attempts(address):
         return [
             client.post("/auth/request-code", json={"email": f"{address}.{n}@wsu.edu"}, headers={"CF-Connecting-IP": address}).status_code

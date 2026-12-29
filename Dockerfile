@@ -20,6 +20,9 @@ RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
 COPY --parents backend/./alembic.ini backend/./app backend/./alembic ./
 COPY --from=web /web/dist ./dist
 RUN mkdir uploads && chown 10001 uploads && chmod -R a+rX app alembic alembic.ini dist
+# app.backup uses pg_dump. Its major version must be at least the database's (render.yaml).
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client-17 && \
+    rm -rf /var/lib/apt/lists/*
 USER 10001
 EXPOSE 10000
 CMD ["python", "-m", "app.serve"]

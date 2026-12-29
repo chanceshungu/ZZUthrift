@@ -20,7 +20,7 @@ def main():
 
     validate_production_config()
     site = build_site()
-    # Free instances have no separate pre-deploy step. Run one instance only.
+    # Migrating here keeps the old version running if a migration fails. Run one instance only.
     command.upgrade(Config("alembic.ini"), "head")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s %(message)s", force=True)
     logging.getLogger("app").setLevel(logging.INFO)
