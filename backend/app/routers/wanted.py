@@ -16,7 +16,7 @@ from ..auth import enforce_rate_limit, get_current_user, get_optional_user
 from ..database import get_db
 from ..models import Listing, ListingStatus, Rating, User, WantedPost
 from ..moderation import ensure_allowed_text
-from ..profile_privacy import apply_profile_privacy, hide_buyer
+from ..profile_privacy import apply_profile_privacy, listing_out
 from ..search import search
 
 router = APIRouter(prefix="/wanted", tags=["wanted"])
@@ -57,9 +57,7 @@ def _out(
     found = _matches(post, db)
     out.match_count = len(found)
     if with_matches:
-        out.matches = [
-            hide_buyer(schemas.ListingOut.model_validate(listing), viewer) for listing in found
-        ]
+        out.matches = [listing_out(listing, viewer) for listing in found]
     return out
 
 

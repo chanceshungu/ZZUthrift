@@ -29,6 +29,7 @@ from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from .auth import AccessGrant, enforce_trusted_origin
 from .database import SessionLocal
 from .models import Conversation
+from .profile_privacy import blocked_between
 
 router = APIRouter(tags=["realtime"])
 
@@ -144,7 +145,10 @@ async def websocket_endpoint(ws: WebSocket, ticket: str = ""):
             if isinstance(payload, dict) and payload.get("type") == "typing":
                 with SessionLocal() as db:
                     convo = db.get(Conversation, payload.get("conversation_id"))
-                    if convo and user_id in (convo.buyer_id, convo.seller_id):
+                    if (
+                        convo and user_id in (convo.buyer_id, convo.seller_id)
+                        and not blocked_between(db, convo.buyer_id, convo.seller_id)
+                    ):
                         recipient = convo.seller_id if user_id == convo.buyer_id else convo.buyer_id
                         await manager._send(recipient, {
                             "type": "typing", "conversation_id": convo.id,

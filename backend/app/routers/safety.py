@@ -29,6 +29,7 @@ from ..models import (
     utcnow,
 )
 from ..moderation import ensure_allowed_text
+from ..profile_privacy import blocked_between
 from .admin import alert_admins, tell_owner
 from .listings import close_offers
 
@@ -252,6 +253,11 @@ def block_user(user_id: int, db: Session = Depends(get_db), user: User = Depends
         raise HTTPException(404, "User not found")
     if not db.query(Block).filter_by(blocker_id=user.id, blocked_id=user_id).first():
         db.add(Block(blocker_id=user.id, blocked_id=user_id))
+        db.query(Offer).filter(
+            ((Offer.buyer_id == user.id) & (Offer.seller_id == user_id))
+            | ((Offer.buyer_id == user_id) & (Offer.seller_id == user.id)),
+            Offer.status.in_([OfferStatus.pending, OfferStatus.accepted]),
+        ).update({Offer.status: OfferStatus.expired}, synchronize_session=False)
         db.commit()
     return {"blocked": True}
 
@@ -361,14 +367,7 @@ def make_offer(
         raise HTTPException(400, "You cannot make an offer on your own listing")
     if db.get(User, listing.owner_id).suspended_at:
         raise HTTPException(403, "This account is unavailable")
-    if (
-        db.query(Block)
-        .filter(
-            ((Block.blocker_id == user.id) & (Block.blocked_id == listing.owner_id))
-            | ((Block.blocker_id == listing.owner_id) & (Block.blocked_id == user.id))
-        )
-        .first()
-    ):
+    if blocked_between(db, user.id, listing.owner_id):
         raise HTTPException(403, "You cannot interact with this seller")
     if db.query(Offer.id).filter(
         Offer.listing_id == listing.id, Offer.buyer_id == user.id,
@@ -435,6 +434,8 @@ def update_offer(
     other_id = offer.seller_id if offer.buyer_id == user.id else offer.buyer_id
     if db.get(User, other_id).suspended_at:
         raise HTTPException(403, "This account is unavailable")
+    if blocked_between(db, user.id, other_id):
+        raise HTTPException(403, "You cannot interact with this person")
     if action == "counter" and data:
         ensure_allowed_text(data.message)
 
@@ -601,8 +602,11 @@ def record_event(
     user: User | None = Depends(get_optional_user),
 ):
     enforce_rate_limit(f"event:{user.id if user else client_ip(request)}", 240, 60, db=db)
+    if not user:
+        # Anyone can send these, so together they may only add so many rows a day.
+        enforce_rate_limit("event:signed-out", 5000, 86400, db=db)
     # Keep properties bounded and first-party; never accept arbitrary large payloads.
-    safe_properties = {str(k)[:60]: str(v)[:300] for k, v in list(data.properties.items())[:20]}
+    safe_properties = {str(k)[:20]: str(v)[:140] for k, v in list(data.properties.items())[:3]}
     db.add(
         ProductEvent(user_id=user.id if user else None, name=data.name, properties=safe_properties)
     )

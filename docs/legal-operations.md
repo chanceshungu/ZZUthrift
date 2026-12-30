@@ -5,7 +5,7 @@ The contact is `zzuthrift@gmail.com`. The operator should monitor this mailbox a
 ## Registration and release
 
 - Accept only eligible adults with WSU email access. A verified email badge establishes mailbox access at verification time. The user self-attests to age and student status.
-- The current terms version is `2027-01-01`. The server adds a row to `consent_records` after each acceptance and never overwrites earlier rows. Existing sessions require a fresh sign-in. To publish a revision, edit `Legal.jsx`, then change `TERMS_VERSION` in `backend/app/auth.py` and `termsVersion` in `frontend/src/policy.js`. The tests write the new text to `docs/policies/`. Never edit an archived file after launch.
+- The current terms version is `2027-01-02`. The server adds a row to `consent_records` after each acceptance and never overwrites earlier rows. Existing sessions require a fresh sign-in. To publish a revision, edit `Legal.jsx`, then change `TERMS_VERSION` in `backend/app/auth.py` and `termsVersion` in `frontend/src/policy.js`. The tests write the new text to `docs/policies/`. Never edit an archived file after launch.
 - Run Alembic upgrade `20261222_0009` after backing up the database. Grant administrator access only to the operator accounts that need it using `python -m app.admin <email>`.
 - Review the terms and policies with a Washington attorney, confirm contact coverage, review WSU branding permission and complete the DMCA designation below before public launch.
 

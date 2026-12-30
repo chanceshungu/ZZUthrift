@@ -64,6 +64,9 @@ function RateForm({ userId, listings, onRated }) {
   )
 }
 
+// Older profiles say "public", which now also means signed-in members.
+const shownTo = choice => choice === 'hidden' ? 'hidden' : 'wsu'
+
 export default function Profile() {
   const errors = useFieldErrors()
   const { id } = useParams()
@@ -76,7 +79,7 @@ export default function Profile() {
   const [allListings, setAllListings] = useState([])
   const [ratings, setRatings] = useState([])
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ name: '', bio: '', major: '', school_year: '', avatar_visibility: 'public', bio_visibility: 'public', major_visibility: 'public', school_year_visibility: 'public' })
+  const [form, setForm] = useState({ name: '', bio: '', major: '', school_year: '', avatar_visibility: 'wsu', bio_visibility: 'wsu', major_visibility: 'wsu', school_year_visibility: 'wsu' })
   const [avatarFile, setAvatarFile] = useState(null)
   const [avatarPreview, setAvatarPreview] = useState('')
   const [removeAvatar, setRemoveAvatar] = useState(false)
@@ -93,10 +96,10 @@ export default function Profile() {
         bio: item.bio || '',
         major: item.major || '',
         school_year: item.school_year || '',
-        avatar_visibility: item.avatar_visibility || 'public',
-        bio_visibility: item.bio_visibility || 'public',
-        major_visibility: item.major_visibility || 'public',
-        school_year_visibility: item.school_year_visibility || 'public',
+        avatar_visibility: shownTo(item.avatar_visibility),
+        bio_visibility: shownTo(item.bio_visibility),
+        major_visibility: shownTo(item.major_visibility),
+        school_year_visibility: shownTo(item.school_year_visibility),
       })
     })
     api(`/listings?owner_id=${id}&status=available`).then(setListings)
@@ -163,7 +166,7 @@ export default function Profile() {
   }
 
   const startEditing = () => {
-    setForm({ name: profile.name, bio: profile.bio || '', major: profile.major || '', school_year: profile.school_year || '', avatar_visibility: profile.avatar_visibility || 'public', bio_visibility: profile.bio_visibility || 'public', major_visibility: profile.major_visibility || 'public', school_year_visibility: profile.school_year_visibility || 'public' })
+    setForm({ name: profile.name, bio: profile.bio || '', major: profile.major || '', school_year: profile.school_year || '', avatar_visibility: shownTo(profile.avatar_visibility), bio_visibility: shownTo(profile.bio_visibility), major_visibility: shownTo(profile.major_visibility), school_year_visibility: shownTo(profile.school_year_visibility) })
     setSaveError('')
     setRemoveAvatar(false)
     errors.clear()
@@ -195,7 +198,7 @@ export default function Profile() {
   const moderate = kind => setTarget({ kind, id: profile.id, name: profile.name })
 
   const shownAvatar = avatarPreview || (!removeAvatar && profile.avatar_url ? imgUrl(profile.avatar_url) : '')
-  const visibilityOptions = [{ value: 'public', label: 'Public' }, { value: 'wsu', label: 'WSU email holders' }, { value: 'hidden', label: 'Hidden' }]
+  const visibilityOptions = [{ value: 'wsu', label: 'Signed-in members' }, { value: 'hidden', label: 'Hidden' }]
   const completionItems = [
     ['photo', Boolean(profile.avatar_url)],
     ['bio', Boolean(profile.bio?.trim())],
@@ -291,7 +294,7 @@ export default function Profile() {
             <div className="profile-main">
               <div className="profile-about">
                 <span className="profile-label">About</span>
-                <p>{profile.bio || (isMe ? 'You haven’t added a bio yet.' : 'This student has not added a bio yet.')}</p>
+                <p>{profile.bio || (isMe ? 'You haven’t added a bio yet.' : user ? 'This student has not added a bio yet.' : 'Sign in to see more about this student.')}</p>
                 <span className="profile-member-since">Member since {serverDate(profile.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' })}</span>
               </div>
               <div className="profile-trust-grid">

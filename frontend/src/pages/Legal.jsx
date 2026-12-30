@@ -16,10 +16,10 @@ export default function Legal() {
         agree to the following.
       </p>
       <ul>
-        <li><strong>Eligibility.</strong> You must be at least 18, be a current WSU student, and control a valid WSU email address. Email verification confirms access to that mailbox. Enrollment, identity, age and trustworthiness are not independently verified. Keep your account secure and report unauthorized access.</li>
+        <li><strong>Eligibility.</strong> You must be at least 18, be a current WSU student, and control a valid WSU email address. Email verification confirms access to that mailbox. Enrollment, identity, age and trustworthiness are not independently verified. Each person may have one account. Keep your account secure and report unauthorized access.</li>
         <li><strong>Your listings.</strong> Only list items you own and may legally sell. Describe their condition accurately, use photos you have permission to share, and remove items that are unavailable or unsafe.</li>
-        <li><strong>Transactions are between users.</strong> ZZU Thrift doesn't process payments, hold funds, or guarantee any item or trade. Inspect items in person before paying, meet in busy public places, and avoid advance payments.</li>
-        <li><strong>Conduct.</strong> No harassment, threats, stalking, discrimination, spam, scams, impersonation or misrepresentation. Ratings must reflect real transactions. We may remove content, restrict access or suspend accounts for violations or safety concerns. Contact support to appeal a moderation decision.</li>
+        <li><strong>Transactions are between users.</strong> ZZU Thrift doesn't process payments, hold funds, or guarantee any item or trade. Inspect items in person before paying, meet in busy public places, and never send a deposit or pay before you see the item.</li>
+        <li><strong>Conduct.</strong> No harassment, threats, stalking, discrimination, spam, scams, misrepresentation, or pretending to be someone else or the ZZU Thrift team. Ratings must reflect real transactions. We may remove content, restrict access or suspend accounts for violations or safety concerns. Contact support to appeal a moderation decision.</li>
         <li><strong>Changes.</strong> If these terms or the privacy policy change, we publish a new effective date and ask you to accept the new version the next time you sign in. If you don't agree, you can delete your account.</li>
         <li><strong>No warranty.</strong> The service is provided as-is. To the fullest extent permitted by law, ZZU Thrift isn't liable for disputes, losses, or damages arising from transactions between users.</li>
       </ul>
@@ -53,7 +53,7 @@ export default function Legal() {
 
       <h3>Who can see it</h3>
       <ul>
-        <li><strong>Other people.</strong> Your name, listings, ratings and completed-sale count are public. You choose whether your photo, bio, major and school year are public, visible to signed-in WSU email holders, or hidden. Other users don't see your email. Anyone with a photo's link can open it.</li>
+        <li><strong>Other people.</strong> Your first name, listings, ratings and completed-sale count are public. Only signed-in members see your full display name. You choose whether they also see your photo, bio, major and school year. Other users don't see your email. Anyone with a photo's link can open it.</li>
         <li><strong>ZZU Thrift operators.</strong> The people who run ZZU Thrift can see your name, WSU email, join date, account status, listings and wanted posts. They use this to run the site, review reports, and remove content or suspend accounts that break the rules.</li>
         <li><strong>Messages and offers.</strong> The two people involved can read them. Authorized operators may review them when needed for safety, support or legal obligations. They are not end-to-end encrypted.</li>
         <li><strong>Service providers.</strong> Our hosting, database, image storage and email providers process information to run the service.</li>
@@ -67,7 +67,7 @@ export default function Legal() {
         <li>Deleted listings can be restored for 7 days. After that we erase their photos. We keep the listing's text for related conversations and ratings until you delete your account.</li>
         <li>Messages are deleted after 1 year. Safety reports are deleted after 1 year once they are resolved. We keep an open report, and any message it is about, until the review ends.</li>
         <li>Usage records are deleted after 90 days.</li>
-        <li>Sign-in sessions end 30 days after your last visit, or 12 hours after it if you turned off “Keep me signed in”. Expired ones are deleted. Attempt counters are deleted after 14 days without use.</li>
+        <li>Sign-in sessions end 30 days after your last visit, or 12 hours after it if you turned off “Keep me signed in”. Either way, you sign in again at least every 180 days. Expired ones are deleted. Attempt counters are deleted after 14 days without use.</li>
         <li>Sign-ups that never confirm their email are deleted after 7 days.</li>
         <li>Other account data stays until you delete it or your account. Backup copies can remain for a limited time.</li>
       </ul>

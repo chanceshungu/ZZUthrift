@@ -53,8 +53,7 @@ provider's secret manager. Only public build settings belong in Vite.
 - Use a private PostgreSQL `DATABASE_URL` with TLS. Back up the database
   before migrations. The combined container runs `alembic upgrade head` on
   startup. Run it separately before launching a standalone API. The existing
-  head is `20261222_0009`, which adds consent history, job history and message
-  retry IDs.
+  head is `20261229_0010`, which adds the sign-in choice and safe sign-in retries.
 - Use `STORAGE_BACKEND=s3`, `S3_BUCKET`, an HTTPS `S3_PUBLIC_BASE_URL` and
   scoped credentials. Verify read access to listing variants and deletion of
   every size. Keep writes private.

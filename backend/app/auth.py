@@ -34,6 +34,7 @@ JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-me")
 JWT_ALG = "HS256"
 ACCESS_TOKEN_TTL_MINUTES = 15
 REFRESH_TOKEN_TTL_DAYS = 30
+MAX_SESSION_DAYS = 180  # Even with visits, so a lost phone or a former student's sign-in ends.
 SHARED_COMPUTER_TTL_HOURS = 12  # Some browsers keep the cookie after closing, so the server ends it too.
 CODE_TTL_MINUTES = 10
 DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true").lower() in {
@@ -45,7 +46,7 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
-TERMS_VERSION = "2027-01-01"
+TERMS_VERSION = "2027-01-02"
 
 
 def eligible(user: User | None) -> bool:
@@ -135,7 +136,9 @@ def client_ip(request: Request) -> str:
     """
     name = os.getenv("CLIENT_IP_HEADER", "").strip()
     try:
-        return str(ipaddress.ip_address(request.headers.get(name, "").strip())) if name else request.client.host
+        ip = ipaddress.ip_address(request.headers.get(name, "").strip() if name else request.client.host)
+        # One IPv6 connection owns a whole /64 and could use a new address for every request.
+        return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else str(ip)
     except (AttributeError, ValueError):
         return request.client.host if request.client else "unknown"
 
@@ -228,7 +231,7 @@ def send_notification_email(to_email: str, subject: str, body: str, label: str, 
 def send_report_alert(to_email: str) -> None:
     """Operators must hear about reports even while optional alerts are off."""
     try:
-        enforce_rate_limit(f"report-alert:{to_email.strip().lower()}", 10, 3600)
+        enforce_rate_limit(f"report-alert:{to_email.strip().lower()}", 10, 86400)
     except HTTPException:
         return  # Every report still shows in Operations.
     mail.deliver(
@@ -296,7 +299,8 @@ def rotate_session(session: AuthSession, user: User, presented: str) -> tuple[st
     refresh_token = hmac.new(JWT_SECRET.encode(), f"refresh:{presented}".encode(), hashlib.sha256).hexdigest()
     session.previous_token_hash = _hash(presented)
     session.refresh_token_hash = _hash(refresh_token)
-    session.expires_at = _session_end(session.remember)
+    started = session.created_at.replace(tzinfo=UTC)
+    session.expires_at = min(_session_end(session.remember), started + timedelta(days=MAX_SESSION_DAYS))
     return make_token(user, session.id), refresh_token
 
 

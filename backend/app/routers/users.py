@@ -38,8 +38,9 @@ from ..models import (
     User,
     WantedPost,
 )
+from ..moderation import ensure_allowed_text, ensure_own_name
 from ..photos import decode_photo, webp
-from ..profile_privacy import apply_profile_privacy, hide_buyer
+from ..profile_privacy import apply_profile_privacy, hide_buyer, shown_name
 from ..storage import storage
 from .admin import alert_admins
 
@@ -98,9 +99,13 @@ def get_user(
 def update_me(
     data: schemas.UserUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
-    if data.name is not None and data.name.strip():
+    # Check only what changed, so an older name or bio never blocks saving something else.
+    if data.name is not None and data.name.strip() and data.name.strip() != user.name:
+        ensure_own_name(data.name)
+        ensure_allowed_text(data.name)
         user.name = data.name.strip()
-    if data.bio is not None:
+    if data.bio is not None and data.bio != user.bio:
+        ensure_allowed_text(data.bio)
         user.bio = data.bio
     if data.avatar_url is not None:
         # A profile edit may remove an avatar, but cannot claim someone else's upload.
@@ -201,6 +206,7 @@ def request_deletion_code(
     user: User = Depends(get_current_user),
 ):
     auth.enforce_rate_limit(f"delete-code:{user.id}", 4, 600, db=db)
+    auth.enforce_rate_limit(f"delete-code-day:{user.id}", 8, 86400, db=db)
     code = auth.issue_login_code(user, "delete:")
     db.commit()
     background_tasks.add_task(auth.send_deletion_email, user.email, code)
@@ -248,7 +254,9 @@ def delete_my_account(
 
 
 @router.get("/users/{user_id}/ratings", response_model=list[schemas.RatingOut])
-def user_ratings(user_id: int, db: Session = Depends(get_db)):
+def user_ratings(
+    user_id: int, db: Session = Depends(get_db), viewer: User | None = Depends(get_optional_user)
+):
     ratings = (
         db.query(Rating)
         .filter(Rating.ratee_id == user_id)
@@ -260,7 +268,7 @@ def user_ratings(user_id: int, db: Session = Depends(get_db)):
     for r in ratings:
         item = schemas.RatingOut.model_validate(r)
         rater = db.get(User, r.rater_id)
-        item.rater_name = rater.name if rater else "Former Coug"
+        item.rater_name = shown_name(rater, viewer) if rater else "Former Coug"
         out.append(item)
     return out
 

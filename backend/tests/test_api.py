@@ -382,7 +382,7 @@ def test_student_can_customize_profile_and_upload_photo(client: TestClient):
     assert response.status_code == 200
     assert response.json()["avatar_url"].endswith(".webp")
 
-    public = client.get(f"/users/{response.json()['id']}")
+    public = client.get(f"/users/{response.json()['id']}", headers=headers(register(client, "visitor@wsu.edu")))
     assert public.status_code == 200
     assert public.json()["major"] == "Computer Science"
     assert public.json()["school_year"] == "Junior"

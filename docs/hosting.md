@@ -57,8 +57,10 @@ Activity emails start turned off (`EMAIL_NOTIFICATIONS`) so sign-in codes get th
 every morning. Leave it empty to turn them off. Never send copies of sign-in codes to it.
 
 The free plan sends 100 emails a day, and the count restarts at midnight UTC. After that, nobody can get
-a code until the next day. Invite students in groups of about 70 a day, which leaves room for resent codes
-and people signing back in. A sign-in lasts 30 days from the last visit. If the log says the Resend allowance is used up, pause
+a code until the next day. The sign-up form can use 60 of them a day (`NEW_ACCOUNT_CODES_PER_DAY`), at most 40
+from one network (`NEW_ACCOUNT_CODES_PER_NETWORK`), so made-up sign-ups can't stop members from signing in.
+Invite students in groups of about 40 a day, which leaves room for resent codes. A sign-in lasts 30 days from the
+last visit, and 180 days at most. If the log says the Resend allowance is used up, pause
 invitations.
 
 ## 4. Create the services on Render

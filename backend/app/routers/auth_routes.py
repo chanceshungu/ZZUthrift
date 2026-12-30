@@ -6,11 +6,23 @@ from sqlalchemy.orm import Session
 from .. import auth, schemas, site_alerts, ws
 from ..database import get_db
 from ..models import AuthSession, ConsentRecord, ProductEvent, User, utcnow
+from ..moderation import ensure_allowed_text, ensure_own_name
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # A whole classroom can share one address on campus Wi-Fi. Each email has its own, much lower limit.
 CODES_PER_NETWORK = int(os.getenv("CODES_PER_NETWORK", "150"))
+# The free email plan sends 100 a day. Codes for new accounts stop here, so members can still sign in.
+NEW_ACCOUNT_CODES_PER_DAY = int(os.getenv("NEW_ACCOUNT_CODES_PER_DAY", "60"))
+NEW_ACCOUNT_CODES_PER_NETWORK = int(os.getenv("NEW_ACCOUNT_CODES_PER_NETWORK", "40"))
+
+
+def _count_new_account_code(client_ip: str, db: Session) -> None:
+    try:
+        auth.enforce_rate_limit(f"new-ip:{client_ip}", NEW_ACCOUNT_CODES_PER_NETWORK, 86400, db=db)
+        auth.enforce_rate_limit("new-everyone", NEW_ACCOUNT_CODES_PER_DAY, 86400, db=db)
+    except HTTPException:
+        raise HTTPException(503, "New sign-ups are full for today. Please try again tomorrow.") from None
 
 
 @router.post("/request-code")
@@ -23,11 +35,17 @@ def request_code(
     email = data.email.strip().lower()
     client_ip = auth.client_ip(request)
     auth.enforce_rate_limit(f"otp-ip:{client_ip}", CODES_PER_NETWORK, 600, db=db)
-    auth.enforce_rate_limit(f"otp-email:{email}", 4, 600, db=db)
+    # Counted per network too, so a stranger asking for your codes doesn't lock you out.
+    auth.enforce_rate_limit(f"otp-email:{email}:{client_ip}", 4, 600, db=db)
+    auth.enforce_rate_limit(f"otp-email-network-day:{email}:{client_ip}", 8, 86400, db=db)
+    auth.enforce_rate_limit(f"otp-email-day:{email}", 24, 86400, db=db)
     if not auth.is_wsu_email(email):
         raise HTTPException(403, "ZZU Thrift is Cougs-only. Use your @wsu.edu email.")
     if data.name and (data.terms_version != auth.TERMS_VERSION or not data.age_confirmed):
         raise HTTPException(403, "Confirm you are 18 or older and accept the current terms to register.")
+    if data.name:
+        ensure_own_name(data.name)
+        ensure_allowed_text(data.name)
 
     user = db.query(User).filter(User.email == email).first()
     if user and (user.suspended_at or user.anonymized_at):
@@ -36,11 +54,16 @@ def request_code(
         if not data.name or not data.name.strip():
             # Login attempt for an account that doesn't exist yet.
             return {"ok": True, "message": "If this address can sign in, a code will be sent."}
+        if "+" in email:
+            # name+2@wsu.edu reaches the same mailbox, so it would be the same person again.
+            raise HTTPException(400, "Use your main WSU email, without the + part.")
+    # Everyone using the sign-up form counts, so the answer never tells who has an account.
+    if data.name or not user.email_verified_at:
+        _count_new_account_code(client_ip, db)
+    if not user:
+        # Signing up with an existing email just refreshes its code.
         user = User(email=email, name=data.name.strip())
         db.add(user)
-    elif data.name and data.name.strip():
-        # Registering with an existing email just refreshes their code.
-        pass
 
     code = auth.issue_login_code(user)
     db.add(ProductEvent(name="code_requested"))  # Counted for the daily summary, not linked to anyone.
@@ -64,7 +87,8 @@ def verify(
     email = data.email.strip().lower()
     client_ip = auth.client_ip(request)
     auth.enforce_rate_limit(f"verify-ip:{client_ip}", 2 * CODES_PER_NETWORK, 600, db=db)
-    auth.enforce_rate_limit(f"verify-email:{email}", 8, 600, db=db)
+    auth.enforce_rate_limit(f"verify-email:{email}:{client_ip}", 8, 600, db=db)
+    auth.enforce_rate_limit(f"verify-email-all:{email}", 40, 600, db=db)
     user = db.query(User).filter(User.email == email).first()
     if not user or not auth.check_login_code(user, data.code.strip()):
         if user:

@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session, joinedload
 from .. import schemas
 from ..auth import enforce_rate_limit, get_current_user
 from ..database import get_db
-from ..models import Block, Conversation, Listing, ListingStatus, Message, Notification, User
+from ..models import Conversation, Listing, ListingStatus, Message, Notification, User
 from ..moderation import ensure_allowed_text
-from ..profile_privacy import apply_profile_privacy, hide_buyer
+from ..profile_privacy import apply_profile_privacy, blocked_between, listing_out
 from ..ws import manager
 
 router = APIRouter(prefix="/conversations", tags=["messaging"])
@@ -24,18 +24,6 @@ def _total_unread(user_id: int, db: Session) -> int:
         )
         .scalar()
         or 0
-    )
-
-
-def _blocked(db: Session, first_id: int, second_id: int) -> bool:
-    return (
-        db.query(Block)
-        .filter(
-            ((Block.blocker_id == first_id) & (Block.blocked_id == second_id))
-            | ((Block.blocker_id == second_id) & (Block.blocked_id == first_id))
-        )
-        .first()
-        is not None
     )
 
 
@@ -72,7 +60,7 @@ def _conversation_out(
         unread = sum(1 for m in c.messages if not m.read and m.sender_id != viewer.id)
     return schemas.ConversationOut(
         id=c.id,
-        listing=hide_buyer(schemas.ListingOut.model_validate(c.listing), viewer),
+        listing=listing_out(c.listing, viewer),
         buyer=apply_profile_privacy(
             schemas.UserPublic.model_validate(db.get(User, c.buyer_id)),
             db.get(User, c.buyer_id),
@@ -162,7 +150,7 @@ def start_conversation(
         raise HTTPException(400, "That's your own listing")
     if listing.deleted_at is not None or listing.status != ListingStatus.available or listing.expired:
         raise HTTPException(400, "This listing is no longer available")
-    if _blocked(db, user.id, listing.owner_id):
+    if blocked_between(db, user.id, listing.owner_id):
         raise HTTPException(403, "You cannot interact with this seller")
     if db.get(User, listing.owner_id).suspended_at:
         raise HTTPException(403, "This account is unavailable")
@@ -212,7 +200,7 @@ def get_conversation(
     if not convo or user.id not in (convo.buyer_id, convo.seller_id):
         raise HTTPException(404, "Conversation not found")
     other_id = convo.seller_id if user.id == convo.buyer_id else convo.buyer_id
-    if _blocked(db, user.id, other_id):
+    if blocked_between(db, user.id, other_id):
         raise HTTPException(403, "Messaging is unavailable for this conversation")
     return _conversation_out(convo, user, db)
 
@@ -229,7 +217,7 @@ def get_messages(
     if not convo or user.id not in (convo.buyer_id, convo.seller_id):
         raise HTTPException(404, "Conversation not found")
     other_id = convo.seller_id if user.id == convo.buyer_id else convo.buyer_id
-    if _blocked(db, user.id, other_id):
+    if blocked_between(db, user.id, other_id):
         raise HTTPException(403, "Messaging is unavailable for this conversation")
     # Opening a thread marks the other side's messages as read.
     messages = list(
@@ -265,7 +253,7 @@ def send_message(
     if not convo or user.id not in (convo.buyer_id, convo.seller_id):
         raise HTTPException(404, "Conversation not found")
     other_id = convo.seller_id if user.id == convo.buyer_id else convo.buyer_id
-    if _blocked(db, user.id, other_id):
+    if blocked_between(db, user.id, other_id):
         raise HTTPException(403, "Messaging is unavailable for this conversation")
     if db.get(User, other_id).suspended_at:
         raise HTTPException(403, "Messaging is unavailable for this conversation")

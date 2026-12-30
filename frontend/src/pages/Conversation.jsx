@@ -8,7 +8,7 @@ import { useAuth } from '../auth'
 import useRetryId from '../components/useRetryId'
 import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
-import { CheckIcon, MapPinIcon } from '../icons'
+import { CheckIcon, MapPinIcon, ShieldCheckIcon } from '../icons'
 import SelectMenu from '../components/SelectMenu'
 import { CampusMapButton } from '../components/CampusMap'
 import { CAMPUS_SPOTS, findSpot } from '../campus-spots'
@@ -21,6 +21,9 @@ const showPlanner = node => {
   node?.querySelector('button')?.focus({ preventScroll: true })
   node?.scrollIntoView({ block: 'nearest' })
 }
+
+// Words that often come before a scam: paying early, or handing over a sign-in code.
+const RISKY = /\b(zelle|venmo|cash ?app|paypal|gift ?cards?|wire transfer|deposit|(sign[ -]?in|log[ -]?in|verification|6[ -]digit) code)\b/i
 
 export default function Conversation() {
   const { id } = useParams()
@@ -108,6 +111,7 @@ function Thread({ id }) {
 
   const other = convo.buyer.id === user.id ? convo.seller : convo.buyer
   const cover = convo.listing.images?.[0]
+  const riskyId = messages.findLast(message => message.sender_id !== user.id && RISKY.test(message.body))?.id
   const conversationOffers = offers.filter(offer => offer.listing_id === convo.listing.id && offer.buyer_id === convo.buyer.id)
 
   const send = async event => {
@@ -228,6 +232,7 @@ function Thread({ id }) {
         {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs') + (message.id === sentId ? ' sent' : '')}>
           {message.body}<div className="bubble-time">{serverDate(message.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
           {message.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(message.id)}>Report</button>}
+          {message.id === riskyId && <p className="scam-tip"><ShieldCheckIcon size={16} /> See the item before you pay. We never ask for your sign-in code, so don’t share it.</p>}
         </div>)}
         {otherTyping && <div className="typing-indicator" role="status"><i /><i /><i /> {other.name.split(' ')[0]} is typing</div>}
         <div ref={endRef} />

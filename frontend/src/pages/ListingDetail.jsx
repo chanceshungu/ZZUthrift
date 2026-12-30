@@ -72,7 +72,7 @@ function Facts({ listing }) {
         <ShieldCheckIcon />
         <div>
           <h2>Safe meetup</h2>
-          <p>Keep messages here. Meet in a busy spot like the CUB or Chinook, and inspect the item before exchanging money or goods.</p>
+          <p>Keep messages here. Meet in a busy spot like the CUB or Chinook, and see the item before you pay. Never send a deposit first, even by Zelle or Venmo.</p>
           <CampusMapButton spot={findSpot(listing.pickup_area)} />
         </div>
       </div>

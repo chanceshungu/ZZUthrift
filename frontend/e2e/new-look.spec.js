@@ -146,3 +146,12 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     expect(await page.evaluate(() => window.kinds)).toEqual(reducedMotion === 'reduce' ? [] : ['theme'])
   })
 }
+
+test('a chat warns once about paying early or sharing a code', async ({ page }) => {
+  const bodies = [[8, 'Still available!'], [8, 'Can you send a deposit on Zelle?'], [7, 'I only have Venmo'], [8, 'Then tell me your sign-in code'], [8, 'What is the course code?']]
+  const messages = bodies.map(([sender_id, body], n) => ({ id: n + 1, sender_id, body, created_at: '2026-10-01T03:00:00', read: true }))
+  await mock(page, { '/conversations/3': { id: 3, buyer: { ...seller, verified_wsu: true }, seller: user, listing }, '/conversations/3/messages': messages })
+  await page.goto('/inbox/3')
+  await expect(page.locator('.scam-tip')).toHaveCount(1)
+  await expect(page.locator('.bubble', { has: page.locator('.scam-tip') })).toContainText('Then tell me your sign-in code')
+})
