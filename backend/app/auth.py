@@ -188,9 +188,11 @@ def send_deletion_email(to_email: str, code: str) -> None:
     mail.deliver(
         to_email,
         "Confirm your ZZU Thrift account deletion",
-        f"Your account deletion code is {code}\nIt expires in {CODE_TTL_MINUTES} minutes.\n"
-        "Entering it permanently deletes your account. If you didn't ask for this, "
-        "do not share the code. Sign in and choose Sign out everywhere in Settings.",
+        "Delete your account?",
+        "Entering this code deletes it for good.",
+        f"It works for {CODE_TTL_MINUTES} minutes. Didn't ask for this? Don't share the code. "
+        "Sign in and choose Sign out everywhere in Settings.",
+        code,
     )
 
 
@@ -200,12 +202,15 @@ def send_code_email(to_email: str, code: str) -> None:
     mail.deliver(
         to_email,
         "Your ZZU Thrift sign-in code",
-        f"Your one-time sign-in code is {code}\nIt expires in {CODE_TTL_MINUTES} minutes.\n"
-        "If you didn't request this code, you can ignore this email.",
+        "Hey Coug, come on in",
+        "Enter this code to sign in.",
+        f"It works once, for {CODE_TTL_MINUTES} minutes. We'll never ask you to share it. "
+        "Didn't ask for it? You can ignore this email.",
+        code,
     )
 
 
-def send_notification_email(to_email: str, subject: str, body: str) -> None:
+def send_notification_email(to_email: str, subject: str, body: str, label: str, path: str) -> None:
     """In-app notifications still work when outbound alerts are disabled."""
     if os.getenv("EMAIL_NOTIFICATIONS", "true").lower() in {"false", "0", "off"}:
         return
@@ -216,7 +221,7 @@ def send_notification_email(to_email: str, subject: str, body: str) -> None:
         enforce_rate_limit("notify-global", 300, 3600)
     except HTTPException:
         return
-    mail.deliver(to_email, subject, f"{body}\n\nOpen ZZU Thrift to see the details.")
+    mail.deliver(to_email, subject, "We found one for you", body, "Good finds go fast.", "", label, path)
 
 
 def send_report_alert(to_email: str) -> None:
@@ -228,7 +233,12 @@ def send_report_alert(to_email: str) -> None:
     mail.deliver(
         to_email,
         "New report on ZZU Thrift",
-        "Someone sent a report that needs a review.\n\nSign in to ZZU Thrift and open Operations to see it.",
+        "A report needs you",
+        "Someone flagged something on the site.",
+        "The details stay on the site, so you'll need to be signed in.",
+        "",
+        "Review the report",
+        "/admin",
     )
 
 

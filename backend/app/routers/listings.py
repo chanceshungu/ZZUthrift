@@ -366,7 +366,9 @@ def create_listing(
             send_notification_email,
             email,
             f"New match: {listing.title}",
-            "A new listing matches a Wanted post or saved search.",
+            f"“{listing.title}” was just listed. It fits your Wanted post or saved search.",
+            "See the listing",
+            f"/listing/{listing.id}",
         )
     return _decorate(listing, db, user)
 

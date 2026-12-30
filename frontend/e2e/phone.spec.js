@@ -108,8 +108,8 @@ for (const width of [320, 390, 1280]) {
     await expect(page).toHaveURL(`/profile/${seller.id}`)
     await page.goBack()
     await expect(name).toBeVisible()
-    const photoBox = await pinned.locator('.convo-thumb').boundingBox()
-    await page.mouse.click(photoBox.x + 20, photoBox.y + 20)
+    // The item's link covers the photo, so force skips the check that nothing is on top.
+    await pinned.locator('.convo-thumb').click({ position: { x: 20, y: 20 }, force: true })
     await expect(page).toHaveURL(`/listing/${listing.id}`)
   })
 }

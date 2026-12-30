@@ -81,7 +81,8 @@ invitations.
    connections from the internet. The server updates the database tables each time it starts.
 4. Add the domain in the web service's settings and create the DNS record Render shows. Then set
    `CORS_ORIGINS` to the exact address, such as `https://example.com`. Separate several addresses with
-   commas and no spaces. Without it, only the `onrender.com` address can sign in.
+   commas and no spaces. Without it, only the `onrender.com` address can sign in. Emails take their links
+   and photo from the first address.
 
 Keep the web service at one instance, because live messages do not cross between instances. New
 versions go live only when you press **Manual Deploy**.

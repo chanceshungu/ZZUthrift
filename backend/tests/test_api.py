@@ -748,10 +748,10 @@ def test_resend_sign_in_and_notifications(client, monkeypatch):
     assert code not in options["json"]["subject"]
     assert client.post("/auth/verify", json={"email": email, "code": code, **CONSENT}).status_code == 200
     monkeypatch.setenv("EMAIL_NOTIFICATIONS", "false")
-    auth.send_notification_email(email, "Test", "Muted")
+    auth.send_notification_email(email, "Test", "Muted", "See the listing", "/listing/1")
     assert len(calls) == 1
     monkeypatch.setenv("EMAIL_NOTIFICATIONS", "true")
-    auth.send_notification_email(email, "Test", "New match")
+    auth.send_notification_email(email, "Test", "New match", "See the listing", "/listing/1")
     assert len(calls) == 2 and "New match" in calls[1][1]["json"]["text"]
 
 

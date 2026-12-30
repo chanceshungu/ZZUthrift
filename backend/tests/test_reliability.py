@@ -491,7 +491,7 @@ def test_busy_email_provider_is_retried_but_a_used_up_allowance_is_not(monkeypat
     monkeypatch.setenv("RESEND_FROM", "codes@example.com")
     monkeypatch.setattr(mail.httpx, "post", post)
     monkeypatch.setattr(mail.time, "sleep", waits.append)
-    mail.deliver("student@wsu.edu", "Code", "123456")
+    mail.deliver("student@wsu.edu", "Code", "Hey", "123456")
     assert len(sent) == calls and len(waits) == calls - 1
     assert ("allowance is used up" in caplog.text) == (calls == 1)
 
