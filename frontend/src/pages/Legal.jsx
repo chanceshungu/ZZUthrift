@@ -49,7 +49,7 @@ export default function Legal() {
       <p>We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or add third-party trackers. The optional campus map has its own usage tracking, described below. ZZU Thrift has no AI features, and we don't use your content to train AI models.</p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>One essential cookie keeps you signed in for up to 30 days. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.</p>
+      <p>One essential cookie keeps you signed in for up to 30 days after your last visit. If you turn off “Keep me signed in”, the cookie is meant to go when you close your browser. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.</p>
 
       <h3>Who can see it</h3>
       <ul>
@@ -67,7 +67,7 @@ export default function Legal() {
         <li>Deleted listings can be restored for 7 days. After that we erase their photos. We keep the listing's text for related conversations and ratings until you delete your account.</li>
         <li>Messages are deleted after 1 year. Safety reports are deleted after 1 year once they are resolved. We keep an open report, and any message it is about, until the review ends.</li>
         <li>Usage records are deleted after 90 days.</li>
-        <li>Sign-in sessions end after 30 days, and expired ones are deleted. Attempt counters are deleted after 14 days without use.</li>
+        <li>Sign-in sessions end 30 days after your last visit, or 12 hours after it if you turned off “Keep me signed in”. Expired ones are deleted. Attempt counters are deleted after 14 days without use.</li>
         <li>Sign-ups that never confirm their email are deleted after 7 days.</li>
         <li>Other account data stays until you delete it or your account. Backup copies can remain for a limited time.</li>
       </ul>

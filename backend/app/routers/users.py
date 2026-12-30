@@ -177,7 +177,7 @@ def export_my_data(
     return {
         "account": _rows([user], "login_code_hash", "login_code_expires", "login_code_attempts")[0],
         "consents": _rows(db.query(ConsentRecord).filter_by(**mine)),
-        "sessions": _rows(db.query(AuthSession).filter_by(**mine), "refresh_token_hash"),
+        "sessions": _rows(db.query(AuthSession).filter_by(**mine), "refresh_token_hash", "previous_token_hash"),
         "listings": _rows(listings, "ai_meta"),
         "photos": _rows(db.query(MediaAsset).filter_by(owner_id=user.id)),
         "messages_sent": _rows(db.query(Message).filter_by(sender_id=user.id), "client_id"),

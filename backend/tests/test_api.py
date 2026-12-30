@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -664,24 +665,63 @@ def test_offers_name_the_item_and_both_people(client: TestClient):
     assert (offer["title"], offer["cover"]) == (title, None)
 
 
-def test_refresh_rotation_and_logout_revocation(client: TestClient):
-    response = client.post(
-        "/auth/request-code", json={"email": "session@wsu.edu", "name": "Session Coug", **CONSENT}
-    )
-    client.post(
-        "/auth/verify",
-        json={"email": "session@wsu.edu", "code": response.json()["debug_code"], **CONSENT},
-    )
-    old_refresh = client.cookies.get("zzu_refresh")
-    refreshed = client.post("/auth/refresh")
-    assert refreshed.status_code == 200
-    assert client.cookies.get("zzu_refresh") != old_refresh
+def sign_in(client: TestClient, email: str, **choices):
+    sent = client.post("/auth/request-code", json={"email": email, "name": "Session Coug", **CONSENT})
+    return client.post("/auth/verify", json={"email": email, "code": sent.json()["debug_code"], **CONSENT, **choices})
+
+
+def refresh_with(client: TestClient, key: str):
     client.cookies.clear()
-    client.cookies.set("zzu_refresh", old_refresh, path="/auth")
+    client.cookies.set("zzu_refresh", key, path="/auth")
+    response = client.post("/auth/refresh")
+    return response, response.cookies.get("zzu_refresh")
+
+
+def test_refresh_rotation_and_logout_revocation(client: TestClient):
+    sign_in(client, "session@wsu.edu")
+    first = client.cookies.get("zzu_refresh")
+    # Two tabs opened together, or a page closed before the answer came: the same key gets the same successor.
+    refreshed, second = refresh_with(client, first)
+    assert refreshed.status_code == 200 and second != first
+    assert refresh_with(client, first)[1] == second
+    # Once the new key has been used, the oldest one is dead.
+    refreshed, third = refresh_with(client, second)
+    assert refreshed.status_code == 200 and third not in (first, second)
+    assert refresh_with(client, first)[0].status_code == 401
+    token = refreshed.json()["token"]
+    exported = client.get("/users/me/export", headers=headers(token))
+    assert exported.status_code == 200 and "token_hash" not in exported.text
+    assert client.post("/auth/logout", headers=headers(token)).status_code == 204
+    assert client.get("/auth/me", headers=headers(token)).status_code == 401
+    assert refresh_with(client, third)[0].status_code == refresh_with(client, second)[0].status_code == 401
+
+
+@pytest.mark.parametrize(("choice", "length", "cookie_age"), [
+    ({}, timedelta(days=30), "Max-Age=2592000"),
+    ({"remember": False}, timedelta(hours=12), None),
+])
+def test_each_visit_restarts_the_time_a_sign_in_lasts(client: TestClient, choice, length, cookie_age):
+    from app.database import SessionLocal
+    from app.models import AuthSession, utcnow
+
+    def left():
+        with SessionLocal() as db:
+            return db.query(AuthSession).one().expires_at.replace(tzinfo=None) - utcnow().replace(tzinfo=None)
+
+    def check(response):
+        cookie = response.headers["set-cookie"]
+        assert (cookie_age in cookie) if cookie_age else ("max-age" not in cookie.lower() and "expires" not in cookie.lower())
+        assert timedelta(0) <= length - left() < timedelta(minutes=1)
+
+    check(sign_in(client, "visits@wsu.edu", **choice))
+    with SessionLocal() as db:
+        db.query(AuthSession).one().expires_at = utcnow() + timedelta(minutes=5)
+        db.commit()
+    check(client.post("/auth/refresh"))
+    with SessionLocal() as db:
+        db.query(AuthSession).one().expires_at = utcnow() - timedelta(seconds=1)
+        db.commit()
     assert client.post("/auth/refresh").status_code == 401
-    new_token = refreshed.json()["token"]
-    assert client.post("/auth/logout", headers=headers(new_token)).status_code == 204
-    assert client.get("/auth/me", headers=headers(new_token)).status_code == 401
 
 
 def test_basic_text_moderation(client: TestClient):

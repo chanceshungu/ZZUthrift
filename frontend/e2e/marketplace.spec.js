@@ -289,7 +289,7 @@ test('a rate-limited registration resend preserves the original code and name', 
   await expect(page.getByRole('alert')).toContainText('Too many attempts')
   await expect(code).toHaveValue('012345')
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeEnabled()
-  expect(requests[1]).toEqual({ name: 'Test Student', email: 'student@wsu.edu', terms_version: '2026-12-31', age_confirmed: true })
+  expect(requests[1]).toEqual({ name: 'Test Student', email: 'student@wsu.edu', terms_version: '2027-01-01', age_confirmed: true })
   await page.getByRole('button', { name: 'Use another email' }).click()
   await expect(page.getByLabel('WSU email')).toBeEditable()
 })

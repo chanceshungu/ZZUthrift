@@ -51,6 +51,9 @@ ALTERS = [
     "CREATE INDEX IF NOT EXISTS ix_offers_expires_at ON offers (expires_at)",
     "ALTER TABLE messages ADD COLUMN client_id VARCHAR(36)",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_messages_sender_client ON messages (sender_id, client_id)",
+    "ALTER TABLE auth_sessions ADD COLUMN previous_token_hash VARCHAR(64)",
+    "CREATE INDEX IF NOT EXISTS ix_auth_sessions_previous_token_hash ON auth_sessions (previous_token_hash)",
+    "ALTER TABLE auth_sessions ADD COLUMN remember BOOLEAN NOT NULL DEFAULT 1",
 ]
 
 

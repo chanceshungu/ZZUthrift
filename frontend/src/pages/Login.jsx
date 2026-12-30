@@ -24,6 +24,7 @@ export function CodeFlow({ register }) {
   const [code, setCode] = useState('')
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [confirmAge, setConfirmAge] = useState(false)
+  const [remember, setRemember] = useState(true)
   // Returning students agreed already. The server says when someone still has to, or when the rules changed.
   const [askAgain, setAskAgain] = useState(false)
   const newAccount = register || (demo && email === 'demo.student@wsu.edu')
@@ -93,7 +94,7 @@ export function CodeFlow({ register }) {
     if (askAgain && (!acceptTerms || !confirmAge)) return setError('Confirm your age and accept the terms to continue.')
     setPending('verify')
     try {
-      const res = await api('/auth/verify', { method: 'POST', body: { email: email.trim(), code, terms_version: acceptTerms ? termsVersion : null, age_confirmed: confirmAge } })
+      const res = await api('/auth/verify', { method: 'POST', body: { email: email.trim(), code, terms_version: acceptTerms ? termsVersion : null, age_confirmed: confirmAge, remember } })
       signIn(res.token, res.user)
       track(register ? 'register' : 'verify', {})
       navigate('/')
@@ -147,6 +148,10 @@ export function CodeFlow({ register }) {
                 {errors.message('email')}
               </div>
               {newAccount && consent}
+              <div className="sign-in-checks sign-in-remember">
+                <label className="check-field"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} disabled={busy} aria-describedby="remember-hint" /> Keep me signed in</label>
+                <p className="hint" id="remember-hint">Turn this off on a shared computer.</p>
+              </div>
               <button className="btn btn-crimson btn-block" disabled={busy}>
                 {busy ? 'Sending…' : demo ? 'Get demo code' : 'Email me a code'}
               </button>

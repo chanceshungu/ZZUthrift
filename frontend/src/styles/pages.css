@@ -981,6 +981,9 @@ body:has(.conversation-page) :is(.masthead, .bottom-nav) { background: var(--can
 .sign-in .form-intro { margin-bottom: var(--space-6); overflow-wrap: anywhere; }
 .sign-in-checks { font-size: var(--text-small); }
 .sign-in-checks .check-field { gap: var(--space-3); min-height: var(--space-11); }
+/* The hint starts under its label, past the 22px box and the gap. */
+.sign-in-remember .hint { margin: calc(-1 * var(--space-2)) 0 0 calc(22px + var(--space-3)); }
+.sign-in-checks + .sign-in-remember { margin-top: calc(-1 * var(--space-4)); }
 .sign-in-more { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--space-3); }
 .sign-in-more .btn { padding-inline: 0; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
 .hint.sign-in-note { margin: var(--space-6) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--line); font-size: var(--text-caption); }

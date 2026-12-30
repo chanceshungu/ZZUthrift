@@ -109,24 +109,25 @@ def verify(
     if first_time:
         db.add(ProductEvent(name="signed_up"))
         background_tasks.add_task(site_alerts.signed_up)
-    token, refresh_token = auth.create_session(user, db)
+    token, refresh_token = auth.create_session(user, data.remember, db)
     db.commit()
-    auth.set_refresh_cookie(response, refresh_token, request)
+    auth.set_refresh_cookie(response, refresh_token, data.remember, request)
     return {"token": token, "user": user}
 
 
 @router.post("/refresh", response_model=schemas.TokenOut)
 def refresh(request: Request, response: Response, db: Session = Depends(get_db)):
     auth.enforce_trusted_origin(request)
-    session = auth.session_from_refresh(request.cookies.get("zzu_refresh", ""), db)
+    presented = request.cookies.get("zzu_refresh", "")
+    session = auth.session_from_refresh(presented, db)
     if not session:
         raise HTTPException(401, "Session expired. Sign in again.")
     user = db.get(User, session.user_id)
     if not auth.eligible(user):
         raise HTTPException(401, "Sign in again to confirm your eligibility and terms.")
-    token, refresh_token = auth.rotate_session(session, user)
+    token, refresh_token = auth.rotate_session(session, user, presented)
     db.commit()
-    auth.set_refresh_cookie(response, refresh_token, request)
+    auth.set_refresh_cookie(response, refresh_token, session.remember, request)
     return {"token": token, "user": user}
 
 

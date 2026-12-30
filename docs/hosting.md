@@ -58,7 +58,7 @@ every morning. Leave it empty to turn them off. Never send copies of sign-in cod
 
 The free plan sends 100 emails a day, and the count restarts at midnight UTC. After that, nobody can get
 a code until the next day. Invite students in groups of about 70 a day, which leaves room for resent codes
-and people signing back in. A sign-in lasts 30 days. If the log says the Resend allowance is used up, pause
+and people signing back in. A sign-in lasts 30 days from the last visit. If the log says the Resend allowance is used up, pause
 invitations.
 
 ## 4. Create the services on Render

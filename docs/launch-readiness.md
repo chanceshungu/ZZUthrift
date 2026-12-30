@@ -68,7 +68,7 @@ requests have limits and timeouts. Setup: give the app a database login that can
 | Data integrity | Done. Offers change with compare-and-update, and selling an item ends its other offers. |
 | Timeouts and failures | Done for the database, storage, email and browser requests. One failed photo no longer stops cleanup. |
 | Safe retries | Done. Retried messages and offers are stored once. Reconnections are spread out. |
-| Sign-in | Done. Sessions end after 30 days, and students can sign out everywhere. Owner: operators sign in with email codes only, so protect their WSU mailboxes with multi-factor sign-in. |
+| Sign-in | Done. Sessions end 30 days after the last visit, or after 12 hours if someone chooses not to stay signed in, and students can sign out everywhere. Owner: operators sign in with email codes only, so protect their WSU mailboxes with multi-factor sign-in. |
 | Access control | Done, with two-account tests. Buyers' identities are now visible only to the buyer and seller. |
 | Input and uploads | Done. Request size, paging and list lengths are limited. |
 | Logs and alerts | Request IDs, private structured logs and cleanup and backup warnings are in place. Sentry watches `/api/ready` and receives errors without personal details. Setup: `SENTRY_DSN` and one test alert. |

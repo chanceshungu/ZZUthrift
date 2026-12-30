@@ -34,6 +34,7 @@ JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-change-me")
 JWT_ALG = "HS256"
 ACCESS_TOKEN_TTL_MINUTES = 15
 REFRESH_TOKEN_TTL_DAYS = 30
+SHARED_COMPUTER_TTL_HOURS = 12  # Some browsers keep the cookie after closing, so the server ends it too.
 CODE_TTL_MINUTES = 10
 DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true").lower() in {
     "1",
@@ -44,7 +45,7 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
-TERMS_VERSION = "2026-12-31"
+TERMS_VERSION = "2027-01-01"
 
 
 def eligible(user: User | None) -> bool:
@@ -251,12 +252,22 @@ def make_token(user: User, session_id: int) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALG)
 
 
-def create_session(user: User, db: Session) -> tuple[str, str]:
+def _hash(refresh_token: str) -> str:
+    return hashlib.sha256(refresh_token.encode()).hexdigest()
+
+
+def _session_end(remember: bool) -> datetime:
+    length = timedelta(days=REFRESH_TOKEN_TTL_DAYS) if remember else timedelta(hours=SHARED_COMPUTER_TTL_HOURS)
+    return datetime.now(UTC) + length
+
+
+def create_session(user: User, remember: bool, db: Session) -> tuple[str, str]:
     refresh_token = secrets.token_urlsafe(48)
     session = AuthSession(
         user_id=user.id,
-        refresh_token_hash=hashlib.sha256(refresh_token.encode()).hexdigest(),
-        expires_at=datetime.now(UTC) + timedelta(days=REFRESH_TOKEN_TTL_DAYS),
+        refresh_token_hash=_hash(refresh_token),
+        remember=remember,
+        expires_at=_session_end(remember),
     )
     db.add(session)
     db.flush()
@@ -264,8 +275,11 @@ def create_session(user: User, db: Session) -> tuple[str, str]:
 
 
 def session_from_refresh(refresh_token: str, db: Session) -> AuthSession | None:
-    token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
-    session = db.query(AuthSession).filter_by(refresh_token_hash=token_hash, revoked=False).first()
+    token_hash = _hash(refresh_token)
+    session = db.query(AuthSession).filter(
+        (AuthSession.refresh_token_hash == token_hash) | (AuthSession.previous_token_hash == token_hash),
+        AuthSession.revoked.is_(False),
+    ).first()
     if not session:
         return None
     expires = session.expires_at
@@ -276,17 +290,21 @@ def session_from_refresh(refresh_token: str, db: Session) -> AuthSession | None:
     return session
 
 
-def rotate_session(session: AuthSession, user: User) -> tuple[str, str]:
-    refresh_token = secrets.token_urlsafe(48)
-    session.refresh_token_hash = hashlib.sha256(refresh_token.encode()).hexdigest()
+def rotate_session(session: AuthSession, user: User, presented: str) -> tuple[str, str]:
+    """Swap the key and restart the clock. One key always leads to the same next key, so two tabs
+    refreshing together, or a retry after a lost answer, agree on it."""
+    refresh_token = hmac.new(JWT_SECRET.encode(), f"refresh:{presented}".encode(), hashlib.sha256).hexdigest()
+    session.previous_token_hash = _hash(presented)
+    session.refresh_token_hash = _hash(refresh_token)
+    session.expires_at = _session_end(session.remember)
     return make_token(user, session.id), refresh_token
 
 
-def set_refresh_cookie(response: Response, refresh_token: str, request: Request) -> None:
+def set_refresh_cookie(response: Response, refresh_token: str, remember: bool, request: Request) -> None:
     response.set_cookie(
         "zzu_refresh",
         refresh_token,
-        max_age=REFRESH_TOKEN_TTL_DAYS * 86400,
+        max_age=REFRESH_TOKEN_TTL_DAYS * 86400 if remember else None,
         httponly=True,
         secure=os.getenv("ENVIRONMENT", "development").lower() == "production",
         samesite=os.getenv("REFRESH_COOKIE_SAMESITE", "lax"),
