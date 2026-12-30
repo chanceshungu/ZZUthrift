@@ -101,7 +101,7 @@ def deliver(
     text = "\n\n".join(part for part in (body, code or (label and f"{label}: {url}"), note) if part)
     action = CODE.format(code=escape(code)) if code else BUTTON.format(url=escape(url), label=escape(label))
     page = PAGE.format(
-        subject=escape(subject), heading=escape(heading), body=escape(body), note=escape(note), site=escape(site),
+        subject=escape(subject), heading=escape(heading), body=escape(body).replace("\n", "<br>"), note=escape(note), site=escape(site),
         action=action if code or label else "",
     )
     _outbox.submit(_send, recipient, subject, text, page)

@@ -45,6 +45,9 @@ services:
         value: resend
       - key: EMAIL_NOTIFICATIONS
         value: "false"
+      # Sign-up and report alerts and a daily summary go here. They never hold codes or student details.
+      - key: OPERATOR_EMAIL
+        value: zzuthrift@gmail.com
       - key: RESEND_FROM
         sync: false
       - key: RESEND_API_KEY

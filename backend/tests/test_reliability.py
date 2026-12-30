@@ -354,7 +354,7 @@ def test_cleanup_applies_retention_and_survives_storage_failure(client, monkeypa
         assert cleanup.run()["failed_uploads"] == 1
     with SessionLocal() as db:
         assert [user.email for user in db.query(User)] == ["new.coug@wsu.edu"]
-        assert db.query(ProductEvent).count() == 1
+        assert db.query(ProductEvent).filter_by(name="visit").count() == 1
         assert db.query(MediaAsset).count() == 1
         assert db.query(JobRun).one().ok is False
     assert cleanup._due()

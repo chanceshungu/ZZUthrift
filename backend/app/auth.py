@@ -44,7 +44,7 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
-TERMS_VERSION = "2026-12-30"
+TERMS_VERSION = "2026-12-31"
 
 
 def eligible(user: User | None) -> bool:

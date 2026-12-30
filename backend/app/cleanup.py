@@ -12,6 +12,7 @@ from time import time
 
 from sqlalchemy.orm import Session
 
+from . import site_alerts
 from .database import Base, SessionLocal
 from .models import (
     AuthSession,
@@ -177,6 +178,10 @@ async def run_daily() -> None:
                 await asyncio.to_thread(run)
         except Exception:
             logger.exception("Cleanup failed")
+        try:
+            await asyncio.to_thread(site_alerts.daily_summary)
+        except Exception:
+            logger.exception("Daily summary failed")
         await asyncio.sleep(3600)
 
 

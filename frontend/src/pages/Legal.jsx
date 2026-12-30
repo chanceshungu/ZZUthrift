@@ -89,7 +89,7 @@ export default function Legal() {
 
       <h2 id="contact">Contact</h2>
       <p>
-        For legal notices, safety concerns, support, privacy questions or account deletion, email <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
+        For legal notices, safety concerns, support, privacy questions or account deletion, email <a href={`mailto:${supportEmail}?subject=ZZU%20Thrift%20question`}>{supportEmail}</a>.
       </p>
       <p className="hint">
         ZZU Thrift is a student-run project and is not an official Washington State

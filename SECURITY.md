@@ -5,7 +5,7 @@
 Do not create a public issue that exposes student data, account tokens, or system secrets.
 Contact the operating team privately with reproducible steps and the affected routes.
 
-Use `chance.shungu@wsu.edu` for private vulnerability reports and follow the [legal and safety operations guide](docs/legal-operations.md#security-incident-and-breach-response) for triage, escalation and breach notification.
+Use `zzuthrift@gmail.com` for private vulnerability reports and follow the [legal and safety operations guide](docs/legal-operations.md#security-incident-and-breach-response) for triage, escalation and breach notification.
 
 ## Sessions and real-time messages
 

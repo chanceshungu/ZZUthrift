@@ -53,6 +53,8 @@ site an admin token.
 
 Codes cannot reach students from Resend's test sender, and the server refuses to start with it.
 Activity emails start turned off (`EMAIL_NOTIFICATIONS`) so sign-in codes get the daily allowance.
+`OPERATOR_EMAIL` gets an alert for each new sign-up and report, at most 10 of each a day, and a summary
+every morning. Leave it empty to turn them off. Never send copies of sign-in codes to it.
 
 The free plan sends 100 emails a day, and the count restarts at midnight UTC. After that, nobody can get
 a code until the next day. Invite students in groups of about 70 a day, which leaves room for resent codes

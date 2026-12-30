@@ -3,9 +3,9 @@ import os
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
-from .. import auth, schemas, ws
+from .. import auth, schemas, site_alerts, ws
 from ..database import get_db
-from ..models import AuthSession, ConsentRecord, User, utcnow
+from ..models import AuthSession, ConsentRecord, ProductEvent, User, utcnow
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -43,6 +43,7 @@ def request_code(
         pass
 
     code = auth.issue_login_code(user)
+    db.add(ProductEvent(name="code_requested"))  # Counted for the daily summary, not linked to anyone.
     db.commit()
     background_tasks.add_task(auth.send_code_email, email, code)
 
@@ -57,6 +58,7 @@ def verify(
     data: schemas.VerifyCodeIn,
     request: Request,
     response: Response,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     email = data.email.strip().lower()
@@ -77,6 +79,7 @@ def verify(
         User.email_verified_at: utcnow(),
     }
     newly_accepted = not auth.eligible(user)
+    first_time = user.email_verified_at is None
     if newly_accepted:
         if data.terms_version != auth.TERMS_VERSION or not data.age_confirmed:
             raise HTTPException(403, "Confirm you are 18 or older and accept the current terms to continue.")
@@ -103,6 +106,9 @@ def verify(
         raise HTTPException(401, "That code is wrong or expired. Request a new one.")
     if newly_accepted:
         db.add(ConsentRecord(user_id=user.id, version=auth.TERMS_VERSION, method="checkbox_and_email_code"))
+    if first_time:
+        db.add(ProductEvent(name="signed_up"))
+        background_tasks.add_task(site_alerts.signed_up)
     token, refresh_token = auth.create_session(user, db)
     db.commit()
     auth.set_refresh_cookie(response, refresh_token, request)

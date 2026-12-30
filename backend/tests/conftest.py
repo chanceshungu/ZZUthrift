@@ -14,7 +14,7 @@ os.environ.update(
     STORAGE_BACKEND="local",
     JWT_SECRET="test-secret-that-is-at-least-32-bytes",
 )
-for name in ("SMTP_HOST", "CLIENT_IP_HEADER", "AUTO_CLEANUP"):
+for name in ("SMTP_HOST", "CLIENT_IP_HEADER", "AUTO_CLEANUP", "OPERATOR_EMAIL"):
     os.environ.pop(name, None)
 
 import pytest  # noqa: E402

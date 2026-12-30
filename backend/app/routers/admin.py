@@ -6,7 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from .. import auth, schemas
+from .. import auth, schemas, site_alerts
 from ..database import get_db
 from ..models import Listing, ListingStatus, ModerationAction, Notification, User, WantedPost
 
@@ -25,6 +25,7 @@ def alert_admins(db: Session, background_tasks: BackgroundTasks, body: str) -> N
     for admin in db.query(User).filter(User.is_admin.is_(True), User.suspended_at.is_(None)):
         db.add(Notification(user_id=admin.id, kind="report", title="New report to review", body=body, url="/admin"))
         background_tasks.add_task(auth.send_report_alert, admin.email)
+    background_tasks.add_task(site_alerts.reported, body)
 
 
 RULES = {
