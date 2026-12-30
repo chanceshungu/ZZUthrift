@@ -30,7 +30,7 @@ from ..models import (
 )
 from ..moderation import ensure_allowed_text
 from ..profile_privacy import blocked_between
-from .admin import alert_admins, tell_owner
+from .admin import alert_admins, require_confirmed_admin, tell_owner
 from .listings import close_offers
 
 router = APIRouter(tags=["trust and activity"])
@@ -153,9 +153,8 @@ def update_report(
 @router.post("/admin/listings/{listing_id}/remove")
 def remove_listing(
     listing_id: int, data: schemas.ModerationIn,
-    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+    db: Session = Depends(get_db), user: User = Depends(require_confirmed_admin),
 ):
-    _require_admin(user)
     listing = db.get(Listing, listing_id)
     if not listing:
         raise HTTPException(404, "Listing not found")
@@ -176,9 +175,8 @@ def remove_listing(
 @router.post("/admin/users/{user_id}/{action}")
 def moderate_user(
     user_id: int, action: str, data: schemas.ModerationIn, background_tasks: BackgroundTasks,
-    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+    db: Session = Depends(get_db), user: User = Depends(require_confirmed_admin),
 ):
-    _require_admin(user)
     target = db.query(User).filter(User.id == user_id).with_for_update().first()
     if not target:
         raise HTTPException(404, "Account not found")

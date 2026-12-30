@@ -384,6 +384,8 @@ class AuthSession(Base):
     remember: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The last time this sign-in entered an emailed code. Big admin actions need a recent one.
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True, default=utcnow)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 

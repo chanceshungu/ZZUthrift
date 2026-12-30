@@ -48,6 +48,38 @@ const confirmWith = async (page, button) => {
   await expect(dialog).toHaveCount(0)
 }
 
+test('a big admin action asks for a new code once', async ({ page }) => {
+  const sent = await serve(page)
+  let confirmed = false
+  await page.route('http://localhost:8000/admin/**', route => {
+    const { pathname } = new URL(route.request().url())
+    if (route.request().method() !== 'POST') return route.fallback()
+    if (pathname === '/admin/confirm-code') return route.fulfill({ json: { ok: true } })
+    if (pathname === '/admin/confirm') {
+      confirmed = route.request().postDataJSON().code === '123456'
+      return confirmed ? route.fulfill({ json: { ok: true } }) : route.fulfill({ status: 400, json: { detail: 'That code is wrong or expired. Request a new one.' } })
+    }
+    return confirmed ? route.fallback() : route.fulfill({ status: 428, json: { detail: 'Enter a new code from your email to continue.' } })
+  })
+  await page.goto('/admin?tab=members')
+  await page.getByRole('button', { name: 'Suspend Coug 8' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel(/^Reason/).fill('Breaks the rules')
+  await dialog.getByRole('button', { name: 'Suspend account' }).click()
+  const code = dialog.getByLabel('Code from your email')
+  await expect(code).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Suspend account' })).toBeDisabled()
+  await code.fill('111111')
+  await dialog.getByRole('button', { name: 'Suspend account' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('wrong or expired')
+  await expect(dialog.getByLabel(/^Reason/)).toHaveValue('Breaks the rules')
+  await code.fill('123456')
+  await dialog.getByRole('button', { name: 'Suspend account' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Restore Coug 8' })).toBeVisible()
+  expect(sent).toEqual([['/admin/users/8/suspend', { reason: 'Breaks the rules' }]])
+})
+
 test('an admin finds a member, then suspends and restores them', async ({ page }) => {
   const sent = await serve(page)
   await page.goto('/admin')

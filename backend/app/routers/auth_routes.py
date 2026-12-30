@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from .. import auth, schemas, site_alerts, ws
 from ..database import get_db
-from ..models import AuthSession, ConsentRecord, ProductEvent, User, utcnow
+from ..models import AuthSession, ConsentRecord, Notification, ProductEvent, User, utcnow
 from ..moderation import ensure_allowed_text, ensure_own_name
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -133,9 +133,17 @@ def verify(
     if first_time:
         db.add(ProductEvent(name="signed_up"))
         background_tasks.add_task(site_alerts.signed_up)
+    if user.is_admin:
+        background_tasks.add_task(site_alerts.admin_signed_in)
+    elif not first_time and not auth.knows_device(request, user):
+        db.add(Notification(
+            user_id=user.id, kind="security", title="Sign-in from a new device", url="/settings",
+            body="Not you? Change your WSU password, then choose Sign out everywhere in Settings.",
+        ))
+        background_tasks.add_task(auth.send_new_device_email, user.email)
     token, refresh_token = auth.create_session(user, data.remember, db)
     db.commit()
-    auth.set_refresh_cookie(response, refresh_token, data.remember, request)
+    auth.set_refresh_cookie(response, refresh_token, data.remember, request, user)
     return {"token": token, "user": user}
 
 
@@ -151,7 +159,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
         raise HTTPException(401, "Sign in again to confirm your eligibility and terms.")
     token, refresh_token = auth.rotate_session(session, user, presented)
     db.commit()
-    auth.set_refresh_cookie(response, refresh_token, session.remember, request)
+    auth.set_refresh_cookie(response, refresh_token, session.remember, request, user)
     return {"token": token, "user": user}
 
 

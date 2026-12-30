@@ -49,7 +49,7 @@ export default function Legal() {
       <p>We don't collect passwords, payment details or precise location. We don't sell personal data, show third-party ads or add third-party trackers. The optional campus map has its own usage tracking, described below. ZZU Thrift has no AI features, and we don't use your content to train AI models.</p>
 
       <h3>Cookies and storage on your device</h3>
-      <p>One essential cookie keeps you signed in for up to 30 days after your last visit. If you turn off “Keep me signed in”, the cookie is meant to go when you close your browser. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.</p>
+      <p>One essential cookie keeps you signed in for up to 30 days after your last visit. If you turn off “Keep me signed in”, the cookie is meant to go when you close your browser. A second security cookie remembers that this browser has used your account, for up to 180 days after your last visit, so we can tell you when a new device signs in. It can’t sign anyone in. Your browser also stores your color theme, search filters, recently viewed listings and unfinished listing drafts. We use no advertising or analytics cookies.</p>
 
       <h3>Who can see it</h3>
       <ul>

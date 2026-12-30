@@ -49,15 +49,40 @@ export default function ModerateDialog({ target, onClose, onDone }) {
   const tellsOwner = !['suspend', 'restore'].includes(target.kind)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // The server asks for a new emailed code when the last one was over 15 minutes ago.
+  const [asking, setAsking] = useState(false)
+  const [code, setCode] = useState('')
+  const [devCode, setDevCode] = useState('')
+
+  const sendCode = async () => {
+    const sent = await api('/admin/confirm-code', { method: 'POST' })
+    setDevCode(sent.debug_code || '')
+    setCode('')
+    setAsking(true)
+  }
+
+  const resend = async () => {
+    setBusy(true)
+    setError('')
+    try { await sendCode(); notify('We sent a new code.') } catch (err) { setError(err.message) }
+    setBusy(false)
+  }
 
   const submit = async event => {
     event.preventDefault()
     setBusy(true)
     setError('')
     try {
+      if (asking) {
+        await api('/admin/confirm', { method: 'POST', body: { code } })
+        setAsking(false)
+      }
       await api(path(target.id), { method: 'POST', body: { reason: reason.trim(), ...(tellsOwner && { rule }) } })
     } catch (err) {
-      setError(err.message)
+      try {
+        if (err.status === 428) await sendCode()
+        else setError(err.message)
+      } catch (failed) { setError(failed.message) }
       setBusy(false)
       return
     }
@@ -81,7 +106,16 @@ export default function ModerateDialog({ target, onClose, onDone }) {
           <textarea id="moderation-reason" required minLength={3} maxLength={1000} value={reason}
             onChange={event => setReason(event.target.value)} disabled={busy} />
         </div>
-        <button className="btn btn-crimson" disabled={busy || reason.trim().length < 3}>{busy ? 'Saving…' : label}</button>
+        {asking && <div className="field">
+          <label htmlFor="moderation-code">Code from your email</label>
+          <input id="moderation-code" value={code} onChange={event => setCode(event.target.value)} inputMode="numeric"
+            autoComplete="one-time-code" maxLength={6} autoFocus aria-describedby="moderation-code-hint" disabled={busy} />
+          <p className="hint" id="moderation-code-hint">
+            {devCode ? `Development code: ${devCode}` : 'We emailed you a code to check it’s really you. After this, you won’t need another for 15 minutes.'}
+          </p>
+          <button type="button" className="link-button" disabled={busy} onClick={resend}>Send a new code</button>
+        </div>}
+        <button className="btn btn-crimson" disabled={busy || reason.trim().length < 3 || (asking && !/^\d{6}$/.test(code))}>{busy ? 'Saving…' : label}</button>
       </form>
     </ActionDialog>
   )

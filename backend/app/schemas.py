@@ -94,8 +94,11 @@ class TokenOut(BaseModel):
     user: "UserOut"
 
 
-class DeleteAccountIn(BaseModel):
+class CodeIn(BaseModel):
     code: str = Field(pattern=r"^\d{6}$")
+
+
+class DeleteAccountIn(CodeIn):
     confirm: str = Field(pattern="^DELETE$")
 
 

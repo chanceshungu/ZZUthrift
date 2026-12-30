@@ -34,6 +34,14 @@ def signed_up() -> None:
     )
 
 
+def admin_signed_in() -> None:
+    _send(
+        "admin", "Admin sign-in on ZZU Thrift", "An admin just signed in",
+        "Someone signed in to an admin account on ZZU Thrift. If it was you, you're all set.",
+        "If it wasn't you, change your WSU password, then sign in and choose Sign out everywhere in Settings.",
+    )
+
+
 def reported(body: str) -> None:
     _send(
         "report", "New report on ZZU Thrift", "A report needs you", body,

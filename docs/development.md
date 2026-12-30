@@ -95,7 +95,7 @@ For a split deployment use a same-site API origin, configure the frontend's
 `VITE_API_BASE` at build time and run `alembic upgrade head` in the backend
 environment before startup.
 
-The current Alembic revision is `20261222_0009`. Existing accounts must accept the current terms and confirm age at their next sign-in. For an existing local SQLite database created through `create_all`, run `python -m app.migrate` before startup. Use Alembic for deployed databases.
+The current Alembic revision is `20261230_0011`. Existing accounts must accept the current terms and confirm age at their next sign-in. For an existing local SQLite database created through `create_all`, run `python -m app.migrate` before startup. Use Alembic for deployed databases.
 
 See [legal and safety operations](legal-operations.md) for moderation, account deletion, copyright notices and breach response.
 

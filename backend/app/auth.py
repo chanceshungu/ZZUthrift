@@ -36,6 +36,11 @@ ACCESS_TOKEN_TTL_MINUTES = 15
 REFRESH_TOKEN_TTL_DAYS = 30
 MAX_SESSION_DAYS = 180  # Even with visits, so a lost phone or a former student's sign-in ends.
 SHARED_COMPUTER_TTL_HOURS = 12  # Some browsers keep the cookie after closing, so the server ends it too.
+# Admins can see everyone's email address, so their sign-ins end sooner.
+ADMIN_SESSION_HOURS = 12
+MAX_ADMIN_SESSION_DAYS = 7
+ADMIN_CODE_MINUTES = 15  # How long one emailed code allows big admin actions.
+NEW_DEVICE_EMAILS_PER_DAY = 15  # The bell shows them all. Emails share the daily allowance with codes.
 CODE_TTL_MINUTES = 10
 DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true").lower() in {
     "1",
@@ -46,7 +51,7 @@ DEBUG = os.getenv("ZZU_DEBUG", "false" if ENVIRONMENT == "production" else "true
 
 ALLOWED_DOMAIN = os.getenv("ALLOWED_EMAIL_DOMAIN", "wsu.edu")
 MAX_CODE_ATTEMPTS = int(os.getenv("MAX_CODE_ATTEMPTS", "5"))
-TERMS_VERSION = "2027-01-02"
+TERMS_VERSION = "2027-01-03"
 
 
 def eligible(user: User | None) -> bool:
@@ -200,6 +205,36 @@ def send_deletion_email(to_email: str, code: str) -> None:
     )
 
 
+def send_admin_code_email(to_email: str, code: str) -> None:
+    mail.deliver(
+        to_email,
+        "Your ZZU Thrift admin code",
+        "Confirm it's you",
+        "Enter this code to make changes as an admin.",
+        f"It works once, for {CODE_TTL_MINUTES} minutes. Didn't ask for this? Someone may be using your "
+        "account. Don't share the code. Sign in and choose Sign out everywhere in Settings.",
+        code,
+    )
+
+
+def send_new_device_email(to_email: str) -> None:
+    try:
+        enforce_rate_limit(f"new-device:{to_email}", 3, 86400)
+        enforce_rate_limit("new-device:everyone", NEW_DEVICE_EMAILS_PER_DAY, 86400)
+    except HTTPException:
+        return
+    mail.deliver(
+        to_email,
+        "ZZU Thrift sign-in from a new device",
+        "Was this you?",
+        "Your account was just used to sign in on a new phone, computer or browser.",
+        "If it was you, there's nothing to do. If not, change your WSU password, then choose Sign out everywhere.",
+        "",
+        "Open Settings",
+        "/settings",
+    )
+
+
 def send_code_email(to_email: str, code: str) -> None:
     if not is_wsu_email(to_email):
         return
@@ -259,8 +294,11 @@ def _hash(refresh_token: str) -> str:
     return hashlib.sha256(refresh_token.encode()).hexdigest()
 
 
-def _session_end(remember: bool) -> datetime:
-    length = timedelta(days=REFRESH_TOKEN_TTL_DAYS) if remember else timedelta(hours=SHARED_COMPUTER_TTL_HOURS)
+def _session_end(remember: bool, user: User) -> datetime:
+    if user.is_admin:
+        length = timedelta(hours=ADMIN_SESSION_HOURS)
+    else:
+        length = timedelta(days=REFRESH_TOKEN_TTL_DAYS) if remember else timedelta(hours=SHARED_COMPUTER_TTL_HOURS)
     return datetime.now(UTC) + length
 
 
@@ -270,7 +308,7 @@ def create_session(user: User, remember: bool, db: Session) -> tuple[str, str]:
         user_id=user.id,
         refresh_token_hash=_hash(refresh_token),
         remember=remember,
-        expires_at=_session_end(remember),
+        expires_at=_session_end(remember, user),
     )
     db.add(session)
     db.flush()
@@ -300,20 +338,35 @@ def rotate_session(session: AuthSession, user: User, presented: str) -> tuple[st
     session.previous_token_hash = _hash(presented)
     session.refresh_token_hash = _hash(refresh_token)
     started = session.created_at.replace(tzinfo=UTC)
-    session.expires_at = min(_session_end(session.remember), started + timedelta(days=MAX_SESSION_DAYS))
+    longest = timedelta(days=MAX_ADMIN_SESSION_DAYS if user.is_admin else MAX_SESSION_DAYS)
+    session.expires_at = min(_session_end(session.remember, user), started + longest)
     return make_token(user, session.id), refresh_token
 
 
-def set_refresh_cookie(response: Response, refresh_token: str, remember: bool, request: Request) -> None:
-    response.set_cookie(
-        "zzu_refresh",
-        refresh_token,
-        max_age=REFRESH_TOKEN_TTL_DAYS * 86400 if remember else None,
-        httponly=True,
-        secure=os.getenv("ENVIRONMENT", "development").lower() == "production",
-        samesite=os.getenv("REFRESH_COOKIE_SAMESITE", "lax"),
-        path=request.scope.get("root_path", "").rstrip("/") + "/auth",
-    )
+def device_mark(user: User) -> str:
+    return hmac.new(JWT_SECRET.encode(), f"device:{user.id}".encode(), hashlib.sha256).hexdigest()
+
+
+def knows_device(request: Request, user: User) -> bool:
+    return secrets.compare_digest(request.cookies.get("zzu_device", "").encode(), device_mark(user).encode())
+
+
+def set_refresh_cookie(
+    response: Response, refresh_token: str, remember: bool, request: Request, user: User
+) -> None:
+    # The mark only says that this browser has used the account before. It signs nobody in.
+    for name, value, days in (
+        ("zzu_refresh", refresh_token, REFRESH_TOKEN_TTL_DAYS), ("zzu_device", device_mark(user), MAX_SESSION_DAYS)
+    ):
+        response.set_cookie(
+            name,
+            value,
+            max_age=days * 86400 if remember else None,
+            httponly=True,
+            secure=os.getenv("ENVIRONMENT", "development").lower() == "production",
+            samesite=os.getenv("REFRESH_COOKIE_SAMESITE", "lax"),
+            path=request.scope.get("root_path", "").rstrip("/") + "/auth",
+        )
 
 
 def clear_refresh_cookie(response: Response, request: Request) -> None:

@@ -37,6 +37,10 @@ jobs:
         run: uv run --no-sync python -m ruff check app tests preview.py
       - name: Pytest
         run: uv run --no-sync python -m pytest
+      - name: Check the limited database login
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+        run: uv run --no-sync python -m pytest tests/test_database_login.py
       - name: Migrate PostgreSQL and preview cleanup
         env:
           DATABASE_URL: postgresql+psycopg://postgres:ci-only@localhost:5432/postgres

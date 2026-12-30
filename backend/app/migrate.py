@@ -54,6 +54,7 @@ ALTERS = [
     "ALTER TABLE auth_sessions ADD COLUMN previous_token_hash VARCHAR(64)",
     "CREATE INDEX IF NOT EXISTS ix_auth_sessions_previous_token_hash ON auth_sessions (previous_token_hash)",
     "ALTER TABLE auth_sessions ADD COLUMN remember BOOLEAN NOT NULL DEFAULT 1",
+    "ALTER TABLE auth_sessions ADD COLUMN confirmed_at DATETIME",
 ]
 
 

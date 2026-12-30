@@ -20,7 +20,7 @@ for name in ("SMTP_HOST", "CLIENT_IP_HEADER", "AUTO_CLEANUP", "OPERATOR_EMAIL"):
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import mail  # noqa: E402
+from app import browsing, mail  # noqa: E402
 from app.database import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -29,6 +29,7 @@ from app.main import app  # noqa: E402
 def clean_database():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    browsing.reset()
     yield
     Base.metadata.drop_all(bind=engine)
 

@@ -53,7 +53,7 @@ site an admin token.
 
 Codes cannot reach students from Resend's test sender, and the server refuses to start with it.
 Activity emails start turned off (`EMAIL_NOTIFICATIONS`) so sign-in codes get the daily allowance.
-`OPERATOR_EMAIL` gets an alert for each new sign-up and report, at most 10 of each a day, and a summary
+`OPERATOR_EMAIL` gets an alert for each new sign-up, report and admin sign-in, at most 10 of each a day, and a summary
 every morning. Leave it empty to turn them off. Never send copies of sign-in codes to it.
 
 The free plan sends 100 emails a day, and the count restarts at midnight UTC. After that, nobody can get
@@ -105,7 +105,7 @@ versions go live only when you press **Manual Deploy**.
    always overwrites and update `CLIENT_IP_HEADER`.
    Remove `CODES_PER_NETWORK` afterward. The normal limit is 150, because a class can share one address.
 5. Give your account admin access by running `python -m app.admin YOUR_WSU_EMAIL` in the web service's
-   shell. Reload and open **Operations** from the account menu. It must say LIVE PRODUCTION.
+   shell. Sign in again and open **Operations** from the account menu. It must say LIVE PRODUCTION.
 6. Open the backup job and select **Trigger Run**. Check that both kinds of files appear in the backup
    bucket and that the backup warning in Operations goes away.
 7. Turn on Render's failure notifications. In Sentry, point the free plan's uptime monitor at

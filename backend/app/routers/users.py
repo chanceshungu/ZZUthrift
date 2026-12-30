@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import auth, schemas, ws
 from ..auth import get_current_user, get_optional_user
+from ..browsing import limit_browsing
 from ..cleanup import remove_account_media
 from ..database import get_db
 from ..delete_account import needs_review, self_delete
@@ -83,7 +84,7 @@ def _public(user: User, db: Session, viewer: User | None = None) -> schemas.User
     return apply_profile_privacy(pub, user, viewer)
 
 
-@router.get("/users/{user_id}", response_model=schemas.UserPublic)
+@router.get("/users/{user_id}", response_model=schemas.UserPublic, dependencies=[Depends(limit_browsing)])
 def get_user(
     user_id: int,
     db: Session = Depends(get_db),
@@ -253,7 +254,7 @@ def delete_my_account(
     return {"deleted": True}
 
 
-@router.get("/users/{user_id}/ratings", response_model=list[schemas.RatingOut])
+@router.get("/users/{user_id}/ratings", response_model=list[schemas.RatingOut], dependencies=[Depends(limit_browsing)])
 def user_ratings(
     user_id: int, db: Session = Depends(get_db), viewer: User | None = Depends(get_optional_user)
 ):

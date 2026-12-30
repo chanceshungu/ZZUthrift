@@ -1,5 +1,6 @@
 """Operations: find members, listings and wanted posts. Actions on reports live in safety.py."""
 
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
@@ -8,7 +9,16 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from .. import auth, schemas, site_alerts
 from ..database import get_db
-from ..models import Listing, ListingStatus, ModerationAction, Notification, User, WantedPost
+from ..models import (
+    AuthSession,
+    Listing,
+    ListingStatus,
+    ModerationAction,
+    Notification,
+    User,
+    WantedPost,
+    utcnow,
+)
 
 
 def require_admin(user: User = Depends(auth.get_current_user)) -> User:
@@ -17,7 +27,47 @@ def require_admin(user: User = Depends(auth.get_current_user)) -> User:
     return user
 
 
+def require_confirmed_admin(
+    admin: User = Depends(require_admin),
+    grant: auth.AccessGrant = Depends(auth.get_access_grant), db: Session = Depends(get_db),
+) -> User:
+    """For actions that change something: a stolen sign-in alone must not be enough."""
+    confirmed = db.get(AuthSession, grant.session_id).confirmed_at
+    if not confirmed or confirmed < utcnow().replace(tzinfo=None) - timedelta(minutes=auth.ADMIN_CODE_MINUTES):
+        raise HTTPException(428, "Enter a new code from your email to continue.")
+    return admin
+
+
 router = APIRouter(prefix="/admin", tags=["operations"])
+
+
+@router.post("/confirm-code")
+def send_admin_code(
+    background_tasks: BackgroundTasks, db: Session = Depends(get_db), admin: User = Depends(require_admin)
+):
+    auth.enforce_rate_limit(f"admin-code:{admin.id}", 4, 600, db=db)
+    auth.enforce_rate_limit(f"admin-code-day:{admin.id}", 20, 86400, db=db)
+    code = auth.issue_login_code(admin, "admin:")
+    db.commit()
+    background_tasks.add_task(auth.send_admin_code_email, admin.email, code)
+    return {"ok": True, **({"debug_code": code} if auth.DEBUG else {})}
+
+
+@router.post("/confirm")
+def confirm_admin(
+    data: schemas.CodeIn, db: Session = Depends(get_db), admin: User = Depends(require_admin),
+    grant: auth.AccessGrant = Depends(auth.get_access_grant),
+):
+    auth.enforce_rate_limit(f"admin-confirm:{admin.id}", 8, 600, db=db)
+    admin = db.query(User).filter_by(id=admin.id).populate_existing().with_for_update().one()
+    if not auth.check_login_code(admin, data.code, "admin:"):
+        auth.count_failed_code(admin, db)
+        raise HTTPException(400, "That code is wrong or expired. Request a new one.")
+    admin.login_code_hash = None
+    admin.login_code_expires = None
+    db.get(AuthSession, grant.session_id).confirmed_at = utcnow()
+    db.commit()
+    return {"ok": True}
 
 
 def alert_admins(db: Session, background_tasks: BackgroundTasks, body: str) -> None:
@@ -111,7 +161,8 @@ def all_wanted(page: Page = Depends(), db: Session = Depends(get_db), _: User = 
 
 @router.post("/wanted/{post_id}/remove")
 def remove_wanted(
-    post_id: int, data: schemas.ModerationIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)
+    post_id: int, data: schemas.ModerationIn, db: Session = Depends(get_db),
+    admin: User = Depends(require_confirmed_admin),
 ):
     post = db.get(WantedPost, post_id)
     if not post or not post.active:
@@ -126,7 +177,7 @@ def remove_wanted(
 @router.post("/members/{user_id}/clear/{part}")
 def clear_profile(
     user_id: int, part: Literal["photo", "bio"], data: schemas.ModerationIn,
-    db: Session = Depends(get_db), admin: User = Depends(require_admin),
+    db: Session = Depends(get_db), admin: User = Depends(require_confirmed_admin),
 ):
     """The daily cleanup deletes the photo file once no profile uses it."""
     member = db.get(User, user_id)

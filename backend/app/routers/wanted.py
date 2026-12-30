@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
 from ..auth import enforce_rate_limit, get_current_user, get_optional_user
+from ..browsing import limit_browsing
 from ..database import get_db
 from ..models import Listing, ListingStatus, Rating, User, WantedPost
 from ..moderation import ensure_allowed_text
@@ -61,7 +62,7 @@ def _out(
     return out
 
 
-@router.get("", response_model=list[schemas.WantedOut])
+@router.get("", response_model=list[schemas.WantedOut], dependencies=[Depends(limit_browsing)])
 def board(
     mine: bool = False,
     db: Session = Depends(get_db),
@@ -84,7 +85,7 @@ def board(
     ]
 
 
-@router.get("/{post_id}", response_model=schemas.WantedOut)
+@router.get("/{post_id}", response_model=schemas.WantedOut, dependencies=[Depends(limit_browsing)])
 def get_post(
     post_id: int, db: Session = Depends(get_db), viewer: User | None = Depends(get_optional_user)
 ):

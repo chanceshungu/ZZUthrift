@@ -56,7 +56,11 @@ async def lifespan(_: FastAPI):
         daily.cancel()
 
 
-app = FastAPI(title="ZZU Thrift API", version="1.2.0", lifespan=lifespan)
+app = FastAPI(
+    title="ZZU Thrift API", version="1.2.0", lifespan=lifespan,
+    # The guide to every endpoint is for development only.
+    **({"docs_url": None, "redoc_url": None, "openapi_url": None} if auth.ENVIRONMENT == "production" else {}),
+)
 
 @app.middleware("http")
 async def api_security_headers(request: Request, call_next):

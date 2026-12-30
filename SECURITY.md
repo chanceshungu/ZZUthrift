@@ -53,7 +53,11 @@ provider's secret manager. Only public build settings belong in Vite.
 - Use a private PostgreSQL `DATABASE_URL` with TLS. Back up the database
   before migrations. The combined container runs `alembic upgrade head` on
   startup. Run it separately before launching a standalone API. The existing
-  head is `20261229_0010`, which adds the sign-in choice and safe sign-in retries.
+  head is `20261230_0011`, which records when a sign-in last confirmed an emailed code.
+- On startup the combined server creates a second PostgreSQL login, `zzu_app`, and serves the site with it.
+  It cannot change tables, and it can only add to `moderation_actions` and `consent_records`. It can still
+  edit and delete other rows, so backups matter. If the host refuses, the log says "Could not set up the
+  limited database login" and the site uses the owner's login.
 - Use `STORAGE_BACKEND=s3`, `S3_BUCKET`, an HTTPS `S3_PUBLIC_BASE_URL` and
   scoped credentials. Verify read access to listing variants and deletion of
   every size. Keep writes private.
@@ -72,6 +76,8 @@ provider's secret manager. Only public build settings belong in Vite.
 ## Rate limits and cleanup
 
 SQL-backed atomic rate limits use HMAC digests of email addresses and IPs.
+Browsing listings, wanted posts and profiles is limited in memory (`browsing.py`), to 180 requests
+a minute for a member and 300 for a signed-out network. This slows copying down. It cannot stop it.
 Behind a proxy, set `CLIENT_IP_HEADER` to a header that the proxy always
 overwrites. Without it, all visitors share one IP quota and sign-in stops for
 everyone after 10 code requests in 10 minutes. Verify that separate
@@ -91,6 +97,14 @@ Each API response carries an `X-Request-ID`. The app logs that ID with the metho
 route pattern, status and duration. It never logs real paths, queries, bodies,
 addresses or codes. A failed request shows its ID to the student as a reference.
 Search the host's logs for it.
+
+## Admin sign-ins
+
+Admin sign-ins end 12 hours after the last visit and after 7 days at most. Each one emails
+`OPERATOR_EMAIL`. Removing content, suspending and restoring need a code entered in the last 15 minutes.
+Students hear about a sign-in from a browser that has not used their account before, in the bell and by
+email (15 emails a day for everyone). The `zzu_device` cookie marks known browsers and signs nobody in.
+In production the API guide is off and responses carry `Strict-Transport-Security`.
 
 ## Operator-only verification for all 20 original audit items
 

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from .. import schemas
 from ..auth import enforce_rate_limit, get_current_user, get_optional_user, send_notification_email
+from ..browsing import limit_browsing
 from ..cleanup import RESTORE_DAYS
 from ..database import get_db
 from ..models import (
@@ -217,7 +218,7 @@ def _claim_images(
         asset.listing_id = listing.id
 
 
-@router.get("", response_model=list[schemas.ListingOut])
+@router.get("", response_model=list[schemas.ListingOut], dependencies=[Depends(limit_browsing)])
 def browse(
     q: str | None = Query(None, max_length=256),
     search_text: str | None = Query(None, alias="search", max_length=256),
@@ -299,7 +300,7 @@ def deleted_listings(db: Session = Depends(get_db), user: User = Depends(get_cur
     ]
 
 
-@router.get("/{listing_id}", response_model=schemas.ListingOut)
+@router.get("/{listing_id}", response_model=schemas.ListingOut, dependencies=[Depends(limit_browsing)])
 def get_listing(
     listing_id: int, db: Session = Depends(get_db), viewer: User | None = Depends(get_optional_user)
 ):
