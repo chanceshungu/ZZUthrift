@@ -682,14 +682,12 @@ main:has(> .hero) { background: var(--band); }
 .message-dock {
   position: sticky;
   bottom: 0;
-  background: var(--nav-material, var(--canvas));
-  -webkit-backdrop-filter: var(--material-filter, none);
-  backdrop-filter: var(--material-filter, none);
+  background: var(--canvas);
   border-top: 0.5px solid var(--line);
 }
 .composer { display: flex; gap: var(--space-2); padding: var(--space-2) 0 var(--space-5); }
-/* Scrolling to the end stops above the message box, which is taller where the meeting spots wrap. */
-.thread > :last-child, .meetup-planner { scroll-margin-bottom: 13rem; }
+/* Scrolling to the end stops above the message box. */
+.thread > :last-child, .meetup-planner { scroll-margin-bottom: 10rem; }
 .composer input {
   flex: 1;
   min-width: 0;
@@ -699,9 +697,9 @@ main:has(> .hero) { background: var(--band); }
   background: var(--surface);
   transition: none;
 }
-.meetup-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 0 var(--space-1); }
+.meetup-row { display: flex; align-items: center; gap: 8px; overflow-x: auto; padding: 12px 0 var(--space-1); scrollbar-width: none; }
 .meetup-row .hint { flex: none; white-space: nowrap; }
-.meetup-row .chip { font-size: var(--text-caption); padding: 8px var(--space-3); }
+.meetup-row .chip { flex: none; font-size: var(--text-caption); padding: 8px var(--space-3); }
 .message-report {
   display: block;
   border: 0;
@@ -712,21 +710,20 @@ main:has(> .hero) { background: var(--band); }
   font-size: var(--text-caption);
   cursor: pointer;
 }
-.conversation-page { max-width: 760px; padding-bottom: 0; }
+/* The item joins the header as one bar, so messages never show around it. */
+.conversation-page { max-width: 52rem; padding-block: 0; }
+/* Red messages would glow through the glass bars. */
+body:has(.conversation-page) :is(.masthead, .bottom-nav) { background: var(--canvas); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .conversation-pinned {
   position: sticky;
-  top: calc(var(--nav-offset) + var(--space-7));
+  top: var(--nav-offset);
   z-index: var(--z-sticky);
   display: flex;
-  gap: 8px;
-  margin-bottom: var(--space-2);
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-card);
-  background: var(--overlay-material, var(--surface));
-  -webkit-backdrop-filter: var(--material-filter, none);
-  backdrop-filter: var(--material-filter, none);
-  box-shadow: var(--shadow);
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-2)) var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
 }
 .conversation-pinned .convo-row { position: relative; flex: 1; padding: var(--space-2); }
 /* The row opens the item, except the name, which opens that person's profile. */
@@ -810,16 +807,13 @@ main:has(> .hero) { background: var(--band); }
 @media (max-width: 700px) {
   .counter-offer-form { grid-template-columns: 1fr; }
   .counter-form-actions { justify-content: flex-end; }
-  /* The item joins the header as one bar, so messages never show around it. */
-  .conversation-page { padding-top: 0; }
   .conversation-pinned {
-    top: var(--nav-offset); margin-inline: calc(-1 * max(var(--gutter), env(safe-area-inset-left, 0px))) calc(-1 * max(var(--gutter), env(safe-area-inset-right, 0px)));
-    padding-inline: calc(var(--gutter) - var(--space-2)); border-width: 0 0 1px; border-radius: 0; background: var(--canvas); box-shadow: none;
+    margin-inline: calc(-1 * max(var(--gutter), env(safe-area-inset-left, 0px))) calc(-1 * max(var(--gutter), env(safe-area-inset-right, 0px)));
+    padding-inline: calc(var(--gutter) - var(--space-2));
   }
   .conversation-pinned .convo-thumb { width: 44px; height: 44px; }
   .conversation-pinned .verified-badge { display: none; }
   .convo-sold { max-width: 100px; white-space: normal; line-height: 1.15; }
-  .meetup-row { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
   .thread > :last-child, .meetup-planner { scroll-margin-bottom: 9rem; }
 }
 .bubble.sent { transform-origin: bottom right; animation: message-sent .5s var(--ease); }
@@ -830,13 +824,15 @@ main:has(> .hero) { background: var(--band); }
 /* Account and policies */
 .rating-row { border-top: 0.5px solid var(--line); padding: 12px 0; }
 .rating-row:first-child { border-top: none; }
-.legal > * { max-width: 45rem; }
 .legal h2 { font-size: var(--text-title); letter-spacing: -0.02em; margin: var(--space-9) 0 12px; }
 .legal h3 { font-size: var(--text-body); margin: var(--space-6) 0 var(--space-2); }
 .legal p, .legal li { color: var(--gray); font-size: var(--text-body); line-height: 1.65; }
 .legal ul { padding-left: var(--space-5); }
-/* Activity: one centered column. Photos and space do the work, not boxes. */
-.container.activity-page { max-width: 46rem; }
+/* Pages to read or fill in are one centered column. */
+.container:is(.activity-page, .inbox-page, .legal, .listing-form-page) { max-width: 46rem; }
+.container.wanted-page { max-width: 58rem; }
+
+/* Activity: photos and space do the work, not boxes. */
 .activity-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .activity-page section { margin-top: var(--space-9); }
 .feed-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--space-11); }
@@ -973,11 +969,6 @@ main:has(> .hero) { background: var(--band); }
 }
 
 /* Form spacing */
-.listing-form-panel { max-width: 40rem; margin-inline: auto; }
-.listing-form-page .listing-form-panel { margin-inline: 0; }
-@media (min-width: 961px) {
-  .listing-form-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 40rem); gap: var(--space-8); align-items: start; }
-}
 .hint.form-intro { margin-block: calc(-1 * var(--space-2)) var(--space-5); }
 .login-error { margin-bottom: var(--space-4); }
 .field input.login-code { font-size: var(--text-title); letter-spacing: .4em; text-align: center; }
@@ -1016,7 +1007,7 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 .wanted-post-header .more-menu { margin-left: auto; }
 .wanted-post-header > div:first-child { flex: 1 1 18rem; min-width: 0; }
 .wanted-header h1 { margin: 0; }
-.wanted-form { margin-top: var(--space-4); max-width: 35rem; }
+.wanted-form { margin-top: var(--space-4); }
 .wanted-loading { margin-top: var(--space-6); }
 .wanted-list {
   display: flex;
@@ -1031,9 +1022,7 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 
 /* Conversation list */
 /* The hover color reaches a little past the row, so the photos still line up with the title. */
-.inbox-list { max-width: 50rem; }
-.inbox-list .convo-row { position: relative; margin-inline: calc(-1 * var(--space-4)); border-radius: var(--r-input); }
-.inbox-list .convo-row + .convo-row::before { content: ""; position: absolute; inset: 0 var(--space-4) auto; border-top: 1px solid var(--line); }
+.inbox-list .convo-row { margin-inline: calc(-1 * var(--space-4)); border-radius: var(--r-input); }
 .convo-summary { flex: 1; min-width: 0; }
 .convo-summary > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .convo-item { font-size: var(--text-small); }
@@ -1050,8 +1039,7 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 /* Settings sits beside Edit profile. */
 .profile-actions-row > .btn:last-child { margin-right: auto; }
 /* Settings: you on the left, short groups of full-width rows on the right. Space separates them, not boxes. */
-.container.settings-page { display: grid; gap: var(--space-8); }
-.setting-groups { max-width: 44rem; }
+.container.settings-page { display: grid; gap: var(--space-8); max-width: 66rem; }
 .settings-page strong { display: block; font-weight: 500; }
 .settings-page small { display: block; color: var(--gray); font-size: var(--text-small); }
 .setting-person { display: flex; align-items: center; gap: var(--space-4); }

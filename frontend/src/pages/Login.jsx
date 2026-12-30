@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
@@ -24,6 +24,11 @@ export function CodeFlow({ register }) {
   const [code, setCode] = useState('')
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [confirmAge, setConfirmAge] = useState(false)
+  // Returning students agreed already. The server says when someone still has to, or when the rules changed.
+  const [askAgain, setAskAgain] = useState(false)
+  const newAccount = register || (demo && email === 'demo.student@wsu.edu')
+  const checks = useRef(null)
+  useEffect(() => { if (askAgain) checks.current?.querySelector('input').focus() }, [askAgain])
   const [error, setError] = useState('')
   const [sentAt, setSentAt] = useState(0)
   const [seconds, setSeconds] = useState(0)
@@ -62,11 +67,11 @@ export function CodeFlow({ register }) {
     if (!sentAt && !demo && (!e.currentTarget.elements.email.validity.valid || !/@(?:[a-z0-9-]+\.)*wsu\.edu$/i.test(email.trim()))) {
       return errors.show('email', 'Enter a valid WSU email, such as student@wsu.edu.')
     }
-    if (!acceptTerms || !confirmAge) return setError('Confirm your age and accept the terms to continue.')
+    if (newAccount && (!acceptTerms || !confirmAge)) return setError('Confirm your age and accept the terms to continue.')
     setPending('send')
     try {
       const body = { email: email.trim(), terms_version: acceptTerms ? termsVersion : null, age_confirmed: confirmAge }
-      if (register || (demo && email === 'demo.student@wsu.edu')) body.name = name.trim()
+      if (newAccount) body.name = name.trim()
       const res = await api('/auth/request-code', { method: 'POST', body })
       setDebugCode(res.debug_code || '')
       setCode(demo ? res.debug_code || '' : '')
@@ -85,6 +90,7 @@ export function CodeFlow({ register }) {
     errors.clear()
     if (busy || expired) return
     if (!/^[0-9]{6}$/.test(code)) return errors.show('code', 'Enter all six digits of your sign-in code.')
+    if (askAgain && (!acceptTerms || !confirmAge)) return setError('Confirm your age and accept the terms to continue.')
     setPending('verify')
     try {
       const res = await api('/auth/verify', { method: 'POST', body: { email: email.trim(), code, terms_version: acceptTerms ? termsVersion : null, age_confirmed: confirmAge } })
@@ -92,12 +98,18 @@ export function CodeFlow({ register }) {
       track(register ? 'register' : 'verify', {})
       navigate('/')
     } catch (err) {
-      if (err.status === 401) errors.show('code', err.message)
+      if (err.status === 403 && /accept the current terms/.test(err.message)) setAskAgain(true)
+      else if (err.status === 401) errors.show('code', err.message)
       else handleError(err)
     } finally {
       setPending('')
     }
   }
+
+  const consent = <div className="sign-in-checks" ref={checks}>
+    <label className="check-field"><input type="checkbox" checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} disabled={busy} required /> I am 18 years of age or older.</label>
+    <label className="check-field"><input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} disabled={busy} required /> <span>I agree to the <Link to="/legal#terms" target="_blank">Terms of Use</Link> and acknowledge the <Link to="/legal#privacy" target="_blank">Privacy Policy</Link>.</span></label>
+  </div>
 
   return (
     <div className="container page">
@@ -134,10 +146,7 @@ export function CodeFlow({ register }) {
                 )}
                 {errors.message('email')}
               </div>
-              <div className="sign-in-checks">
-                <label className="check-field"><input type="checkbox" checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} disabled={busy} required /> I am 18 years of age or older.</label>
-                <label className="check-field"><input type="checkbox" checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} disabled={busy} required /> <span>I agree to the <Link to="/legal#terms" target="_blank">Terms of Use</Link> and acknowledge the <Link to="/legal#privacy" target="_blank">Privacy Policy</Link>.</span></label>
-              </div>
+              {newAccount && consent}
               <button className="btn btn-crimson btn-block" disabled={busy}>
                 {busy ? 'Sending…' : demo ? 'Get demo code' : 'Email me a code'}
               </button>
@@ -146,6 +155,7 @@ export function CodeFlow({ register }) {
             <form className="form" noValidate onSubmit={verify}>
               <p role="status" className="hint form-intro">
                 {expired ? 'This code has expired. Resend the code to continue.'
+                  : askAgain ? 'One more thing before you go in. Please confirm these two.'
                   : debugCode ? 'Use this development code to continue.'
                     : `If ${email.trim()} can sign in, check your inbox and spam folder. Use the newest code within 10 minutes.`}
               </p>
@@ -158,6 +168,7 @@ export function CodeFlow({ register }) {
                   className="login-code" autoComplete="one-time-code" {...errors.props('code')} />
                 {errors.message('code')}
               </div>
+              {askAgain && consent}
               <button className="btn btn-crimson btn-block" disabled={busy || expired}>
                 {pending === 'verify' ? 'Checking…' : 'Sign in'}
               </button>
@@ -167,7 +178,7 @@ export function CodeFlow({ register }) {
                   {pending === 'send' ? 'Sending…' : cooldown ? `Resend code in ${cooldown}s` : 'Resend code'}
                 </button>
                 <button type="button" className="btn btn-link" disabled={busy}
-                  onClick={() => { setSentAt(0); setCode(''); setDebugCode(''); setError(''); errors.clear() }}>
+                  onClick={() => { setSentAt(0); setCode(''); setAskAgain(false); setDebugCode(''); setError(''); errors.clear() }}>
                   Use another email
                 </button>
               </div>

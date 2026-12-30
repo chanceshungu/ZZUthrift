@@ -145,6 +145,12 @@ def test_consent_requires_verified_email_and_current_terms(client):
         user = db.query(User).filter_by(email=email).one()
         assert user.terms_version == auth.TERMS_VERSION
         assert user.terms_accepted_at and user.age_confirmed_at
+    # Someone who already agreed signs in with only the code.
+    again = client.post("/auth/request-code", json={"email": email})
+    returning = client.post("/auth/verify", json={"email": email, "code": again.json()["debug_code"]})
+    assert returning.status_code == 200
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=email).one()
         user.terms_version = "old"
         db.commit()
     assert client.get("/auth/me", headers=headers(verified.json()["token"])).status_code == 401

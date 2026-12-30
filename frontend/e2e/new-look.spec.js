@@ -15,22 +15,43 @@ const mock = (page, answers = {}) => page.route('http://localhost:8000/**', rout
   return route.fulfill({ json: found ?? [] })
 })
 
-test('every page title starts at the same place', async ({ page }) => {
+test('every page is centered beside the side bar', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await mock(page)
-  const places = {}
-  for (const path of ['/inbox', '/dashboard', '/settings', '/saved', '/wanted', '/sell', '/legal']) {
+  for (const path of ['/inbox', '/activity', '/dashboard', '/settings', '/saved', '/wanted', '/sell', '/legal']) {
     await page.goto(path)
-    const title = page.getByRole('heading', { level: 1 })
-    await expect(title).toBeVisible()
-    places[path] = await title.evaluate(node => {
-      let left = 0
-      for (; node; node = node.offsetParent) left += node.offsetLeft
-      return left
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const [left, right] = await page.locator('main .container.page').evaluate(node => {
+      const box = node.getBoundingClientRect(), room = node.parentElement.getBoundingClientRect()
+      const spare = Math.max(...[...node.children].map(child => child.offsetLeft + child.offsetWidth))
+      return [box.left - room.left, room.right - box.right + (box.right - parseFloat(getComputedStyle(node).paddingRight) - (box.left - node.offsetLeft) - spare)]
     })
+    expect(Math.abs(left - right), path).toBeLessThanOrEqual(2)
   }
-  expect([...new Set(Object.values(places))], JSON.stringify(places)).toHaveLength(1)
 })
+
+for (const [width, height] of [[1440, 800], [900, 700], [390, 664]]) {
+  test(`messages never show above the item in a chat at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    const messages = Array.from({ length: 30 }, (_, n) => ({ id: n + 1, sender_id: n % 2 ? 7 : 8, body: `Message ${n + 1}`, created_at: '2026-10-01T03:00:00', read: true }))
+    await mock(page, { '/conversations/3': { id: 3, buyer: { ...seller, verified_wsu: true }, seller: user, listing }, '/conversations/3/messages': messages })
+    await page.goto('/inbox/3')
+    await expect(page.locator('.bubble').last()).toBeInViewport()
+    // Going up brings the header back, and going down sends it away on a computer. The item stays against the top both ways.
+    const gap = () => page.evaluate(() => {
+      const top = node => document.querySelector(node).getBoundingClientRect()
+      return Math.round(top('.conversation-pinned').top - Math.max(0, top('.masthead').bottom))
+    })
+    await page.mouse.move(width / 2, height / 2)
+    for (const step of [-500, 300, -200]) {
+      await page.mouse.wheel(0, step)
+      await expect.poll(gap).toBe(0)
+    }
+    const button = page.getByRole('button', { name: 'Schedule' })
+    if (width > 800) await expect(button).toBeInViewport({ ratio: 1 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  })
+}
 
 test('Activity is centered, and offers waiting on you come first with their item', async ({ page }) => {
   const offer = { id: 5, listing_id: 42, title: 'Blue two seat sofa', cover: listing.images[0], buyer: seller, seller: user, buyer_id: 8, seller_id: 7, amount: 45,

@@ -145,11 +145,38 @@ describe('Marketplace page accessibility', () => {
     const check = renderPage('/login')
     await check()
     fireEvent.change(screen.getByLabelText('WSU email'), { target: { value: buyer.email } })
-    fireEvent.click(screen.getByLabelText(/I am 18 years/))
-    fireEvent.click(screen.getByLabelText(/I agree to the/))
     fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
     expect(await screen.findByLabelText('6-digit code')).toHaveFocus()
     await check()
+  })
+
+  it('asks a returning student for the two checks only when the server does', async () => {
+    const signIn = vi.fn()
+    const check = renderPage('/login')
+    useAuth.mockReturnValue({ user: null, loading: false, signIn })
+    const sent = []
+    const answer = api.getMockImplementation()
+    api.mockImplementation(async (path, options) => {
+      if (path !== '/auth/verify') return answer(path, options)
+      sent.push(options.body)
+      if (options.body.terms_version && options.body.age_confirmed) return { token: 't', user: buyer }
+      throw Object.assign(Error('Confirm you are 18 or older and accept the current terms to continue.'), { status: 403 })
+    })
+    expect(screen.queryByLabelText(/I am 18 years/)).toBeNull()
+    fireEvent.change(screen.getByLabelText('WSU email'), { target: { value: buyer.email } })
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+    fireEvent.change(await screen.findByLabelText('6-digit code'), { target: { value: '123456' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    const age = await screen.findByLabelText(/I am 18 years/)
+    expect(age).toHaveFocus()
+    expect(sent).toEqual([{ email: buyer.email, code: '123456', terms_version: null, age_confirmed: false }])
+    await check()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(sent).toHaveLength(1)
+    fireEvent.click(age)
+    fireEvent.click(screen.getByLabelText(/I agree to the/))
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await vi.waitFor(() => expect(signIn).toHaveBeenCalledWith('t', buyer))
   })
 
   it('labels the profile and its visibility controls when editing', async () => {

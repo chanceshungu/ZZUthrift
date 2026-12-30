@@ -76,7 +76,11 @@
 
   .masthead { transition: translate var(--t-med) var(--ease); }
   /* On phones it stays, or the page would run under the clock. */
-  @media (min-width: 761px) { .header-away .masthead:not(:has(:focus-visible)) { translate: 0 -100%; } }
+  .conversation-pinned { transition: translate var(--t-med) var(--ease); }
+  @media (min-width: 761px) {
+    .header-away .masthead:not(:has(:focus-visible)) { translate: 0 -100%; }
+    .header-away:not(:has(.masthead :focus-visible)) .conversation-pinned { translate: 0 calc(-1 * var(--nav-offset)); }
+  }
 
   /* Menus spring open from their button, and the choices follow one by one. */
   .editorial-select-trigger svg { transition: transform var(--t-med) var(--spring); }

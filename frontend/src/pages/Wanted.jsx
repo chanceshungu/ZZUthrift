@@ -47,7 +47,7 @@ export default function Wanted() {
   }
 
   return (
-    <div className="container page">
+    <div className="container page wanted-page">
       <div className="wanted-header">
         <div>
           <h1>The Wanted board</h1>

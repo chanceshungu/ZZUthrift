@@ -27,7 +27,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
 
   test(`checkboxes fill and draw their check with motion set to ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
-    await page.goto('/login')
+    await page.goto('/register')
     const box = page.getByLabel(/I am 18 years/)
     const parts = await box.evaluate(node => {
       node.click()
