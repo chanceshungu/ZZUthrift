@@ -39,6 +39,27 @@ main { flex: 1; min-width: 0; min-height: calc(100svh - var(--nav-height)); }
 .empty-state.compact { padding: var(--space-6); }
 .empty-state.compact h2 { font-size: var(--text-title); }
 
+/* A paper price tag on a string. */
+.paper-tag {
+  position: relative; display: inline-block; padding-top: var(--string, 26px); transform-origin: top;
+  color: var(--paper-ink); filter: drop-shadow(0 2px 4px rgb(50 30 10 / 24%));
+}
+.paper-tag::before {
+  content: ""; position: absolute; top: 0; left: calc(50% - .75px); width: 1.5px; height: calc(var(--string, 26px) + 12px); background: #9b7c55;
+}
+.paper {
+  display: grid; place-items: center; min-width: 5.5rem; padding: 30px var(--space-6) var(--space-4);
+  background: radial-gradient(circle at 50% 14px, #b98d57 7px, transparent 7.5px) var(--paper);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 16px);
+  mask: radial-gradient(circle at 50% 14px, transparent 4px, #000 4.5px);
+}
+.stamped .paper { padding-bottom: var(--space-10); }
+.stamp {
+  position: absolute; bottom: 6px; left: 50%; translate: -50%; rotate: -8deg; padding: 1px var(--space-2);
+  border: 2.5px solid #a60f2d; border-radius: 5px; color: #a60f2d; font-size: var(--text-body); font-weight: 700; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+}
+.flying-heart { position: fixed; z-index: var(--z-toast); color: var(--accent-text); pointer-events: none; }
+
 /* Three dots that open a short list of actions */
 .more-menu { position: relative; }
 .more-menu .icon-btn { color: inherit; }

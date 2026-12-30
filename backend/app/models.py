@@ -348,6 +348,19 @@ class Offer(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
 
+    listing: Mapped[Listing] = relationship()
+    buyer: Mapped[User] = relationship(foreign_keys=[buyer_id])
+    seller: Mapped[User] = relationship(foreign_keys=[seller_id])
+
+    @property
+    def title(self):
+        return self.listing.title
+
+    @property
+    def cover(self):
+        # A removed listing keeps its name here, but not its photo.
+        return next(iter(self.listing.images), None) if self.listing.deleted_at is None else None
+
 
 class ProductEvent(Base):
     __tablename__ = "product_events"

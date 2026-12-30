@@ -382,8 +382,17 @@ class CounterOfferIn(BaseModel):
     message: str = Field("", max_length=1000)
 
 
+class OfferPerson(ORM):
+    id: int
+    name: str
+
+
 class OfferOut(ORM):
     id: int
+    title: str
+    cover: ImageOut | None
+    buyer: OfferPerson
+    seller: OfferPerson
     listing_id: int
     buyer_id: int
     seller_id: int

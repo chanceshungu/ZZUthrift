@@ -55,6 +55,7 @@ test('an admin finds a member, then suspends and restores them', async ({ page }
   await expect(page).toHaveURL(/tab=members/)
   await expect(page.getByText('60 found')).toBeVisible()
   await expect(page.locator('.activity-row')).toHaveCount(50)
+  await expect(page.locator('.activity-list')).toHaveCSS('padding-left', '20px')
   await page.getByRole('button', { name: 'Show more' }).click()
   await expect(page.locator('.activity-row')).toHaveCount(60)
   await expect(page.getByRole('button', { name: 'Suspend Sam Lee' })).toHaveCount(0)

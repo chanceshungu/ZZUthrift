@@ -12,6 +12,9 @@
   --accent-text: var(--crimson);
   --line: rgb(0 0 0 / 12%);
   --line-strong: rgb(0 0 0 / 32%);
+  /* The price tag is the same paper in light and dark. */
+  --paper: #f0dfbd;
+  --paper-ink: #35241a;
   --glass: rgb(251 250 248 / 80%);
   --glass-strong: rgb(255 255 255 / 93%);
   --scrim: rgb(0 0 0 / 42%);

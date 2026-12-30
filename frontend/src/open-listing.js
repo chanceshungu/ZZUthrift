@@ -1,3 +1,5 @@
+import { canChange, change } from './transition'
+
 // What the card already knows, so the item page can open without waiting for the server.
 let opened = null
 
@@ -13,14 +15,14 @@ export function forgetOpened() {
 export function openListing(event, listing, navigate) {
   if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   opened = listing.owner_id ? listing : null
-  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (!canChange()) return
   event.preventDefault()
 
   const card = event.currentTarget.closest('.card').querySelector('.card-img')
   const small = card.querySelector('img')?.currentSrc
   let photo
   card.style.viewTransitionName = 'listing-photo'
-  const transition = document.startViewTransition(async () => {
+  const transition = change('photo', async () => {
     navigate(`/listing/${listing.id}`)
     // The page is held still here, so give up soon if the item page is slow to load.
     for (let wait = 0; wait < 30 && !(photo && scrollY === 0); wait++) {
@@ -38,6 +40,5 @@ export function openListing(event, listing, navigate) {
       full.addEventListener('load', () => { photo.style.background = '' }, { once: true })
     }
   })
-  transition.ready.catch(() => {})
   transition.finished.catch(() => {}).then(() => { if (photo) photo.style.viewTransitionName = '' })
 }

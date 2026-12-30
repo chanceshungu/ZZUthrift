@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from .. import errors, schemas, ws
 from ..auth import ENVIRONMENT, client_ip, enforce_rate_limit, get_current_user, get_optional_user
@@ -408,6 +408,9 @@ def my_offers(db: Session = Depends(get_db), user: User = Depends(get_current_us
     _expire_offers(db, user.id)
     return (
         db.query(Offer)
+        .options(
+            joinedload(Offer.listing).selectinload(Listing.images), joinedload(Offer.buyer), joinedload(Offer.seller)
+        )
         .filter((Offer.buyer_id == user.id) | (Offer.seller_id == user.id))
         .order_by(Offer.created_at.desc())
         .limit(100)

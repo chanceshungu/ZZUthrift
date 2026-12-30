@@ -61,7 +61,7 @@ export default function Wanted() {
       </div>
 
       {showForm && (
-        <form className="panel form wanted-form" onSubmit={create}>
+        <form className="form wanted-form" onSubmit={create}>
           {error && <div className="error-msg">{error}</div>}
           <div className="field">
             <label htmlFor="w-title">What are you looking for?</label>
@@ -93,7 +93,7 @@ export default function Wanted() {
         {posts?.map(p => {
           const mine = user && p.user_id === user.id
           return (
-            <div key={p.id} className="panel wanted-post">
+            <div key={p.id} className="wanted-post">
               <div className="wanted-post-header">
                 <div>
                   <strong>{p.title}</strong>

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, notify } from '../api'
 import { useAuth } from '../auth'
 import { ChevronDownIcon, HeartIcon, MoreIcon, PlusIcon, StarIcon, XIcon } from '../icons'
+import { flyHeart } from '../fly-heart'
 import { openListing } from '../open-listing'
 import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
@@ -108,10 +109,12 @@ export function ListingCard({ listing, onFavoriteChange }) {
   const toggleFav = async (e) => {
     e.preventDefault()
     if (!user) return navigate('/login')
+    const button = e.currentTarget
     try {
       if (fav) await api(`/listings/${listing.id}/favorite`, { method: 'DELETE' })
       else await api(`/listings/${listing.id}/favorite`, { method: 'POST' })
       setFav(!fav)
+      if (!fav) flyHeart(button)
       onFavoriteChange?.(listing.id, !fav)
     } catch (err) { notify(err.message, 'error') }
   }

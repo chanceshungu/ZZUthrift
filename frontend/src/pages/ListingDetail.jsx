@@ -6,6 +6,7 @@ import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import ActionDialog from '../components/ActionDialog'
 import ModerateDialog from '../components/ModerateDialog'
+import PaperTag from '../components/PaperTag'
 import ReportDialog from '../components/ReportDialog'
 import useRetryId from '../components/useRetryId'
 import { ChevronLeftIcon, HeartIcon, ShareIcon, ShieldCheckIcon } from '../icons'
@@ -14,6 +15,7 @@ import { CampusMapButton } from '../components/CampusMap'
 import { findSpot } from '../campus-spots'
 import { track } from '../telemetry'
 import { rememberListing } from '../discovery'
+import { flyHeart } from '../fly-heart'
 import { forgetOpened, openedListing } from '../open-listing'
 
 function Gallery({ images, title }) {
@@ -183,11 +185,13 @@ function Listing({ id }) {
     perform(async () => setListing(await api(`/listings/${id}`, { method: 'PATCH', body })))
   }
 
-  function toggleFav() {
+  function toggleFav(event) {
     if (!user) return navigate('/login')
+    const button = event.currentTarget
     perform(async () => {
       await api(`/listings/${id}/favorite`, { method: listing.is_favorited ? 'DELETE' : 'POST' })
       setListing(item => ({ ...item, is_favorited: !item.is_favorited }))
+      if (!listing.is_favorited) flyHeart(button)
     })
   }
 
@@ -267,11 +271,14 @@ function Listing({ id }) {
           <p className="detail-meta">{category} · Listed {listed}</p>
           <h1>{listing.title}</h1>
           {!available && <p className="detail-status">{STATUS_LABEL[listing.status]}</p>}
+          <div className="tag-rail">
+            <PaperTag stamp={['sold', 'traded'].includes(listing.status) && STATUS_LABEL[listing.status]}>
+              <Price listing={listing} className="detail-price" />
+            </PaperTag>
+          </div>
           <div className="detail-actions" role="group" aria-label="Listing actions">
-            <Price listing={listing} className="detail-price" />
             {isOwner ? (
               <>
-                <Link to={`/listing/${id}/edit`} className="btn btn-ghost">Edit listing</Link>
                 {available ? (
                   <button className="btn btn-crimson" disabled={busy} onClick={chooseBuyer}>Mark as {closeLabel}</button>
                 ) : listing.status === 'archived' ? (
@@ -282,6 +289,7 @@ function Listing({ id }) {
                 ) : (
                   <button className="btn btn-crimson" disabled={busy} onClick={() => changeStatus('available')}>Relist</button>
                 )}
+                <Link to={`/listing/${id}/edit`} className="btn btn-ghost">Edit listing</Link>
               </>
             ) : (
               <>
@@ -291,7 +299,7 @@ function Listing({ id }) {
                     <span><span className="offer-verb">Make </span>offer</span>
                   </button>}
                 </>}
-                <button className="btn btn-link detail-save" onClick={toggleFav} disabled={busy}
+                <button className="btn btn-ghost detail-save" onClick={toggleFav} disabled={busy}
                   aria-pressed={listing.is_favorited} aria-label={listing.is_favorited ? 'Remove from saved' : 'Save listing'}>
                   <HeartIcon size={20} filled={listing.is_favorited} />
                   <span>{listing.is_favorited ? 'Saved' : 'Save'}</span>

@@ -311,22 +311,19 @@ main:has(> .hero) { background: var(--band); }
   grid-area: 1 / 2 / 3 / 3;
   position: sticky;
   top: calc(var(--nav-offset) + var(--space-6));
-  padding: var(--space-7);
   min-width: 0;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
 }
+/* The price tag hangs from this line. */
+.tag-rail { margin-bottom: var(--space-6); padding-left: var(--space-6); border-top: 1px solid var(--line-strong); }
 .detail-meta, .detail-status { margin: 0 0 var(--space-3); font-size: var(--text-small); color: var(--gray); }
 .detail-status { font-weight: 600; }
 .detail-price { font-weight: 600; font-size: var(--text-page); line-height: var(--leading-tight); letter-spacing: var(--tracking); }
 .detail-actions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
 }
-.detail-actions .detail-price { grid-column: 1 / -1; margin-bottom: var(--space-4); }
-.detail-save { grid-column: 1 / -1; }
+.detail-actions > :is(.btn-crimson, .btn-crimson + :last-child, :only-child) { grid-column: 1 / -1; }
 .detail-save[aria-pressed=true] { color: var(--accent-text); }
 .seller-card {
   display: flex;
@@ -345,7 +342,6 @@ main:has(> .hero) { background: var(--band); }
 .detail-info h2, .detail-dialog h2 { font-size: var(--text-title); margin: 0; }
 .detail-desc { margin: var(--space-4) 0 0; white-space: pre-wrap; }
 .listing-facts { margin: var(--space-6) 0 0; }
-.detail-info .listing-facts { padding-inline: var(--space-6); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
 .listing-facts > :first-child { border-top: 0; }
 .listing-facts > div, .listing-preview .listing-facts > span {
   display: grid;
@@ -361,16 +357,12 @@ main:has(> .hero) { background: var(--band); }
   align-items: flex-start;
   gap: var(--space-3);
   margin-top: var(--space-6);
-  padding: var(--space-6);
-  border: 1px solid transparent;
-  border-radius: var(--r-card);
-  background: var(--band);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
 }
 /* The shield is drawn 5px inside its box, so this lines its edge up with the text above. */
 .safe-meetup > svg { color: var(--accent-text); flex-shrink: 0; margin-left: -5px; }
 .safe-meetup h2 { font-size: var(--text-body); line-height: var(--leading); }
-/* The link is a tall tap area, so part of the box's bottom padding comes from it. */
-.safe-meetup .btn { margin-bottom: calc(-1 * var(--space-3)); }
 .safe-meetup p { font-size: var(--text-small); margin: var(--space-1) 0 0; color: var(--gray); }
 .detail-related { margin-top: var(--section-space); }
 .detail-placeholder .detail-panel { height: 20rem; background: var(--band); border-radius: var(--r-card); }
@@ -391,8 +383,14 @@ main:has(> .hero) { background: var(--band); }
 @keyframes dialog-open { from { opacity: 0; transform: translateY(var(--space-3)); } }
 @media (max-width: 760px) {
   .detail-page { --detail-tools: var(--space-12); }
-  .detail-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
-  .detail-panel { grid-area: auto; position: static; padding: 0; background: none; border: 0; }
+  .detail-layout { position: relative; grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .detail-panel { grid-area: auto; position: static; }
+  /* The tag hangs over the photo, clear of the arrow. */
+  .tag-rail { position: absolute; z-index: var(--z-item); top: 0; right: 4.25rem; margin: 0; padding: 0; border: 0; pointer-events: none; }
+  .tag-rail .paper-tag { --string: 12px; }
+  .tag-rail .paper { min-width: 4.5rem; padding-inline: var(--space-4); padding-bottom: var(--space-3); }
+  .tag-rail .stamped .paper { padding-bottom: var(--space-9); }
+  .tag-rail .detail-price { font-size: 1.375rem; }
   /* The photo leaves room for the name above the action bar. */
   .detail-photo {
     --below: 12.5rem; margin-inline: calc(-1 * var(--gutter)); border-radius: 0; aspect-ratio: auto;
@@ -416,10 +414,10 @@ main:has(> .hero) { background: var(--band); }
     padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
     padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
   }
-  .detail-actions .detail-price { font-size: var(--text-body); margin: 0 auto 0 0; }
-  .detail-actions .btn { padding-inline: var(--space-3); min-height: var(--space-11); }
-  .detail-actions .detail-save { min-width: var(--space-11); padding: 0; }
-  .detail-save span { display: none; }
+  .detail-actions .btn { flex: 1 0 auto; padding-inline: var(--space-4); min-height: var(--space-11); }
+  .detail-actions .btn-crimson { flex-grow: 3; }
+  .detail-actions .detail-save:not(:only-child) { flex: none; width: var(--space-11); padding: 0; }
+  .detail-save:not(:only-child) span { display: none; }
   .detail-panel h1 { font-size: var(--text-heading); margin-bottom: var(--space-3); }
   .seller-card { margin-top: var(--space-4); padding-block: var(--space-4) 0; }
   body:has(.detail-actions) .footer { padding-bottom: calc(var(--bottom-nav) + 2 * var(--space-12) + env(safe-area-inset-bottom)); }
@@ -784,7 +782,6 @@ main:has(> .hero) { background: var(--band); }
 .counter-note { padding: 8px var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--r-input); background: var(--surface); }
 .counter-form-actions { display: flex; gap: 8px; }
 .counter-form-actions .btn { min-height: var(--space-11); white-space: nowrap; }
-.offer-activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .typing-indicator {
   align-self: flex-start;
   display: flex;
@@ -813,8 +810,6 @@ main:has(> .hero) { background: var(--band); }
 @media (max-width: 700px) {
   .counter-offer-form { grid-template-columns: 1fr; }
   .counter-form-actions { justify-content: flex-end; }
-  .offer-activity-row { grid-template-columns: 1fr; }
-  .offer-activity-row .activity-actions { justify-content: flex-start; }
   /* The item joins the header as one bar, so messages never show around it. */
   .conversation-page { padding-top: 0; }
   .conversation-pinned {
@@ -835,12 +830,40 @@ main:has(> .hero) { background: var(--band); }
 /* Account and policies */
 .rating-row { border-top: 0.5px solid var(--line); padding: 12px 0; }
 .rating-row:first-child { border-top: none; }
-.legal { max-width: 720px; }
+.legal > * { max-width: 45rem; }
 .legal h2 { font-size: var(--text-title); letter-spacing: -0.02em; margin: var(--space-9) 0 12px; }
 .legal h3 { font-size: var(--text-body); margin: var(--space-6) 0 var(--space-2); }
 .legal p, .legal li { color: var(--gray); font-size: var(--text-body); line-height: 1.65; }
 .legal ul { padding-left: var(--space-5); }
-.container.activity-page { max-width: 56rem; }
+/* Activity: one centered column. Photos and space do the work, not boxes. */
+.container.activity-page { max-width: 46rem; }
+.activity-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.activity-page section { margin-top: var(--space-9); }
+.feed-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--space-11); }
+.feed-head h2 { margin: 0; font-size: var(--text-title); }
+.feed { margin: 0; padding: 0; list-style: none; }
+.feed-row { display: flex; align-items: center; gap: var(--space-4); margin-inline: calc(-1 * var(--space-4)); padding: var(--space-3) var(--space-4); border-radius: var(--r-input); color: inherit; }
+.feed-icon, .feed-photo { display: grid; place-items: center; flex: none; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: var(--band); color: var(--gray); }
+.feed-photo { width: 64px; height: 64px; border-radius: var(--r-input); }
+.feed-photo img { width: 100%; height: 100%; object-fit: cover; }
+.feed-text { flex: 1; min-width: 0; color: inherit; }
+.feed-text strong { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.feed-text strong a { color: inherit; }
+.feed-text small { display: block; margin-top: 2px; color: var(--gray); font-size: var(--text-small); overflow-wrap: anywhere; }
+.feed-row time, .feed-status { flex: none; color: var(--gray); font-size: var(--text-small); }
+.feed-status { text-transform: capitalize; }
+.feed-row.unread .feed-icon { background: var(--crimson); color: white; }
+.feed-row.unread strong { font-weight: 600; }
+.feed-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); max-width: 60%; font-size: var(--text-small); }
+.feed-actions .btn { padding: 8px 16px; min-height: var(--space-11); font-size: var(--text-small); }
+.offer-row { flex-wrap: wrap; }
+/* Several choices sit under the words, so neither gets squeezed. */
+.feed-actions:has(.btn + .btn) { flex: 1 0 100%; max-width: none; justify-content: flex-start; padding-left: calc(64px + var(--space-4)); }
+.offer-row .counter-offer-form { flex: 1 0 100%; margin-top: 0; padding-top: 0; border-top: 0; }
+@media (max-width: 700px) {
+  .feed-actions:has(.btn) { flex: 1 0 100%; max-width: none; justify-content: flex-start; padding-left: 0; }
+}
+
 .activity-list { padding: 0 var(--space-5); }
 .activity-list > .hint { margin: var(--space-4) 0; }
 .activity-row {
@@ -853,15 +876,6 @@ main:has(> .hero) { background: var(--band); }
   border-bottom: .5px solid var(--line);
 }
 .activity-row:last-child { border-bottom: 0; }
-.activity-row.unread strong::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--crimson);
-  margin-right: var(--space-2);
-}
 .activity-row small { display: block; color: var(--gray); margin-top: 4px; }
 .activity-row time { color: var(--gray); font-size: var(--text-caption); white-space: nowrap; }
 .activity-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
@@ -870,11 +884,9 @@ main:has(> .hero) { background: var(--band); }
 .metric { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4); }
 .metric strong { font-size: var(--text-heading); }
 .metric span { color: var(--gray); text-transform: capitalize; font-size: var(--text-small); }
-.activity-counter { grid-column: 1 / -1; width: 100%; }
 .rating-row > p { margin: 8px 0 0; line-height: 1.55; }
-.dashboard-page { max-width: 1180px; }
 .dashboard-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-6); margin-bottom: 24px; }
-.dashboard-head .page-title { margin: 8px 0; }
+.dashboard-head .page-title { margin-bottom: var(--space-2); }
 .dashboard-head p { margin: 0; color: var(--gray); }
 .dashboard-stats {
   display: grid;
@@ -886,12 +898,11 @@ main:has(> .hero) { background: var(--band); }
 }
 .dashboard-stats strong { display: block; font-family: var(--font); font-size: var(--text-heading); line-height: 1; }
 .dashboard-stats span { display: block; margin-top: var(--space-2); color: var(--gray); font-size: var(--text-small); }
-.dashboard-columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, .55fr); gap: 24px; align-items: start; }
+.dashboard-columns { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, .55fr); gap: var(--space-12); align-items: start; }
 .dashboard-section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
 .dashboard-section-head h2 { margin: 0; font-size: var(--text-title); }
 .dashboard-section-head > span, .dashboard-section-head > a { color: var(--gray); font-size: var(--text-caption); }
-.dashboard-list { padding: 0 20px; }
-.dashboard-list.compact { padding: var(--space-1) 20px; }
+.dashboard-list { border-top: 1px solid var(--line); }
 .dashboard-list > .hint { margin: var(--space-3) 0; }
 .dashboard-listing, .dashboard-offer {
   display: flex;
@@ -932,7 +943,8 @@ main:has(> .hero) { background: var(--band); }
   .detail-toolbar > button:hover, .detail-tools > button:hover, .seller-card:hover strong { text-decoration: underline; }
   .seller-card:hover, .dashboard-offer:hover { text-decoration: none; }
   .convo-row:hover { text-decoration: none; }
-  .inbox-list .convo-row:hover { background: var(--band); }
+  .inbox-list .convo-row:hover, a.feed-row:hover { background: var(--band); }
+  a.feed-row:hover { text-decoration: none; }
 }
 @media (pointer: coarse) {
   .chip, .mobile-filter-toggle, .applied-filters button,
@@ -962,6 +974,10 @@ main:has(> .hero) { background: var(--band); }
 
 /* Form spacing */
 .listing-form-panel { max-width: 40rem; margin-inline: auto; }
+.listing-form-page .listing-form-panel { margin-inline: 0; }
+@media (min-width: 961px) {
+  .listing-form-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 40rem); gap: var(--space-8); align-items: start; }
+}
 .hint.form-intro { margin-block: calc(-1 * var(--space-2)) var(--space-5); }
 .login-error { margin-bottom: var(--space-4); }
 .field input.login-code { font-size: var(--text-title); letter-spacing: .4em; text-align: center; }
@@ -1005,20 +1021,19 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 .wanted-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   margin-top: var(--space-5);
 }
-.panel.wanted-post { padding: var(--space-4); }
+.wanted-post { padding-block: var(--space-5); border-top: 1px solid var(--line); }
 .wanted-description { margin: var(--space-2) 0 0; white-space: pre-wrap; }
 .wanted-matches { margin: var(--space-4) 0 var(--space-2); }
 .wanted-matches strong { color: var(--accent-text); }
 .wanted-summary { margin: var(--space-3) 0 0; }
 
 /* Conversation list */
-.container.inbox-page { max-width: 47.5rem; }
-.inbox-list { overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); }
-.inbox-list .convo-row + .convo-row { border-top: 1px solid var(--line); }
-.inbox-list .convo-row:focus-visible { outline-offset: -3px; }
+/* The hover color reaches a little past the row, so the photos still line up with the title. */
+.inbox-list { max-width: 50rem; }
+.inbox-list .convo-row { position: relative; margin-inline: calc(-1 * var(--space-4)); border-radius: var(--r-input); }
+.inbox-list .convo-row + .convo-row::before { content: ""; position: absolute; inset: 0 var(--space-4) auto; border-top: 1px solid var(--line); }
 .convo-summary { flex: 1; min-width: 0; }
 .convo-summary > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .convo-item { font-size: var(--text-small); }
@@ -1035,7 +1050,8 @@ progress.completion-progress { appearance: none; width: 100%; border: none; bord
 /* Settings sits beside Edit profile. */
 .profile-actions-row > .btn:last-child { margin-right: auto; }
 /* Settings: you on the left, short groups of full-width rows on the right. Space separates them, not boxes. */
-.container.settings-page { display: grid; gap: var(--space-8); max-width: 66rem; }
+.container.settings-page { display: grid; gap: var(--space-8); }
+.setting-groups { max-width: 44rem; }
 .settings-page strong { display: block; font-weight: 500; }
 .settings-page small { display: block; color: var(--gray); font-size: var(--text-small); }
 .setting-person { display: flex; align-items: center; gap: var(--space-4); }

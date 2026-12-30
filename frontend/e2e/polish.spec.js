@@ -154,7 +154,7 @@ test.describe('in Pullman', () => {
     await page.goto('/listing/40')
     await expect(page.locator('.detail-meta')).toContainText('Sep 30, 2026')
     await page.goto('/activity')
-    await expect(page.locator('.activity-row time')).toHaveText('Sep 30')
+    await expect(page.locator('.feed-row time')).toHaveText('Sep 30')
     await page.goto('/profile')
     await expect(page.locator('.profile-member-since')).toHaveText('Member since September 2026')
   })

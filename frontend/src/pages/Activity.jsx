@@ -1,9 +1,15 @@
 import Handoff from '../components/Handoff'
+import ListingImage from '../components/ListingImage'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { serverDate } from '../dates'
+import { isToday, sentAt, serverDate } from '../dates'
 import { useAuth } from '../auth'
+import { EmptyState } from '../components/shared'
+import { BellIcon, MessageIcon, SearchIcon, ShieldCheckIcon, StarIcon, TagIcon } from '../icons'
+
+const ICONS = { message: MessageIcon, offer: TagIcon, counteroffer: TagIcon, price_drop: TagIcon, review: StarIcon, moderation: ShieldCheckIcon, report: ShieldCheckIcon }
+const FEW = 5
 
 export default function Activity() {
   const { user } = useAuth()
@@ -13,6 +19,7 @@ export default function Activity() {
   const [error, setError] = useState('')
   const [counter, setCounter] = useState(null)
   const [offerBusy, setOfferBusy] = useState(null)
+  const [showAll, setShowAll] = useState(false)
 
   const load = () => {
     setError('')
@@ -61,55 +68,101 @@ export default function Activity() {
   }
 
   if (!notifications) return <div className="container page"><div className="empty">Loading activity…</div></div>
+
+  const madeLast = item => user.id === ((item.last_offered_by || 'buyer') === 'buyer' ? item.buyer_id : item.seller_id)
+  const isMyTurn = item => item.status === 'pending' ? !madeLast(item)
+    : item.status === 'accepted' && !(user.id === item.buyer_id ? item.buyer_confirmed : item.seller_confirmed)
+  const myTurn = offers.filter(isMyTurn)
+  const otherOffers = offers.filter(item => !isMyTurn(item))
+  const today = notifications.filter(item => isToday(item.created_at))
+  const earlier = notifications.filter(item => !isToday(item.created_at))
+  const unread = notifications.some(item => !item.read)
+
+  const alerts = (title, list, first) => list.length > 0 && <section>
+    <div className="feed-head">
+      <h2>{title}</h2>
+      {first && unread && <button className="btn btn-link" onClick={markAllRead}>Mark all read</button>}
+    </div>
+    <ul className="feed">
+      {list.map(item => {
+        const Icon = ICONS[item.kind] || BellIcon
+        return <li key={item.id}><Link to={item.url || '#'} className={'feed-row' + (item.read ? '' : ' unread')} onClick={() => markRead(item)}>
+          <span className="feed-icon"><Icon size={20} /></span>
+          <span className="feed-text">
+            <strong>{!item.read && <span className="sr-only">New: </span>}{item.title}</strong>
+            <small>{item.body}</small>
+          </span>
+          <time dateTime={serverDate(item.created_at).toISOString()}>{sentAt(item.created_at)}</time>
+        </Link></li>
+      })}
+    </ul>
+  </section>
+
+  const offerRow = item => {
+    const other = user.id === item.buyer_id ? item.seller : item.buyer
+    const busy = offerBusy === item.id
+    return <li key={item.id} className="feed-row offer-row">
+      <span className="feed-photo">{item.cover ? <ListingImage image={item.cover} width={64} height={64} sizes="64px" /> : <TagIcon size={20} />}</span>
+      <span className="feed-text">
+        <strong>{item.amount == null ? 'Offer' : `$${item.amount}`} for <Link to={`/listing/${item.listing_id}`}>{item.title}</Link></strong>
+        <small>{other.name}{item.message && `: ${item.message}`}</small>
+        {item.status === 'pending' && item.expires_at && <small>Open until {serverDate(item.expires_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}</small>}
+      </span>
+      {counter?.offerId === item.id ? (
+        <form className="counter-offer-form" onSubmit={submitCounter}>
+          <div className="counter-amount"><span>$</span><input type="number" min="1" max="100000" step="0.01" required value={counter.amount} onChange={event => setCounter(value => ({ ...value, amount: event.target.value }))} aria-label="Counteroffer amount" /></div>
+          <input className="counter-note" maxLength="1000" value={counter.message} onChange={event => setCounter(value => ({ ...value, message: event.target.value }))} placeholder="Add a short note (optional)" aria-label="Counteroffer note" />
+          <div className="counter-form-actions"><button type="button" className="btn btn-ghost" onClick={() => setCounter(null)}>Cancel</button><button className="btn btn-crimson" disabled={busy || !counter.amount}>Send counter</button></div>
+        </form>
+      ) : <span className="feed-actions">
+        {item.status === 'pending' ? madeLast(item)
+          ? <button className="btn btn-ghost" disabled={busy} onClick={() => offerAction(item.id, 'withdraw')}>Withdraw</button>
+          : <>
+              <button className="btn btn-crimson" disabled={busy} onClick={() => offerAction(item.id, 'accept')}>Accept</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => startCounter(item)}>Counteroffer</button>
+              <button className="btn btn-ghost" disabled={busy} onClick={() => offerAction(item.id, 'decline')}>Decline</button>
+            </>
+          : item.status === 'accepted'
+            ? <Handoff offer={item} userId={user.id} busy={busy} onConfirm={() => offerAction(item.id, 'confirm')} />
+            : <span className="feed-status">{item.status}</span>}
+      </span>}
+    </li>
+  }
+
   return (
     <div className="container page activity-page">
-      <div className="section-label-row"><h1 className="page-title">Activity</h1><Link to="/settings">Notification settings</Link></div>
+      <div className="activity-head"><h1 className="page-title">Activity</h1><Link to="/settings">Notification settings</Link></div>
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
-      <div className="section-label-row"><h2 className="section-label">Alerts</h2>{notifications.some(item => !item.read) && <button className="link-button" onClick={markAllRead}>Mark all read</button>}</div>
-      <div className="panel activity-list">
-        {notifications.length === 0 && <p className="hint">Nothing new. Updates about your listings and messages show up here.</p>}
-        {notifications.map(item => (
-          <Link key={item.id} to={item.url || '#'} className={'activity-row' + (item.read ? '' : ' unread')}
-            onClick={() => markRead(item)}>
-            <span><strong>{item.title}</strong><small>{item.body}</small></span>
-            <time>{serverDate(item.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</time>
-          </Link>
-        ))}
-      </div>
+      {!error && notifications.length + offers.length + searches.length === 0 && <EmptyState title="You’re all caught up"
+        description="Offers, messages and new matches show up here." actionLabel="Browse listings" actionTo="/#marketplace" />}
 
-      <h2 className="section-label">Offers</h2>
-      <div className="panel activity-list">
-        {offers.length === 0 && <p className="hint">No offers yet. Ones you send or receive show up here.</p>}
-        {offers.map(item => {
-          const lastOffererId = (item.last_offered_by || 'buyer') === 'buyer' ? item.buyer_id : item.seller_id
-          const canRespond = item.status === 'pending' && user.id !== lastOffererId
-          return <div className="activity-row offer-activity-row" key={item.id}>
-            <span><strong>{item.amount == null ? 'Trade / free offer' : `$${item.amount}`}</strong><small>{item.message || `Status: ${item.status}`}{Number(item.counter_count || 0) > 0 ? ' · Counteroffer' : ''}{item.status === 'pending' && item.expires_at ? ` · Expires ${serverDate(item.expires_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : ''}</small></span>
-            <span className="activity-actions">
-              {canRespond && <><button className="btn btn-crimson" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'accept')}>Accept</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => startCounter(item)}>Counteroffer</button><button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'decline')}>Decline</button></>}
-              {item.status === 'pending' && user.id === lastOffererId && <button className="btn btn-ghost" disabled={offerBusy === item.id} onClick={() => offerAction(item.id, 'withdraw')}>Withdraw</button>}
-              <Handoff offer={item} userId={user.id} busy={offerBusy === item.id}
-                onConfirm={() => offerAction(item.id, 'confirm')} />
-              <span className="pennant status">{item.status}</span>
-            </span>
-            {counter?.offerId === item.id && <form className="counter-offer-form activity-counter" onSubmit={submitCounter}><div className="counter-amount"><span>$</span><input type="number" min="1" max="100000" step="0.01" required value={counter.amount} onChange={event => setCounter(value => ({ ...value, amount: event.target.value }))} aria-label="Counteroffer amount" /></div><input className="counter-note" maxLength="1000" value={counter.message} onChange={event => setCounter(value => ({ ...value, message: event.target.value }))} placeholder="Add a short note (optional)" aria-label="Counteroffer note" /><div className="counter-form-actions"><button type="button" className="btn btn-ghost" onClick={() => setCounter(null)}>Cancel</button><button className="btn btn-crimson" disabled={offerBusy === item.id || !counter.amount}>Send counter</button></div></form>}
-          </div>
-        })}
-      </div>
+      {myTurn.length > 0 && <section>
+        <div className="feed-head"><h2>Your turn</h2></div>
+        <ul className="feed">{myTurn.map(offerRow)}</ul>
+      </section>}
 
-      <h2 className="section-label">Saved searches</h2>
-      <div className="panel activity-list">
-        {searches.length === 0 && <p className="hint">Save a search to hear about new matches. <Link to="/#marketplace">Browse listings</Link></p>}
-        {searches.map(item => (
-          <div className="activity-row" key={item.id}>
-            <Link to={`/?q=${encodeURIComponent(item.query)}${item.category ? `&category=${item.category}` : ''}${item.max_price != null ? `&max_price=${item.max_price}` : ''}`}>
+      {alerts('Today', today, true)}
+      {alerts('Earlier', showAll ? earlier : earlier.slice(0, FEW), today.length === 0)}
+      {!showAll && earlier.length > FEW && <button className="btn btn-link feed-more" onClick={() => setShowAll(true)}>Show {earlier.length - FEW} more</button>}
+
+      {otherOffers.length > 0 && <section>
+        <div className="feed-head"><h2>{myTurn.length ? 'Other offers' : 'Offers'}</h2></div>
+        <ul className="feed">{otherOffers.map(offerRow)}</ul>
+      </section>}
+
+      {searches.length > 0 && <section>
+        <div className="feed-head"><h2>Saved searches</h2></div>
+        <ul className="feed">
+          {searches.map(item => <li className="feed-row" key={item.id}>
+            <span className="feed-icon"><SearchIcon size={20} /></span>
+            <Link className="feed-text" to={`/?q=${encodeURIComponent(item.query)}${item.category ? `&category=${item.category}` : ''}${item.max_price != null ? `&max_price=${item.max_price}` : ''}`}>
               <strong>{item.name}</strong><small>{item.query || item.category || 'All listings'}</small>
             </Link>
-            <button className="btn btn-ghost" onClick={() => removeSearch(item.id)}>Remove</button>
-          </div>
-        ))}
-      </div>
+            <button className="btn btn-link" aria-label={`Remove saved search ${item.name}`} onClick={() => removeSearch(item.id)}>Remove</button>
+          </li>)}
+        </ul>
+      </section>}
     </div>
   )
 }

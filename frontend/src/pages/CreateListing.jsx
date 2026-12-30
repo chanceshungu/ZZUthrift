@@ -38,12 +38,14 @@ export default function CreateListing() {
   )
 
   return (
-    <div className="container page">
-      <div className="panel listing-form-panel">
+    <div className="container page listing-form-page">
+      <header>
         <h1 className="page-title">List an item</h1>
         <p className="hint form-intro">
           Sell, trade, or give it away on campus.
         </p>
+      </header>
+      <div className="panel listing-form-panel">
         <GuidedListingForm onSubmit={submit} busy={busy} />
       </div>
     </div>

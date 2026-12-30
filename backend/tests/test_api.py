@@ -630,6 +630,34 @@ def test_expiration_sweep_does_not_change_accepted_offers(client: TestClient):
     assert next(o for o in offers.json() if o["id"] == offer_id)["status"] == "accepted"
 
 
+def test_offers_name_the_item_and_both_people(client: TestClient):
+    from app.database import SessionLocal
+    from app.models import Listing, ListingImage, utcnow
+
+    buyer = register(client, "named.buyer@wsu.edu")
+    seller = register(client, "named.seller@wsu.edu")
+    listing_id = create_listing(client, seller).json()["id"]
+    with SessionLocal() as db:
+        db.query(ListingImage).filter_by(listing_id=listing_id).delete()
+        db.add(ListingImage(listing_id=listing_id, url="/uploads/sample.webp", position=0))
+        title = db.get(Listing, listing_id).title
+        db.commit()
+    client.post("/offers", headers=headers(buyer), json={"listing_id": listing_id, "amount": 10})
+
+    [offer] = client.get("/offers", headers=headers(seller)).json()
+    assert offer["title"] == title
+    assert offer["cover"]["url"].endswith("/uploads/sample.webp")
+    assert set(offer["buyer"]) == set(offer["seller"]) == {"id", "name"}
+    assert (offer["buyer"]["id"], offer["seller"]["id"]) == (offer["buyer_id"], offer["seller_id"])
+
+    # Once the listing is removed, its photo is gone from the offer too.
+    with SessionLocal() as db:
+        db.get(Listing, listing_id).deleted_at = utcnow()
+        db.commit()
+    [offer] = client.get("/offers", headers=headers(buyer)).json()
+    assert (offer["title"], offer["cover"]) == (title, None)
+
+
 def test_refresh_rotation_and_logout_revocation(client: TestClient):
     response = client.post(
         "/auth/request-code", json={"email": "session@wsu.edu", "name": "Session Coug", **CONSENT}
