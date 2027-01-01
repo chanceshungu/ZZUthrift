@@ -4,7 +4,7 @@ from pyvips import Image
 from test_api import create_listing, headers, register
 from test_reliability import make_admin, me
 
-from app import auth
+from app import auth, site_alerts
 
 CASE = {"reason": "Breaks the rules"}
 
@@ -98,20 +98,13 @@ def test_every_admin_hears_about_a_report_without_its_details(client, monkeypatc
     sent.clear()
     report = {"target_type": "listing", "target_id": item, "reason": "scam", "details": "Private words"}
     client.post("/reports", headers=headers(buyer), json=report)
+    site_alerts.report_digest()
 
     assert [message[0] for message in sent] == ["admin@wsu.edu"]
     assert "Private words" not in str(sent) and "buyer@wsu.edu" not in str(sent)
     alerts = client.get("/notifications", headers=headers(admin)).json()
     assert [(row["kind"], row["url"]) for row in alerts] == [("report", "/admin")]
     assert client.get("/notifications", headers=headers(seller)).json() == []
-
-
-def test_report_emails_stop_after_ten_an_hour(client, monkeypatch):
-    sent = []
-    monkeypatch.setattr(auth.mail, "deliver", lambda *message: sent.append(message))
-    for _ in range(12):
-        auth.send_report_alert("admin@wsu.edu")
-    assert len(sent) == 10
 
 
 def test_admin_hears_about_an_account_deletion_that_needs_review(client):

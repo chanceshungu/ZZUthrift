@@ -5,6 +5,7 @@ opened that inbox could use a code to sign in as the student.
 """
 
 import os
+from collections import Counter
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -13,6 +14,21 @@ from . import auth, mail
 from .database import SessionLocal
 from .models import AuthSession, JobRun, Listing, ProductEvent, Report, ReportStatus, User, utcnow
 
+# Keep these in step with frontend/src/report-reasons.js.
+REASONS = {
+    "scam": "Scam, fraud or spam",
+    "harassment": "Bullying or harassment",
+    "threats": "Threats or violence",
+    "sexual": "Nudity or sexual content",
+    "self_harm": "Someone may be in danger",
+    "prohibited": "Item that isn't allowed",
+    "misleading": "Fake or misleading",
+    "impersonation": "Pretending to be someone else",
+    "copyright": "Uses someone else's work",
+    "account deletion request": "Account deletion to review",
+    "other": "Something else",
+}
+TARGETS = {"message": "Message", "listing": "Listing", "wanted": "Wanted post", "user": "Profile"}
 SUMMARY_HOUR = 15  # UTC, which is 7 or 8 in the morning in Pullman.
 
 
@@ -42,11 +58,37 @@ def admin_signed_in() -> None:
     )
 
 
-def reported(body: str) -> None:
-    _send(
-        "report", "New report on ZZU Thrift", "A report needs you", body,
-        "The details stay on the site, so you'll need to be signed in.",
-    )
+def report_digest() -> None:
+    """Send every report since the last email as one list. Called hourly, so at most one email an hour."""
+    with SessionLocal() as db:
+        last = db.query(JobRun).filter_by(name="reports").order_by(JobRun.id.desc()).first()
+        query = db.query(Report).filter(Report.status != ReportStatus.resolved)
+        # Job history is pruned. Without any, a day covers whatever arrived since the last hourly check.
+        query = query.filter(
+            Report.id > last.detail["last_id"] if last else Report.created_at >= utcnow() - timedelta(days=1)
+        )
+        reports = query.order_by(Report.id).all()
+        if not reports:
+            return
+        counts = Counter(
+            f"{TARGETS[report.target_type]}: {REASONS.get(report.reason, REASONS['other'])}" for report in reports
+        )
+        last_id, total = reports[-1].id, len(reports)
+        admins = db.query(User.email).filter(User.is_admin.is_(True), User.suspended_at.is_(None))
+        recipients = {email for (email,) in admins} | {os.getenv("OPERATOR_EMAIL", "").strip()} - {""}
+        try:
+            auth.enforce_rate_limit("site-alert:report", 10, 86400, db=db)
+        except HTTPException:
+            return  # These reports go in the next email instead.
+        db.add(JobRun(name="reports", ok=True, detail={"last_id": last_id}))
+        db.commit()
+    lines = [f"{total} new report{'' if total == 1 else 's'} to review:"]
+    lines += (f"{what}{f' ({count} reports)' if count > 1 else ''}" for what, count in counts.items())
+    for recipient in recipients:
+        mail.deliver(
+            recipient, "New report on ZZU Thrift", "Reports need you" if total > 1 else "A report needs you", "\n".join(lines),
+            "Names and notes stay on the site, so you'll need to be signed in.", "", "Review reports", "/admin",
+        )
 
 
 def daily_summary() -> None:

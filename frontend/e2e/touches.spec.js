@@ -25,6 +25,35 @@ test('an item card says only its price and name', async ({ page }) => {
   await expect(page.locator('.grid .card-body')).toHaveText('$30Winter coat, size L')
 })
 
+test('reporting a message asks why before anything is sent', async ({ page }) => {
+  const sent = []
+  await mock(page, (request, path) => {
+    if (path !== '/reports') return
+    sent.push(request.postDataJSON())
+    return sent.length === 1 ? { status: 503, json: { detail: 'Try later' } } : { status: 201, json: {} }
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/inbox/3')
+  await page.getByRole('button', { name: 'Report', exact: true }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Report message' })
+  await expect(dialog.locator('.report-reasons button')).toHaveCount(7)
+  await dialog.getByRole('button', { name: 'Scam, fraud or spam' }).click()
+  await dialog.getByRole('button', { name: 'Back' }).click()
+  await expect(dialog.getByRole('heading', { name: 'Why are you reporting this message?' })).toBeFocused()
+  await dialog.getByRole('button', { name: 'Threats or violence' }).click()
+  await expect(dialog.getByRole('heading', { name: 'Threats or violence' })).toBeFocused()
+  await expect(dialog.getByText('call 911')).toBeVisible()
+  await dialog.getByLabel(/^Anything we should know/).fill('He keeps writing')
+  expect(sent).toEqual([])
+  await dialog.getByRole('button', { name: 'Send report' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Try later')
+  await expect(dialog.getByLabel(/^Anything we should know/)).toHaveValue('He keeps writing')
+  await dialog.getByRole('button', { name: 'Send report' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Thanks. The message was sent for review.')).toBeVisible()
+  expect(sent[1]).toEqual({ target_type: 'message', target_id: 1, reason: 'threats', details: 'He keeps writing' })
+})
+
 test('a notification switch slides at once and goes back if saving fails', async ({ page }) => {
   let finish
   await mock(page, async (request, path) => {

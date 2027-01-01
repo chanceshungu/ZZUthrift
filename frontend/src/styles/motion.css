@@ -62,6 +62,7 @@
 
   /* The sell form slides the way you are going, the bar fills, and posting draws a check mark. */
   [data-direction="forward"] .wizard-step { animation: step-forward var(--t-med) var(--ease); }
+  form.report-step { animation: step-forward var(--t-med) var(--ease); }
   [data-direction="back"] .wizard-step { animation: step-back var(--t-med) var(--ease); }
   .wizard-progress button::after { transition: scale var(--t-slow) var(--ease); }
   .posted-check { animation: check-pop .6s var(--spring) backwards; }

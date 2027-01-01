@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app import auth, mail
+from app import auth, mail, site_alerts
 
 
 @pytest.fixture
@@ -34,9 +34,11 @@ def test_code_emails_show_the_code_in_both_copies_but_not_the_subject(sent, send
     assert "<a " not in message["html"]  # Nothing to click, so a fake one is easier to spot.
 
 
-def test_match_and_report_emails_link_to_the_right_page(sent):
+def test_match_and_alert_emails_link_to_the_right_page(sent, monkeypatch):
+    monkeypatch.setenv("OPERATOR_EMAIL", "project@example.org")
+    monkeypatch.setattr(auth, "enforce_rate_limit", lambda *_, **__: None)
     auth.send_notification_email("sam@wsu.edu", "New match: Desk", "It fits.", "See the listing", "/listing/7")
-    auth.send_report_alert("admin@wsu.edu")
+    site_alerts.signed_up()
     for message, url in zip(sent, ("https://thrift.example/listing/7", "https://thrift.example/admin"), strict=True):
         assert url in message["text"] and f'href="{url}"' in message["html"]
 

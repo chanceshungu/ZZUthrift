@@ -182,6 +182,10 @@ async def run_daily() -> None:
             await asyncio.to_thread(site_alerts.daily_summary)
         except Exception:
             logger.exception("Daily summary failed")
+        try:
+            await asyncio.to_thread(site_alerts.report_digest)
+        except Exception:
+            logger.exception("Report email failed")
         await asyncio.sleep(3600)
 
 

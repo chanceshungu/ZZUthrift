@@ -68,7 +68,6 @@ def _require_admin(user: User):
 @router.post("/reports", response_model=schemas.ReportOut, status_code=201)
 def create_report(
     data: schemas.ReportIn,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -83,7 +82,7 @@ def create_report(
             raise HTTPException(404, "Reported item not found")
     report = Report(reporter_id=user.id, **data.model_dump())
     db.add(report)
-    alert_admins(db, background_tasks, f"A student reported a {'wanted post' if data.target_type == 'wanted' else data.target_type}.")
+    alert_admins(db, f"A student reported a {'wanted post' if data.target_type == 'wanted' else data.target_type}.")
     db.commit()
     db.refresh(report)
     return report

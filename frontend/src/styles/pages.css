@@ -702,6 +702,23 @@ main:has(> .hero) { background: var(--band); }
 .meetup-row .chip { flex: none; font-size: var(--text-caption); padding: 8px var(--space-3); }
 .scam-tip { display: flex; gap: var(--space-2); margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--line); font-size: var(--text-small); white-space: normal; }
 .scam-tip svg { flex: none; margin-top: 2px; }
+.report-step h3 { margin: 0; font-size: var(--text-body); font-weight: 600; outline: none; }
+.report-step .hint { margin: var(--space-1) 0 0; }
+.report-reasons { list-style: none; margin: var(--space-3) 0 0; padding: 0; }
+.report-reasons li + li { border-top: 1px solid var(--line); }
+.report-reasons button {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  width: 100%; min-height: var(--space-12); padding: 0; border: 0; background: none;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.report-reasons svg { flex: none; color: var(--gray); transition: translate var(--t-fast) var(--ease); }
+.report-reasons button:hover svg { translate: 3px 0; }
+.report-back {
+  display: inline-flex; align-items: center; justify-self: start; align-self: start; gap: var(--space-1); min-height: var(--space-11);
+  margin: calc(-1 * var(--space-4)) 0 calc(-1 * var(--space-4)) -5px;
+  padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; cursor: pointer;
+}
+form.report-step h3 + .hint { margin-top: calc(-1 * var(--space-4)); }
 .message-report {
   display: block;
   border: 0;

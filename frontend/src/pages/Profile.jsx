@@ -5,6 +5,7 @@ import { serverDate } from '../dates'
 import { useAuth } from '../auth'
 import { EmptyState, ListingCard, MoreMenu, StarRow, Stars } from '../components/shared'
 import ModerateDialog from '../components/ModerateDialog'
+import ReportDialog from '../components/ReportDialog'
 import MajorPicker from '../components/MajorPicker'
 import SelectMenu from '../components/SelectMenu'
 import useFieldErrors from '../components/useFieldErrors'
@@ -86,6 +87,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [trustNotice, setTrustNotice] = useState('')
+  const [reporting, setReporting] = useState(false)
   const fileRef = useRef(null)
 
   const load = () => {
@@ -180,13 +182,6 @@ export default function Profile() {
     setAvatarPreview('')
     setRemoveAvatar(false)
     setSaveError('')
-  }
-
-  const reportUser = async () => {
-    await api('/reports', { method: 'POST', body: {
-      target_type: 'user', target_id: Number(id), reason: 'profile or conduct', details: '',
-    } })
-    setTrustNotice('Thanks. This profile was sent for review.')
   }
 
   const blockUser = async () => {
@@ -307,7 +302,7 @@ export default function Profile() {
               {profile.rating_count > 0 && <Stars avg={profile.rating_avg} count={profile.rating_count} />}
               {isMe && <button className="btn btn-ghost" onClick={startEditing}>Edit profile</button>}
               {isMe && <Link className="btn btn-ghost" to="/settings">Settings</Link>}
-              {user && !isMe && <MoreMenu items={[['Report user', reportUser], ['Block user', blockUser],
+              {user && !isMe && <MoreMenu items={[['Report user', () => setReporting(true)], ['Block user', blockUser],
                 ...(user.is_admin ? [
                   ...(profile.avatar_url ? [['Remove photo as admin', () => moderate('photo')]] : []),
                   ...(profile.bio ? [['Remove bio as admin', () => moderate('bio')]] : []),
@@ -347,6 +342,7 @@ export default function Profile() {
         ))}
         {user && !isMe && <RateForm userId={Number(id)} listings={reviewableListings} onRated={load} />}
       </div>}
+      {reporting && <ReportDialog type="user" id={profile.id} onClose={() => setReporting(false)} />}
       {target && <ModerateDialog target={target} onClose={() => setTarget(null)} onDone={() => {
         setTarget(null)
         if (target.kind === 'suspend') navigate('/admin?tab=members')

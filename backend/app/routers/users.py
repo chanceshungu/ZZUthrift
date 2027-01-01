@@ -242,7 +242,7 @@ def delete_my_account(
             Report.status != ReportStatus.resolved,
         ).first():
             db.add(Report(reporter_id=user.id, target_type="user", target_id=user.id, reason=request_reason))
-            alert_admins(db, background_tasks, "A student asked to delete an account that needs a review first.")
+            alert_admins(db, "A student asked to delete an account that needs a review first.")
         db.commit()
         return {"deleted": False}
     sessions = [row.id for row in db.query(AuthSession.id).filter_by(user_id=user.id, revoked=False)]

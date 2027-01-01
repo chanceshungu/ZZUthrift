@@ -263,24 +263,6 @@ def send_notification_email(to_email: str, subject: str, body: str, label: str, 
     mail.deliver(to_email, subject, "We found one for you", body, "Good finds go fast.", "", label, path)
 
 
-def send_report_alert(to_email: str) -> None:
-    """Operators must hear about reports even while optional alerts are off."""
-    try:
-        enforce_rate_limit(f"report-alert:{to_email.strip().lower()}", 10, 86400)
-    except HTTPException:
-        return  # Every report still shows in Operations.
-    mail.deliver(
-        to_email,
-        "New report on ZZU Thrift",
-        "A report needs you",
-        "Someone flagged something on the site.",
-        "The details stay on the site, so you'll need to be signed in.",
-        "",
-        "Review the report",
-        "/admin",
-    )
-
-
 def make_token(user: User, session_id: int) -> str:
     payload = {
         "sub": str(user.id),

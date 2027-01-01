@@ -3,10 +3,11 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import HTTPException
 
 from app import auth, mail, site_alerts
 from app.database import SessionLocal
-from app.models import JobRun, utcnow
+from app.models import JobRun, Report, ReportStatus, utcnow
 
 CONSENT = {"terms_version": auth.TERMS_VERSION, "age_confirmed": True}
 INBOX = "project@example.org"
@@ -51,15 +52,64 @@ def test_sign_up_alerts_stop_at_ten_a_day_to_leave_emails_for_codes(sent):
     assert len(sent) == 10
 
 
-def test_a_report_alerts_the_inbox_without_its_details(client, sent):
+def report(client, reporter, target, reason="scam", details=""):
+    body = {"target_type": "user", "target_id": target, "reason": reason, "details": details}
+    assert client.post("/reports", headers=reporter, json=body).status_code == 201
+
+
+def test_waiting_reports_arrive_as_one_email_that_says_what_each_is_about(client, sent):
     _, buyer = sign_in(client)
     _, seller = sign_in(client, "alex@wsu.edu")
     target = client.get("/auth/me", headers=seller).json()["id"]
-    report = {"target_type": "user", "target_id": target, "reason": "scam", "details": "Private words"}
-    assert client.post("/reports", headers=buyer, json=report).status_code == 201
-    alert = inbox(sent)[-1]
-    assert alert[1] == "New report on ZZU Thrift" and "A student reported a user." in alert[2]
-    assert "Private words" not in "".join(alert)
+    sent.clear()
+    report(client, buyer, target, "scam", "Private words")
+    report(client, buyer, target, "scam")
+    report(client, buyer, target, "threats")
+    report(client, buyer, target, "Call me at 555-0100")  # Not one of the choices, so its words stay out.
+    assert sent == []  # Nothing goes out one by one.
+
+    site_alerts.report_digest()
+    site_alerts.report_digest()
+    [alert] = inbox(sent)
+    assert alert[1] == "New report on ZZU Thrift"  # Gmail files it by this subject.
+    for copy in alert[2:]:
+        assert "4 new reports" in copy
+        assert "Profile: Scam, fraud or spam (2 reports)" in copy
+        assert "Profile: Threats or violence" in copy and "Profile: Something else" in copy
+    for private in ("Private words", "555-0100", "sam@wsu.edu", "alex@wsu.edu", "Sam Student"):
+        assert private not in "".join(alert)
+
+    sent.clear()
+    report(client, buyer, target, "harassment")
+    site_alerts.report_digest()
+    assert "1 new report to" in inbox(sent)[0][2] and "Scam" not in inbox(sent)[0][2]
+
+
+def test_reports_past_the_daily_email_limit_wait_for_the_next_one(client, sent, monkeypatch):
+    _, buyer = sign_in(client)
+    _, seller = sign_in(client, "alex@wsu.edu")
+    target = client.get("/auth/me", headers=seller).json()["id"]
+    report(client, buyer, target)
+    sent.clear()
+    limit = auth.enforce_rate_limit
+    monkeypatch.setattr(auth, "enforce_rate_limit", lambda *_, **__: (_ for _ in ()).throw(HTTPException(429)))
+    site_alerts.report_digest()
+    assert sent == []
+    monkeypatch.setattr(auth, "enforce_rate_limit", limit)
+    site_alerts.report_digest()
+    assert len(inbox(sent)) == 1
+
+
+def test_a_report_already_handled_is_not_emailed(client, sent):
+    _, buyer = sign_in(client)
+    _, seller = sign_in(client, "alex@wsu.edu")
+    report(client, buyer, client.get("/auth/me", headers=seller).json()["id"])
+    sent.clear()
+    with SessionLocal() as db:
+        db.query(Report).one().status = ReportStatus.resolved
+        db.commit()
+    site_alerts.report_digest()
+    assert sent == []
 
 
 def test_the_summary_counts_the_day_and_goes_out_once(client, sent, monkeypatch):

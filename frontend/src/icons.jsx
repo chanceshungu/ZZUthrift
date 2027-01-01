@@ -36,6 +36,7 @@ export const ShareIcon = (p) => <Icon {...p}><circle cx="18" cy="5" r="2.4" /><c
 export const EyeIcon = (p) => <Icon {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.6" /></Icon>
 export const MessageIcon = (p) => <Icon {...p}><path d="M4 5.5h16v11H9.5L5 20v-3.5H4Z" /></Icon>
 export const ChevronLeftIcon = (p) => <Icon {...p}><path d="m15 5-7 7 7 7" /></Icon>
+export const ChevronRightIcon = (p) => <Icon {...p}><path d="m9 5 7 7-7 7" /></Icon>
 export const ChevronDownIcon = (p) => <Icon {...p}><path d="m5 8.5 7 7 7-7" /></Icon>
 export const XIcon = (p) => <Icon {...p}><path d="m6 6 12 12M18 6 6 18" /></Icon>
 export const CheckIcon = (p) => <Icon {...p}><path d="m5 12.5 4.5 4.5L19 7.5" /></Icon>

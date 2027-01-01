@@ -9,6 +9,7 @@ import useRetryId from '../components/useRetryId'
 import { onRealtime, sendRealtime } from '../realtime'
 import { Price } from '../components/shared'
 import { CheckIcon, MapPinIcon, ShieldCheckIcon } from '../icons'
+import ReportDialog from '../components/ReportDialog'
 import SelectMenu from '../components/SelectMenu'
 import { CampusMapButton } from '../components/CampusMap'
 import { CAMPUS_SPOTS, findSpot } from '../campus-spots'
@@ -56,6 +57,7 @@ function Thread({ id }) {
   const [meetupSpot, setMeetupSpot] = useState(MEETUP_SPOTS[0])
   const [counter, setCounter] = useState(null)
   const [offerBusy, setOfferBusy] = useState(null)
+  const [reporting, setReporting] = useState(null)
   const retryId = useRetryId()
   const endRef = useRef()
   const typingTimer = useRef()
@@ -167,13 +169,6 @@ function Thread({ id }) {
     finally { setOfferBusy(null) }
   }
 
-  const reportMessage = async messageId => {
-    try {
-      await api('/reports', { method: 'POST', body: { target_type: 'message', target_id: messageId, reason: 'unsafe message', details: '' } })
-      setError('Report received. Thank you for helping keep ZZU Thrift safe.')
-    } catch (err) { setError(err.message) }
-  }
-
   const scheduleMeetup = () => {
     const when = meetupDate ? new Date(`${meetupDate}T${meetupTime || '12:00'}`).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'a time that works for you'
     setDraft(`Meetup proposal: ${meetupSpot} on ${when}. Does that work?`); setMeetupOpen(false)
@@ -197,7 +192,7 @@ function Thread({ id }) {
         </div>
         {user.id === convo.seller.id && convo.listing.status === 'available' && <button className="btn btn-ghost convo-sold" onClick={markSold}>Mark sold to {convo.buyer.name.split(' ')[0]}</button>}
       </div>
-      {error && <div className={error.startsWith('Report received') ? 'success-msg' : 'error-msg'} role="status">{error}</div>}
+      {error && <div className="error-msg" role="status">{error}</div>}
 
       {conversationOffers.length > 0 && <div className="offer-stack">{conversationOffers.map(offer => {
         const lastOffererId = (offer.last_offered_by || 'buyer') === 'buyer' ? offer.buyer_id : offer.seller_id
@@ -231,7 +226,7 @@ function Thread({ id }) {
         {hasOlder && messages.length > 0 && <button disabled={loadingOlder} className="btn btn-ghost" onClick={loadOlder}>Load older messages</button>}
         {messages.map(message => <div key={message.id} className={'bubble ' + (message.sender_id === user.id ? 'mine' : 'theirs') + (message.id === sentId ? ' sent' : '')}>
           {message.body}<div className="bubble-time">{serverDate(message.created_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}{message.sender_id === user.id && (message.read ? ' · Read' : ' · Sent')}</div>
-          {message.sender_id !== user.id && <button className="message-report" onClick={() => reportMessage(message.id)}>Report</button>}
+          {message.sender_id !== user.id && <button className="message-report" onClick={() => setReporting(message.id)}>Report</button>}
           {message.id === riskyId && <p className="scam-tip"><ShieldCheckIcon size={16} /> See the item before you pay. We never ask for your sign-in code, so don’t share it.</p>}
         </div>)}
         {otherTyping && <div className="typing-indicator" role="status"><i /><i /><i /> {other.name.split(' ')[0]} is typing</div>}
@@ -243,6 +238,7 @@ function Thread({ id }) {
         <div className="meetup-row" aria-label="Suggest a meetup spot"><span className="hint"><MapPinIcon size={16} /> Meet at</span>{MEETUP_SPOTS.slice(0, 3).map(spot => <button key={spot} type="button" className="chip" onClick={() => setDraft(value => `${value}${value ? ' ' : ''}Want to meet at ${spot}?`)}>{spot}</button>)}<button type="button" className="chip on" aria-expanded={meetupOpen} onClick={() => setMeetupOpen(value => !value)}>Schedule</button></div>
         <form className="composer" onSubmit={send}><input maxLength={4000} value={draft} onChange={changeDraft} placeholder={`Message ${other.name.split(' ')[0]}…`} aria-label="Message" /><button className="btn btn-crimson" disabled={sending || !draft.trim()}>Send</button></form>
       </div>
+      {reporting && <ReportDialog type="message" id={reporting} onClose={() => setReporting(null)} />}
     </div>
   )
 }

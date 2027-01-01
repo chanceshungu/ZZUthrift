@@ -5,6 +5,7 @@ import { serverDate } from '../dates'
 import ListingImage from '../components/ListingImage'
 import ModerateDialog, { actionLabel } from '../components/ModerateDialog'
 import { EmptyState, Price, STATUS_LABEL } from '../components/shared'
+import { REASONS } from '../report-reasons'
 
 const PAGE = 50
 const day = value => serverDate(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -130,7 +131,7 @@ function Reports({ act, version, onChange }) {
     {reports.length === 0 && !error && <EmptyState compact title="No reports to review" description="New safety reports will appear here." />}
     {reports.length > 0 && <div className="panel activity-list">
       {reports.map(item => <div className="activity-row" key={item.id}>
-        <span><strong>{item.reason}</strong><small>{item.target_type === 'user' ? <Link to={`/profile/${item.target_id}`}>Profile #{item.target_id}</Link> : `${item.target_type} #${item.target_id}`} · {item.details || 'No additional details'}</small></span>
+        <span><strong>{REASONS[item.reason] || item.reason}</strong><small>{item.target_type === 'user' ? <Link to={`/profile/${item.target_id}`}>Profile #{item.target_id}</Link> : `${item.target_type} #${item.target_id}`} · {item.details || 'No additional details'}</small></span>
         <span className="activity-actions">
           <span className="pennant status">{item.status}</span>
           <button className="btn btn-ghost" onClick={() => review(item)}>Review content</button>

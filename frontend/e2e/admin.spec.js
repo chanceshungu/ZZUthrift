@@ -158,7 +158,7 @@ test('a student reports a wanted post and unblocks someone', async ({ page }) =>
   const menu = await page.getByRole('button', { name: 'Report post' }).boundingBox()
   expect(Math.abs(menu.x + menu.width - dots.x - dots.width)).toBeLessThan(24)
   await page.getByRole('button', { name: 'Report post' }).click()
-  await page.getByLabel('Why are you reporting this?').selectOption('scam')
+  await page.getByRole('button', { name: 'Scam, fraud or spam' }).click()
   await page.getByRole('button', { name: 'Send report' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(sent).toEqual([['/reports', { target_type: 'wanted', target_id: 5, reason: 'scam', details: '' }]])

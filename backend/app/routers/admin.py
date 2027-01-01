@@ -7,7 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from .. import auth, schemas, site_alerts
+from .. import auth, schemas
 from ..database import get_db
 from ..models import (
     AuthSession,
@@ -70,12 +70,10 @@ def confirm_admin(
     return {"ok": True}
 
 
-def alert_admins(db: Session, background_tasks: BackgroundTasks, body: str) -> None:
-    """Call before committing the report, so both are saved together."""
+def alert_admins(db: Session, body: str) -> None:
+    """Call before committing the report, so both are saved together. The email follows in the hourly list."""
     for admin in db.query(User).filter(User.is_admin.is_(True), User.suspended_at.is_(None)):
         db.add(Notification(user_id=admin.id, kind="report", title="New report to review", body=body, url="/admin"))
-        background_tasks.add_task(auth.send_report_alert, admin.email)
-    background_tasks.add_task(site_alerts.reported, body)
 
 
 RULES = {
