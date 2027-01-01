@@ -368,7 +368,7 @@ main:has(> .hero) { background: var(--band); }
 .detail-placeholder .detail-panel { height: 20rem; background: var(--band); border-radius: var(--r-card); }
 .detail-dialog {
   width: min(28rem, 92vw);
-  max-height: 90dvh;
+  max-height: calc(100dvh - 2 * var(--space-3));
   padding: var(--space-6);
   color: var(--ink);
   border: 0;
@@ -708,7 +708,7 @@ main:has(> .hero) { background: var(--band); }
 .report-reasons li + li { border-top: 1px solid var(--line); }
 .report-reasons button {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  width: 100%; min-height: var(--space-12); padding: 0; border: 0; background: none;
+  width: 100%; min-height: var(--space-11); padding: 0; border: 0; background: none;
   color: var(--ink); font: inherit; text-align: left; cursor: pointer;
 }
 .report-reasons svg { flex: none; color: var(--gray); transition: translate var(--t-fast) var(--ease); }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, notify } from '../api'
 import { ChevronLeftIcon, ChevronRightIcon } from '../icons'
 import { REASONS, TARGETS } from '../report-reasons'
@@ -12,11 +12,12 @@ export default function ReportDialog({ type, id, onClose }) {
   const [details, setDetails] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [moved, setMoved] = useState(false)
+  const title = useRef(null)
+  const moved = useRef(false)
 
-  const choose = next => { setReason(next); setError(''); setMoved(true) }
+  const choose = next => { setReason(next); setError(''); moved.current = true }
   // Each step replaces the button that was pressed, so the keyboard moves to the new title.
-  const focusTitle = node => { if (moved) node?.focus() }
+  useEffect(() => { if (moved.current) title.current.focus() }, [reason])
 
   const submit = async event => {
     event.preventDefault()
@@ -36,7 +37,7 @@ export default function ReportDialog({ type, id, onClose }) {
   return (
     <ActionDialog title={`Report ${name}`} busy={busy} error={error} onClose={onClose}>
       {!reason ? <div className="report-step" key="choose">
-        <h3 tabIndex={-1} ref={focusTitle}>Why are you reporting this {name}?</h3>
+        <h3 tabIndex={-1} ref={title}>Why are you reporting this {name}?</h3>
         <p className="hint">We won’t tell them it was you. If someone is in danger right now, call 911.</p>
         <ul className="report-reasons">
           {reasons.map(key => <li key={key}>
@@ -45,7 +46,7 @@ export default function ReportDialog({ type, id, onClose }) {
         </ul>
       </div> : <form className="form report-step" key="send" onSubmit={submit}>
         <button type="button" className="report-back" disabled={busy} onClick={() => choose('')}><ChevronLeftIcon size={18} />Back</button>
-        <h3 tabIndex={-1} ref={focusTitle}>{REASONS[reason]}</h3>
+        <h3 tabIndex={-1} ref={title}>{REASONS[reason]}</h3>
         {DANGER.includes(reason) && <p className="hint">In an emergency, call 911. You can call or text 988 any time for crisis support.</p>}
         <div className="field">
           <label htmlFor="report-details">Anything we should know? (optional)</label>
