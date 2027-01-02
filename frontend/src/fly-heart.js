@@ -1,6 +1,6 @@
-// Saving sends a small heart to wherever Saved is on this screen, and that icon answers with a pop.
+// Saving sends a small heart to Saved, or to the menu that holds it, and that icon answers with a pop.
 export function flyHeart(button) {
-  const icon = [...document.querySelectorAll(':is(.side-nav, .bottom-nav) a[href="/saved"] svg')].find(node => node.getClientRects().length)
+  const icon = [...document.querySelectorAll('.bottom-nav a[href="/saved"] svg, .menu-btn svg')].find(node => node.getClientRects().length)
   if (!icon || !button?.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const from = button.querySelector('svg').getBoundingClientRect()
   const to = icon.getBoundingClientRect()

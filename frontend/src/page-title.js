@@ -2,14 +2,14 @@ import { CATEGORIES } from './components/shared'
 
 const SITE = 'ZZU Thrift'
 const TITLES = {
-  legal: 'Terms and privacy', wanted: 'Wanted board', sell: 'List an item', login: 'Log in', register: 'Join',
+  marketplace: 'Marketplace', legal: 'Terms and privacy', wanted: 'Wanted board', sell: 'List an item', login: 'Log in', register: 'Join',
   saved: 'Saved listings', activity: 'Activity', dashboard: 'Your dashboard', admin: 'Operations', settings: 'Settings',
 }
 
 function pageName(pathname, query) {
   const [section, id, action, extra] = pathname.split('/').filter(Boolean)
   if (extra) return 'Page not found'
-  if (!section || section === 'category') {
+  if (!section || section === 'category' || (section === 'marketplace' && query && !id)) {
     if (query) return `Results for “${query}”`
     return section && (CATEGORIES.find(category => category.value === id)?.label || 'Browse')
   }

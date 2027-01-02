@@ -26,20 +26,20 @@ for (const [width, height] of [[320, 568], [390, 664], [768, 1024], [1280, 800]]
   })
 }
 
-test('the home photo offers an account to visitors', async ({ page }) => {
+test('visitors see one create account button', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.hero').getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register')
+  await expect(page.locator('.masthead, .front-rail').getByRole('link', { name: 'Create account' })).toHaveCount(1)
 })
 
 test('the home photo scrolls away without changing', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.grid .card')).toHaveCount(12)
   await scrollBy(page, 400)
-  const following = await page.locator('.hero').evaluate(node =>
+  const following = await page.locator('.front-rail').evaluate(node =>
     node.getAnimations({ subtree: true }).filter(item => item.timeline !== document.timeline).length)
   expect(following).toBe(0)
-  const [hero, market] = await Promise.all(['.hero', '.market-band'].map(name => page.locator(name).boundingBox()))
-  expect(Math.abs(hero.y + hero.height - market.y)).toBeLessThan(1)
+  const [hero, next] = await Promise.all(['.front-rail', '.coug-band'].map(name => page.locator(name).boundingBox()))
+  expect(Math.abs(hero.y + hero.height - next.y)).toBeLessThan(1)
 })
 
 test.describe('on a phone', () => {
@@ -56,11 +56,11 @@ test.describe('on a phone', () => {
     expect((await page.locator('.masthead').boundingBox()).y).toBe(0)
   })
 
-  test('both home buttons are above the bottom bar', async ({ page }) => {
+  test('the home button is above the bottom bar', async ({ page }) => {
     await page.goto('/')
     const bar = await page.locator('.bottom-nav').boundingBox()
     await expect.poll(async () => {
-      const last = await page.locator('.hero-actions a').last().boundingBox()
+      const last = await page.locator('.front-rail .front-more').last().boundingBox()
       return bar.y - last.y - last.height
     }).toBeGreaterThanOrEqual(8)
   })

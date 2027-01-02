@@ -1,6 +1,6 @@
 import ListingImage from '../components/ListingImage'
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, imgUrl, notify } from '../api'
 import { serverDate } from '../dates'
 import { useAuth } from '../auth'
@@ -16,7 +16,9 @@ import { findSpot } from '../campus-spots'
 import { track } from '../telemetry'
 import { rememberListing } from '../discovery'
 import { flyHeart } from '../fly-heart'
-import { forgetOpened, openedListing } from '../open-listing'
+import { forgetOpened, holdListing, openedListing } from '../open-listing'
+import { getDeck, setDeck } from '../deck'
+import HugePrice from '../components/HugePrice'
 
 function Gallery({ images, title }) {
   const [index, setIndex] = useState(0)
@@ -80,6 +82,75 @@ function Facts({ listing }) {
   )
 }
 
+// The floor colour of the item before this one, so the new colour can wipe over it.
+let lastPaint = null
+
+// Flip to the next or previous item from the list you came from, without going back.
+function Flip({ id, items }) {
+  const navigate = useNavigate()
+  const { state } = useLocation()
+  const box = useRef(null)
+  const at = items.findIndex(item => item.id === Number(id))
+  const go = (item, way) => {
+    if (!item || `/listing/${item.id}` === window.location.pathname) return
+    holdListing(item)
+    setDeck(items)
+    navigate(`/listing/${item.id}`, { replace: true, state: { way } })
+  }
+  const step = way => {
+    // Quick presses can arrive before the next item is drawn, so count from the address.
+    const now = items.findIndex(item => `/listing/${item.id}` === window.location.pathname)
+    if (now >= 0) go(items[(now + way + items.length) % items.length], way)
+  }
+  const latest = useRef(step)
+  latest.current = step
+
+  useEffect(() => {
+    // Only the strip moves. scrollIntoView would move the page as well.
+    const reel = box.current.querySelector('.reel')
+    const here = reel.querySelector('[aria-current]')
+    if (here) reel.scrollLeft = here.offsetLeft - reel.offsetLeft - (reel.clientWidth - here.offsetWidth) / 2
+    // The page is new, so give the keyboard its place back.
+    if (state?.way && document.activeElement === document.body) box.current?.querySelector(state.way > 0 ? '.next' : '.prev')?.focus({ preventScroll: true })
+    const onKey = event => {
+      if (event.target.closest('input, textarea, select, dialog, [role=listbox], .gallery-thumbs') || document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return
+      if (event.key === 'ArrowRight') latest.current(1)
+      if (event.key === 'ArrowLeft') latest.current(-1)
+    }
+    const photo = document.querySelector('.detail-photo')
+    let start = null
+    const down = event => { start = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null }
+    const up = event => {
+      if (!start) return
+      const x = event.clientX - start.x
+      if (Math.abs(x) > 50 && Math.abs(x) > 1.5 * Math.abs(event.clientY - start.y)) latest.current(x < 0 ? 1 : -1)
+      start = null
+    }
+    window.addEventListener('keydown', onKey)
+    photo?.addEventListener('pointerdown', down)
+    photo?.addEventListener('pointerup', up)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      photo?.removeEventListener('pointerdown', down)
+      photo?.removeEventListener('pointerup', up)
+    }
+  }, [])
+
+  return (
+    <nav className="flip" aria-label="More items" ref={box}>
+      <button type="button" className="prev" aria-label="Previous item" onClick={() => step(-1)}><ChevronLeftIcon /></button>
+      <div className="reel">
+        {items.map((item, i) => (
+          <button key={item.id} type="button" aria-label={item.title} aria-current={i === at ? 'true' : undefined} onClick={() => go(item, i > at ? 1 : -1)}>
+            {item.images?.[0] && <ListingImage image={item.images[0]} width={48} height={60} sizes="48px" />}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="next" aria-label="Next item" onClick={() => step(1)}><ChevronLeftIcon /></button>
+    </nav>
+  )
+}
+
 // Start with fresh form and gallery state when following a related listing.
 export default function ListingDetail() {
   const { id } = useParams()
@@ -89,6 +160,9 @@ export default function ListingDetail() {
 function Listing({ id }) {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const [was] = useState(lastPaint)
+  const deck = getDeck(id)
   const [listing, setListing] = useState(() => openedListing(id))
   const [related, setRelated] = useState([])
   const [loadError, setLoadError] = useState('')
@@ -102,6 +176,7 @@ function Listing({ id }) {
   const retryId = useRetryId()
 
   useEffect(forgetOpened, [])
+  useEffect(() => { if (listing) lastPaint = listing.category }, [listing?.category])
   useEffect(() => {
     if (loading) return
     let current = true
@@ -133,7 +208,7 @@ function Listing({ id }) {
   if (loadError) return (
     <div className="container page empty">
       <h1>{loadError}</h1>
-      <Link className="btn btn-link" to="/#marketplace">Back to browsing</Link>
+      <Link className="btn btn-link" to="/marketplace">Back to browsing</Link>
     </div>
   )
   if (!listing) return (
@@ -145,6 +220,7 @@ function Listing({ id }) {
     </div>
   )
 
+  const flip = deck.length > 1 ? deck : related.length ? [listing, ...related] : []
   const seller = listing.owner
   const isOwner = user && user.id === listing.owner_id
   const available = listing.status === 'available'
@@ -251,8 +327,9 @@ function Listing({ id }) {
 
   return (
     <div className="container detail-page" data-listing={id}>
+      <div className="stage" data-paint={listing.category} data-was={was || listing.category} data-way={state?.way < 0 ? 'back' : 'on'}>
       <div className="detail-toolbar">
-        <button type="button" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate('/#marketplace')}>
+        <button type="button" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate('/marketplace')}>
           <ChevronLeftIcon size={16} /> Back
         </button>
         <div className="detail-tools">
@@ -267,6 +344,7 @@ function Listing({ id }) {
 
       <div className="detail-layout">
         <Gallery images={listing.images || []} title={listing.title} />
+        <HugePrice listing={listing} stamp={['sold', 'traded'].includes(listing.status) && STATUS_LABEL[listing.status]} />
         <div className="detail-panel">
           <p className="detail-meta">{category} · Listed {listed}</p>
           <h1>{listing.title}</h1>
@@ -326,13 +404,15 @@ function Listing({ id }) {
             </Link>
           )}
         </div>
-        <Facts listing={listing} />
       </div>
+      {flip.length > 1 && <Flip id={id} items={flip} />}
+      </div>
+      <Facts listing={listing} />
 
       {related.length > 0 && (
         <section className="detail-related">
           <h2 className="section-label">More like this</h2>
-          <div className="grid">
+          <div className="grid" onClickCapture={() => setDeck(related)}>
             {related.map(item => <ListingCard key={item.id} listing={item} />)}
           </div>
         </section>

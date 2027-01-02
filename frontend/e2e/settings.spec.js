@@ -9,14 +9,15 @@ test.beforeEach(({ page }) => page.route('http://localhost:8000/**', route => {
   }[pathname] ?? [] })
 }))
 
-test('Settings opens from the side bar, the account menu and the profile', async ({ page }) => {
+test('Settings opens from the menu, the account menu and the profile', async ({ page }) => {
   await page.goto('/profile')
   await expect(page.getByRole('heading', { name: 'Sam Lee' })).toBeVisible()
   await expect(page.getByText('Your data and account')).toHaveCount(0)
   await page.getByRole('main').getByRole('link', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings$/)
   await expect(page).toHaveTitle('Settings | ZZU Thrift')
-  await expect(page.getByRole('navigation', { name: 'Marketplace' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'Open menu' }).click()
+  await expect(page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page')
   await page.goto('/')
   await page.getByRole('button', { name: 'Account menu' }).click()
   await page.getByRole('navigation', { name: 'Account pages' }).getByRole('link', { name: 'Settings' }).click()

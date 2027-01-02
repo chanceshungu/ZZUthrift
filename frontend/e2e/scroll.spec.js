@@ -8,7 +8,7 @@ test.beforeEach(({ page }) => page.route('http://localhost:8000/**', route =>
   route.fulfill({ json: new URL(route.request().url()).pathname === '/listings' ? listings : [] })))
 
 const scrollBy = (page, top) => page.evaluate(value => window.scrollBy({ top: value, behavior: 'instant' }), top)
-const headerBottom = page => page.locator('.masthead').evaluate(node => Math.round(node.getBoundingClientRect().bottom))
+const headerBottom = page => page.getByRole('button', { name: 'Open search' }).evaluate(node => Math.round(node.getBoundingClientRect().top + node.getBoundingClientRect().bottom))
 
 for (const reducedMotion of ['no-preference', 'reduce']) {
   test.describe(`motion set to ${reducedMotion}`, () => {
@@ -20,21 +20,24 @@ for (const reducedMotion of ['no-preference', 'reduce']) {
     })
 
     test('the header leaves on the way down and returns on the way up or for the keyboard', async ({ page }) => {
+      // The front page glides between its parts, so this looks at a page that scrolls plainly.
+      await page.goto('/marketplace')
+      await expect(page.locator('.grid .card')).toHaveCount(12)
       for (let step = 0; step < 4; step++) { await scrollBy(page, 150); await page.waitForTimeout(40) }
       if (!moves) {
         await page.waitForTimeout(300)
-        expect(await headerBottom(page)).toBe(48)
+        expect(await headerBottom(page)).toBe(47)
         return
       }
       await expect.poll(() => headerBottom(page)).toBeLessThanOrEqual(0)
       await scrollBy(page, -60)
-      await expect.poll(() => headerBottom(page)).toBe(48)
+      await expect.poll(() => headerBottom(page)).toBe(47)
       await scrollBy(page, 150)
       await expect.poll(() => headerBottom(page)).toBeLessThanOrEqual(0)
       await page.getByRole('button', { name: 'Open search' }).focus()
       await page.keyboard.press('Shift+Tab')
       await page.keyboard.press('Tab')
-      await expect.poll(() => headerBottom(page)).toBe(48)
+      await expect.poll(() => headerBottom(page)).toBe(47)
     })
 
     test('the line at the top follows the page', async ({ page }) => {

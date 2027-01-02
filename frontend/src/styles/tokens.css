@@ -12,6 +12,8 @@
   --accent-text: var(--crimson);
   --line: rgb(0 0 0 / 12%);
   --line-strong: rgb(0 0 0 / 32%);
+  --edge: transparent;
+  --field: #ebe6e0;
   /* The price tag is the same paper in light and dark. */
   --paper: #f0dfbd;
   --paper-ink: #35241a;
@@ -55,8 +57,7 @@
   --nav-height: 48px;
   --bottom-nav: 64px;
   --bottom-bar: 0px;
-  --side-bar: var(--side-nav);
-  --side-nav: 64px;
+  --side-bar: 0px;
   --nav-offset: calc(var(--nav-height) + env(safe-area-inset-top, 0px));
   --r-card: 20px;
   --r-panel: 24px;
@@ -85,14 +86,7 @@
 }
 
 @media (max-width: 760px) {
-  :root { --side-bar: 0px; --bottom-bar: calc(var(--bottom-nav) + env(safe-area-inset-bottom, 0px)); }
-}
-/* Keeps page content clear of the side bar. */
-@media (min-width: 761px) {
-  :root { --gutter: max(clamp(var(--space-5), 5vw, 64px), calc(var(--side-nav) + var(--space-6))); }
-}
-@media (min-width: 761px) and (hover: none) {
-  :root { --side-nav: 84px; }
+  :root { --bottom-bar: calc(var(--bottom-nav) + env(safe-area-inset-bottom, 0px)); }
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
@@ -117,6 +111,7 @@
   --accent-text: #ff9dac;
   --line: rgb(255 255 255 / 15%);
   --line-strong: rgb(255 255 255 / 44%);
+  --field: #332d2b;
   --glass: rgb(16 14 14 / 78%);
   --glass-strong: rgb(33 29 28 / 95%);
   --scrim: rgb(0 0 0 / 65%);
@@ -132,6 +127,7 @@
   :root, :root[data-theme='dark'] {
     --gray: var(--ink);
     --line: currentColor;
+    --edge: currentColor;
     --line-strong: currentColor;
     --glass-edge: currentColor;
   }

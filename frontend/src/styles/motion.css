@@ -23,10 +23,6 @@
     .steps li:nth-child(2) { transition-delay: .3s; }
     .steps li:nth-child(3) { transition-delay: .5s; }
     .info-band.waiting .steps li { opacity: 0; translate: 0 var(--space-8); }
-    .steps li::after { transition: scale 1s var(--ease) .3s; }
-    .steps li:nth-child(2)::after { transition-delay: .6s; }
-    .steps li:nth-child(3)::after { transition-delay: .9s; }
-    .info-band.waiting .steps li::after { scale: 0 1; }
   }
 
   /* Other pages: the content rises as the page opens. */
@@ -75,11 +71,9 @@
   ::view-transition-group(listing-photo) { animation-duration: .5s; animation-timing-function: var(--ease); }
   ::view-transition-old(listing-photo), ::view-transition-new(listing-photo) { height: 100%; object-fit: cover; }
 
-  .masthead { transition: translate var(--t-med) var(--ease); }
   /* On phones it stays, or the page would run under the clock. */
   .conversation-pinned { transition: translate var(--t-med) var(--ease); }
   @media (min-width: 761px) {
-    .header-away .masthead:not(:has(:focus-visible)) { translate: 0 -100%; }
     .header-away:not(:has(.masthead :focus-visible)) .conversation-pinned { translate: 0 calc(-1 * var(--nav-offset)); }
   }
 

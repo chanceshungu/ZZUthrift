@@ -16,6 +16,7 @@ const Icon = ({ children, size = 24, className, ...rest }) => (
   </svg>
 )
 
+export const MenuIcon = (p) => <Icon {...p}><path d="M4 8h16" /><path d="M4 16h16" /></Icon>
 export const HomeIcon = (p) => <Icon {...p}><path d="M4 11.5 12 4l8 7.5" /><path d="M6 10v9a1 1 0 0 0 1 1h3v-6h4v6h3a1 1 0 0 0 1-1v-9" /></Icon>
 export const CompassIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M15.3 8.7 13.4 13.4 8.7 15.3l1.9-4.7z" /></Icon>
 export const PlusCircleIcon = (p) => <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></Icon>

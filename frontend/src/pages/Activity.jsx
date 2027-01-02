@@ -135,7 +135,7 @@ export default function Activity() {
       {error && <div className="error-msg" role="alert">{error} <button className="link-button" onClick={load}>Retry</button></div>}
 
       {!error && notifications.length + offers.length + searches.length === 0 && <EmptyState title="You’re all caught up"
-        description="Offers, messages and new matches show up here." actionLabel="Browse listings" actionTo="/#marketplace" />}
+        description="Offers, messages and new matches show up here." actionLabel="Browse listings" actionTo="/marketplace" />}
 
       {myTurn.length > 0 && <section>
         <div className="feed-head"><h2>Your turn</h2></div>

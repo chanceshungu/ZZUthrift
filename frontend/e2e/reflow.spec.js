@@ -16,6 +16,7 @@ async function expectTextToFit(page, selector) {
     const issues = []
     const textRuns = []
     for (const element of elements) {
+      if (element.closest('.sr-only')) continue
       const box = element.getBoundingClientRect()
       const range = document.createRange()
       range.selectNodeContents(element)
@@ -92,10 +93,10 @@ for (const { width, zoom } of [{ width: 1280, zoom: 2 }, { width: 320, zoom: 1 }
         }, zoom)).toBe(zoom)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width / zoom)
       }
-      await expect(page.getByRole('heading', { name: 'Your next find is one Coug away' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Buy, sell and trade with fellow WSU Cougs' })).toBeVisible()
       await expect(page.locator('.card-title').first()).toHaveText(listing.title)
       await page.evaluate(() => document.fonts.ready)
-      await expectTextToFit(page, '#hero-title, .hero-copy p, .hero-actions a, .card-title')
+      await expectTextToFit(page, '#front-title, .front-more, .card-title')
 
       await page.goto(new URL('/listing/42', baseURL).href)
       await expect(page.getByRole('heading', { name: listing.title })).toBeVisible()
@@ -126,7 +127,9 @@ test('navigation honors reduced transparency and stronger contrast', async ({ pa
   const masthead = page.locator('.masthead')
   await expect(masthead).toHaveCSS('backdrop-filter', 'none')
   const colors = await masthead.evaluate(element => {
-    const { backgroundColor, borderBottomColor, color } = getComputedStyle(element)
+    const { borderBottomColor, color } = getComputedStyle(element)
+    const { backgroundColor, backdropFilter } = getComputedStyle(element, '::before')
+    if (backdropFilter !== 'none') throw Error(backdropFilter)
     return { backgroundColor, borderBottomColor, color }
   })
   expect(colors.backgroundColor).toBe('rgb(251, 250, 248)')

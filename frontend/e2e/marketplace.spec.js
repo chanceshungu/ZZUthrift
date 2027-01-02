@@ -134,12 +134,8 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
   await expect(page).toHaveURL(/q=hoodie/)
   await expect(page.getByRole('heading', { name: /Results for/ })).toBeVisible()
 
-  await page.getByRole('button', { name: 'Filters' }).click()
-  await page.getByRole('combobox', { name: 'Category' }).click()
-  await page.getByRole('option', { name: 'Clothes' }).click()
+  await page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Clothes' }).click()
   await expect(page).toHaveURL(/\/category\/clothes/)
-  // Choosing a category closes the panel.
-  await expect(page.getByRole('heading', { name: 'Filters' })).toBeHidden()
   await page.getByRole('button', { name: 'Filters' }).click()
   await expect(page.getByRole('heading', { name: 'Filters' })).toBeVisible()
   await page.getByLabel('Condition').click()
@@ -158,7 +154,7 @@ test('mobile browsing supports suggestions, category routes, and marketplace fil
 test.describe('V1 features in the unified marketplace', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, contextOptions: { reducedMotion: 'reduce' } })
 
-  test('campus photos, furniture, description drawer and old bookmarks', async ({ page }) => {
+  test('meetup picture, furniture, description drawer and old bookmarks', async ({ page }) => {
     const listing = {
       id: 42, title: 'Blue sofa', description: 'Small tear on the back.',
       category: 'furniture', listing_type: 'free', condition: 'poor',
@@ -174,9 +170,7 @@ test.describe('V1 features in the unified marketplace', () => {
     const photo = page.locator('.campus-photo img')
     await expect(page.getByRole('button', { name: 'Play slideshow' })).toHaveCount(0)
     await expect(page.locator('#safety .campus-photo')).toBeVisible()
-    const firstPhoto = await photo.getAttribute('src')
-    await page.locator('#safety').getByRole('button', { name: 'Next campus photo' }).tap()
-    await expect(photo).not.toHaveAttribute('src', firstPhoto)
+    await photo.scrollIntoViewIfNeeded()
     await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
     await page.getByRole('button', { name: 'Filters' }).tap()
     await page.getByRole('combobox', { name: 'Category' }).tap()
@@ -211,9 +205,9 @@ test('keyboard search lets students select a suggestion or dismiss and return fo
   await open.click()
   const input = page.getByRole('combobox', { name: 'Search the marketplace' })
   await expect(input).toBeFocused()
-  // The rounded field shows focus with its own edge instead of a box around the text.
+  // The whole field shows focus with a line along its bottom instead of a box around the text.
   await expect(input).toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)')
-  await expect(page.locator('.search-input-row')).not.toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)')
+  await expect(page.locator('.search-input-row')).toHaveCSS('background-size', '100% 2px')
   await input.press('Escape')
   await expect(open).toBeFocused()
   await open.press('Enter')

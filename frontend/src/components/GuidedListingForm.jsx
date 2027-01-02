@@ -3,6 +3,7 @@ import ListingImage from './ListingImage'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { CATEGORIES, CONDITION_LABEL, Price } from './shared'
+import { Hanger } from './Rail'
 import SelectMenu from './SelectMenu'
 import useFieldErrors, { validateItem } from './useFieldErrors'
 import { useAuth } from '../auth'
@@ -225,6 +226,11 @@ export default function GuidedListingForm({ onSubmit, busy }) {
         <h2 ref={heading} tabIndex={-1}>Ready for the marketplace?</h2>
         <div className="listing-preview"><div className="listing-preview-image">{images[0] ? <ListingImage image={images[0]} sizes="(max-width: 760px) 85vw, 540px" /> : <span>Add a photo to stand out</span>}</div><div><Price listing={previewListing} className="detail-price" /><h3>{form.title}</h3><p>{form.description || 'No description added.'}</p><div className="listing-facts">{form.condition && <span><strong>Condition</strong>{CONDITION_LABEL[form.condition]}</span>}{form.pickup_area && <span><strong>Meetup</strong>{form.pickup_area}</span>}{form.size && <span><strong>Size</strong>{form.size}</span>}</div></div></div>
       </section>}
+
+      {step < 3 && <div className="sell-hang" aria-hidden="true">
+        <div className="rail-bar" />
+        <div className="hang" key={`${images[0]?.url}${form.listing_type}`}><Hanger listing={{ ...previewListing, title: form.title || 'Your item' }} /></div>
+      </div>}
 
       <div className="wizard-actions">
         {step > 0 && (

@@ -15,7 +15,7 @@ const mock = (page, responses = {}) => page.route('http://localhost:8000/**', ro
 })
 const signedIn = { '/auth/refresh': { token: 'access', user: owner }, '/auth/ws-ticket': { ticket: 'sample' }, '/users/7': owner }
 
-for (const start of ['/', '/#marketplace']) {
+for (const start of ['/', '/#marketplace', '/marketplace']) {
   test(`Back returns to the same place in the listings from ${start}`, async ({ page }) => {
     await mock(page)
     await page.goto(start)
@@ -36,9 +36,10 @@ for (const start of ['/', '/#marketplace']) {
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
     await page.goBack()
     // A recently viewed row now sits above the list, but the item stays where it was on screen.
-    await expect(page.getByRole('heading', { name: 'Recently viewed' })).toBeAttached()
+    if (start !== '/marketplace') await expect(page.getByRole('heading', { name: 'Recently viewed' })).toBeAttached()
     const before = await page.evaluate(() => Number(sessionStorage.getItem('clicked')))
     await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(8)
+    await page.getByRole('button', { name: 'Open menu' }).click()
     await page.getByRole('link', { name: 'Wanted', exact: true }).first().click()
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
   })
@@ -47,8 +48,10 @@ for (const start of ['/', '/#marketplace']) {
 test('same-page links still jump to their section', async ({ page }) => {
   await mock(page)
   await page.goto('/')
-  await page.getByRole('link', { name: 'Browse the marketplace' }).click()
-  await expect.poll(() => page.locator('#marketplace').evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThan(120)
+  await page.getByRole('link', { name: 'Browse the shop' }).click()
+  await expect.poll(() => page.locator('.coug-band').evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThan(2)
+  await page.getByRole('link', { name: 'See what’s for sale' }).click()
+  await expect.poll(() => page.locator('#marketplace').evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThan(2)
 })
 
 test('the photos are only pictures, and the menu picks a category', async ({ page }) => {
@@ -74,7 +77,7 @@ test('the photos are only pictures, and the menu picks a category', async ({ pag
   await page.getByRole('combobox', { name: 'Category' }).click()
   await page.getByRole('option', { name: 'Clothes' }).click()
   await expect(page).toHaveURL(/\/category\/clothes$/)
-  await expect(page.getByRole('combobox', { name: 'Category' })).toContainText('Clothes')
+  await expect(page.getByRole('group', { name: 'Categories' }).getByRole('button', { name: 'Clothes' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('.photo-row')).toHaveCount(0)
 })
 
@@ -202,3 +205,16 @@ for (const [width, height] of [[320, 568], [390, 664], [1280, 800]]) {
     await expect(list).toHaveCount(0)
   })
 }
+
+test('profile sections are evenly spaced and its buttons share one line on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mock(page, { ...signedIn, '/users/7': { ...owner, rating_count: 1, rating_avg: 5 } })
+  await page.goto('/profile')
+  const edit = await page.getByRole('button', { name: 'Edit profile' }).boundingBox()
+  const settings = await page.locator('.profile-actions-row').getByRole('link', { name: 'Settings' }).boundingBox()
+  expect(settings.y).toBe(edit.y)
+  const gaps = await page.locator('.section-label').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top - node.previousElementSibling.getBoundingClientRect().bottom))
+  expect(gaps).toHaveLength(2)
+  for (const gap of gaps) expect(Math.abs(gap - 48)).toBeLessThan(2)
+})

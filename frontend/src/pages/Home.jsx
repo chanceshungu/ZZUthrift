@@ -1,13 +1,16 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import CampusMap from '../components/CampusMap'
-import CampusPreview from '../components/CampusPreview'
 import PhotoCarousel from '../components/PhotoCarousel'
+import FrontRail from '../components/FrontRail'
+import CampusPreview from '../components/CampusPreview'
+import { setDeck } from '../deck'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { CATEGORIES, CONDITION_LABEL, EmptyState, ListingCard, ListingSkeleton } from '../components/shared'
 import SelectMenu from '../components/SelectMenu'
 import useGlide from '../components/useGlide'
+import useSnap from '../components/useSnap'
 import { getBrowseFilters, getRecentListings, saveBrowseFilters } from '../discovery'
 import { ArrowRightIcon, ShieldCheckIcon, SlidersIcon, XIcon } from '../icons'
 import { track } from '../telemetry'
@@ -18,14 +21,13 @@ const TYPES = [
   { value: 'free', label: 'Free' },
 ]
 const PAGE_SIZE = 30
-const HEADLINE = 'Your next find is one Coug away'.split(' ')
 
 function DiscoveryRail({ title, items }) {
   if (!items.length) return null
   return (
     <section className="discovery-section" aria-label={title}>
       <h3>{title}</h3>
-      <div className="discovery-rail">
+      <div className="discovery-rail" onClickCapture={() => setDeck(items)}>
         {items.map(listing => <ListingCard key={listing.id} listing={listing} />)}
       </div>
     </section>
@@ -67,7 +69,8 @@ export default function Home() {
   const filtersReady = useRef(false)
 
   useEffect(() => {
-    if (!validRouteCategory && !params.toString()) {
+    // The full marketplace always opens with everything.
+    if (location.pathname === '/' && !params.toString()) {
       const remembered = getBrowseFilters()
       if (Object.keys(remembered).length) {
         setParams(remembered, { replace: true })
@@ -83,7 +86,7 @@ export default function Home() {
   }, [type, sort, condition, courseCode, maxPrice, pickup])
 
   useEffect(() => {
-    track('visit', { page: validRouteCategory ? `category:${validRouteCategory}` : 'home' })
+    track('visit', { page: validRouteCategory ? `category:${validRouteCategory}` : location.pathname === '/marketplace' ? 'marketplace' : 'home' })
   }, [validRouteCategory])
 
   const hasDiscoveryFilters = Boolean(activeQ || category || type || condition || courseCode || maxPrice || pickup)
@@ -159,7 +162,7 @@ export default function Home() {
     const next = new URLSearchParams(params)
     if (value !== 'textbooks') next.delete('course_code')
     next.delete('category')
-    const pathname = value && value !== category ? `/category/${value}` : '/'
+    const pathname = value && value !== category ? `/category/${value}` : isLanding ? '/' : '/marketplace'
     navigate({ pathname, search: next.toString() ? `?${next}` : '' })
   }
 
@@ -191,7 +194,8 @@ export default function Home() {
     } catch (err) { setSaveError(err.message) }
   }
 
-  const isLanding = !validRouteCategory && !activeQ
+  const isLanding = location.pathname === '/' && !activeQ
+  useSnap(isLanding)
   const appliedFilters = [
     type && { key: 'type', label: TYPES.find(item => item.value === type)?.label },
     condition && { key: 'condition', label: CONDITION_LABEL[condition] },
@@ -212,26 +216,29 @@ export default function Home() {
   const FilterContainer = showFilters ? 'dialog' : 'div'
   return (
     <>
-      {isLanding && (
-        <section className="hero" aria-labelledby="hero-title">
-          <img className="hero-photo" src="/campus/7.webp" alt="A bronze cougar statue on campus" width="1120" height="747" fetchpriority="high" />
-          <div className="container">
-            <div className="hero-copy">
-              <h1 id="hero-title">{HEADLINE.map((word, i) => <Fragment key={word}>{i > 0 && ' '}<span className="hero-word" style={{ '--i': i }}>{word}</span></Fragment>)}</h1>
-              <p style={{ '--i': 6 }}>Buy, sell, and trade with fellow WSU students right here in Pullman.</p>
-              <div className="hero-actions" style={{ '--i': 7 }}>
-                <a className="btn btn-light" href="#marketplace">Browse the marketplace</a>
-                <Link className="btn btn-outline-light" to={sellPath}>{user ? 'Sell something' : 'Create account'}</Link>
-              </div>
-            </div>
+      {isLanding && <>
+        <FrontRail />
+        <section className="coug-band" id="one-coug-away" data-snap aria-labelledby="coug-title">
+          <img src="/campus/7.webp" alt="A bronze cougar statue on campus" width="1120" height="747" loading="lazy" />
+          <div>
+            <h2 id="coug-title">Your next find is one Coug away</h2>
+            <p>No shipping and no strangers. Just a WSU student across campus.</p>
+            <a className="btn btn-light" href="#marketplace">See what’s for sale <ArrowRightIcon size={16} /></a>
           </div>
         </section>
-      )}
+        <Band id="how-it-works" title="How it works" snap>
+          <ol className="steps">
+            <li><h3>Find your item</h3><p>Browse nearby listings or save a search for a textbook, a bike, or your next desk.</p></li>
+            <li><h3>Talk it over</h3><p>Ask about the condition, offer a price, or suggest a trade in messages.</p></li>
+            <li><h3>Meet on campus</h3><p>Pick a public spot, check the item together, and pay or trade in person.</p></li>
+          </ol>
+        </Band>
+      </>}
 
-      <section className={isLanding ? 'market-band' : ''} id="marketplace" aria-labelledby="market-title">
+      <section className={isLanding ? 'market-band' : 'full-market'} id="marketplace" data-snap aria-labelledby="market-title">
         <div className="container marketplace">
         <div className="market-heading">
-          <Heading id="market-title">{activeQ ? `Results for “${activeQ}”` : categoryLabel || 'The marketplace'}</Heading>
+          <Heading id="market-title">{activeQ ? `Results for “${activeQ}”` : categoryLabel || (isLanding ? 'The whole shop' : 'Marketplace')}</Heading>
           <div className="market-heading-tools">
             {!loading && !error && <span className="listing-count">{listings.length}{hasMore ? '+' : ''} {listings.length === 1 ? 'listing' : 'listings'}</span>}
             <button className="mobile-filter-toggle" onClick={() => setShowFilters(true)}
@@ -239,7 +246,11 @@ export default function Home() {
           </div>
         </div>
 
-        {isLanding && <PhotoCarousel />}
+        {isLanding ? <PhotoCarousel /> : <div className="front-picks" role="group" aria-label="Categories">
+          {[{ value: '', label: 'Everything' }, ...CATEGORIES].map(item => (
+            <button key={item.value} type="button" aria-pressed={category === item.value} onClick={() => { if (item.value !== category) chooseCategory(item.value) }}>{item.label}</button>
+          ))}
+        </div>}
 
         <FilterContainer className="filters-shell" id="market-filters"
           {...(showFilters ? { ref: filterDialog, 'aria-label': 'Filters', onClose: () => setShowFilters(false),
@@ -260,7 +271,7 @@ export default function Home() {
               ))}
               </div>
               <div className="filter-utilities">
-                <div className="sort-control"><span>Category</span><SelectMenu id="market-category" ariaLabel="Category" value={category}
+                <div className="sort-control category-control"><span>Category</span><SelectMenu id="market-category" ariaLabel="Category" value={category}
                   onChange={value => { if (value !== category) chooseCategory(value) }} options={[{ value: '', label: 'All categories' }, ...CATEGORIES]} /></div>
                 <div className="sort-control"><span>Sort</span><SelectMenu id="market-sort" ariaLabel="Sort" value={sort} onChange={value => patch({ sort: value })}
                   options={[...(activeQ ? [{ value: 'relevance', label: 'Best match' }] : []), { value: 'newest', label: 'Newest first' }, { value: 'price_asc', label: 'Price: low to high' }, { value: 'price_desc', label: 'Price: high to low' }]} /></div>
@@ -296,7 +307,7 @@ export default function Home() {
           </div>
         )}
 
-        {!hasDiscoveryFilters && <div className={'discovery' + (recent.length + recommendations.length <= 4 ? ' together' : '')}>
+        {isLanding && !hasDiscoveryFilters && <div className={'discovery' + (recent.length + recommendations.length <= 4 ? ' together' : '')}>
           <DiscoveryRail title="Recently viewed" items={recent} />
           <DiscoveryRail title="Recommended" items={recommendations} />
         </div>}
@@ -312,12 +323,13 @@ export default function Home() {
             description={hasDiscoveryFilters ? 'Try clearing your filters or browse everything currently available.' : 'This category is ready for its first listing.'}
             actionLabel={hasDiscoveryFilters ? 'Clear filters' : 'List the first item'}
             actionTo={hasDiscoveryFilters ? undefined : (user ? '/sell' : '/register')}
-            onAction={hasDiscoveryFilters ? () => navigate('/') : undefined}
+            onAction={hasDiscoveryFilters ? () => navigate(isLanding ? '/' : '/marketplace') : undefined}
             secondaryLabel={hasDiscoveryFilters ? 'List an item' : undefined}
             secondaryTo={user ? '/sell' : '/register'} />
         ) : (
-          <div className="grid" ref={grid}>{listings.map(listing => <ListingCard key={listing.id} listing={listing} />)}</div>
+          <div className="grid" ref={grid} onClickCapture={() => setDeck(listings)}>{listings.map(listing => <ListingCard key={listing.id} listing={listing} />)}</div>
         )}
+        {isLanding && !loading && !error && <div className="to-market"><Link className="btn btn-crimson" to="/marketplace">Open the full marketplace <ArrowRightIcon size={16} /></Link></div>}
         {!error && listings.length > 0 && hasMore && (
           <div className="load-more"><button className="btn btn-ghost" onClick={loadMore} disabled={loading}>{loading ? 'Loading…' : 'Load more'}</button></div>
         )}
@@ -325,13 +337,6 @@ export default function Home() {
       </section>
 
       {isLanding && <>
-        <Band id="how-it-works" title="How it works">
-          <ol className="steps">
-            <li><h3>Find your item</h3><p>Browse nearby listings or save a search for a textbook, a bike, or your next desk.</p></li>
-            <li><h3>Talk it over</h3><p>Ask about the condition, offer a price, or suggest a trade in messages.</p></li>
-            <li><h3>Meet on campus</h3><p>Pick a public spot, check the item together, and pay or trade in person.</p></li>
-          </ol>
-        </Band>
         <Band id="safety" title="A safer meetup">
           <p>Choose a busy place like the CUB during the day. Tell a friend where you’re going and hold off on payment until you’ve seen the item.</p>
           <Link className="btn btn-link" to="/legal#terms">Community guidelines <ArrowRightIcon size={16} /></Link>
@@ -351,7 +356,7 @@ export default function Home() {
   )
 }
 
-function Band({ id, title, children }) {
+function Band({ id, title, snap, children }) {
   const section = useRef(null)
   useEffect(() => {
     const node = section.current
@@ -372,7 +377,7 @@ function Band({ id, title, children }) {
     }
   }, [])
   return (
-    <section id={id} className="info-band" aria-labelledby={id + '-heading'} ref={section}>
+    <section id={id} data-snap={snap} className="info-band" aria-labelledby={id + '-heading'} ref={section}>
       <div className="container">
         <h2 id={id + '-heading'}>{title.split(' ').map((word, i, words) => (
           <Fragment key={i}>{i > 0 && ' '}<span className="lit-word" style={{ '--at': i / words.length }}>{word}</span></Fragment>

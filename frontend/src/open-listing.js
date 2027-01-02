@@ -3,6 +3,10 @@ import { canChange, change } from './transition'
 // What the card already knows, so the item page can open without waiting for the server.
 let opened = null
 
+export function holdListing(listing) {
+  opened = listing.owner_id ? listing : null
+}
+
 export function openedListing(id) {
   return opened?.id === Number(id) ? opened : null
 }
@@ -18,7 +22,7 @@ export function openListing(event, listing, navigate) {
   if (!canChange()) return
   event.preventDefault()
 
-  const card = event.currentTarget.closest('.card').querySelector('.card-img')
+  const card = event.currentTarget.closest('.card, .hang, .one').querySelector('.card-img, .pic-img, .one-photo')
   const small = card.querySelector('img')?.currentSrc
   let photo
   card.style.viewTransitionName = 'listing-photo'

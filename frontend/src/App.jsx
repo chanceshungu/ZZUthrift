@@ -9,7 +9,7 @@ import { EmptyState, Price } from './components/shared'
 import ListingImage from './components/ListingImage'
 import { pageTitle } from './page-title'
 import {
-  ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MessageIcon,
+  ArrowRightIcon, ArrowUpIcon, BellIcon, BookmarkIcon, ChartIcon, CompassIcon, HelpIcon, HomeIcon, MenuIcon, MessageIcon,
   PlusCircleIcon, SearchIcon, SlidersIcon, TagIcon, ThemeIcon, UserIcon, XIcon,
 } from './icons'
 
@@ -237,6 +237,9 @@ function TopNav() {
     <header className="masthead">
       <div className="masthead-inner">
         <div className="nav-actions">
+          <button className="icon-btn menu-btn" aria-label="Open menu" aria-haspopup="dialog" onClick={() => setDialog('menu')}>
+            <MenuIcon />
+          </button>
           <button className="icon-btn" aria-label="Open search" aria-haspopup="dialog" onClick={() => setDialog('search')}>
             <SearchIcon />
           </button>
@@ -261,18 +264,20 @@ function TopNav() {
           </>}
         </div>
       </div>
+      {dialog === 'menu' && <SideMenu onDismiss={close} />}
       {dialog === 'search' && <SearchDialog onDismiss={close} />}
       {dialog === 'account' && user && <AccountMenu unread={unread} onDismiss={close} />}
     </header>
   )
 }
 
-// Wide screens: a strip of icons that opens to show the names.
-function SideNav() {
+// Wide screens: the menu button brings these out from the left.
+function SideMenu({ onDismiss }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const links = [
-    ['/#marketplace', 'Browse', TagIcon],
+    ['/', 'Home', HomeIcon],
+    ['/marketplace', 'Marketplace', TagIcon],
     ['/wanted', 'Wanted', CompassIcon],
     ['/sell', 'Sell', PlusCircleIcon],
     ['/saved', 'Saved', BookmarkIcon],
@@ -282,15 +287,18 @@ function SideNav() {
   ]
 
   return (
-    <nav className="side-nav" aria-label="Marketplace">
-      {links.map(([to, label, Icon], index) => (
-        <Link key={to} to={to} style={{ '--i': index }}
-          aria-current={pathname === to || (label === 'Browse' && /^\/(category\/|$)/.test(pathname)) ? 'page' : undefined}>
-          <Icon />
-          <span>{label}</span>
-        </Link>
-      ))}
-    </nav>
+    <NavDialog label="Menu" className="side-dialog" onDismiss={onDismiss}>
+      <button className="icon-btn" aria-label="Close menu" onClick={onDismiss}><XIcon /></button>
+      <nav className="side-nav" aria-label="Site">
+        {links.map(([to, label, Icon], index) => (
+          <Link key={to} to={to} style={{ '--i': index }}
+            aria-current={pathname === to || (to === '/marketplace' && pathname.startsWith('/category/')) ? 'page' : undefined}>
+            <Icon />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
+    </NavDialog>
   )
 }
 
@@ -299,6 +307,7 @@ function BottomNav() {
   const { pathname } = useLocation()
   const tabs = [
     ['/', 'Home', HomeIcon],
+    ['/marketplace', 'Shop', TagIcon],
     ['/wanted', 'Wanted', CompassIcon],
     ['/sell', 'Sell', PlusCircleIcon],
     ['/saved', 'Saved', BookmarkIcon],
@@ -487,6 +496,7 @@ function AppRoutes() {
       <Route path="/profile" element={<RequireAuth><MyProfile /></RequireAuth>} />
       <Route path="/edit/:id" element={<LegacyEdit />} />
       <Route path="/conversation/:listingId/:otherUserId" element={<Navigate to="/inbox" replace />} />
+      <Route path="/marketplace" element={<Home />} />
       <Route path="/category/:category" element={<Home />} />
       <Route path="/wanted" element={<Wanted />} />
       <Route path="/legal" element={<Legal />} />
@@ -516,7 +526,7 @@ function Footer() {
         <nav className="footer-links" aria-label="Footer">
           <div>
             <h2>Marketplace</h2>
-            <Link to="/#marketplace">Browse listings</Link>
+            <Link to="/marketplace">Browse listings</Link>
             <Link to="/wanted">Wanted board</Link>
             <Link to="/sell">List an item</Link>
           </div>
@@ -544,7 +554,7 @@ function Footer() {
           </div>
         </nav>
         <div className="footer-note">
-          <span>© {new Date().getFullYear()} ZZU Thrift. Student-run and independent of Washington State University.</span>
+          <p><strong>Made by Chance Shungu</strong>© {new Date().getFullYear()} ZZU Thrift. Student-run and independent of Washington State University.</p>
           <InstallAppButton />
           <button className="back-to-top" onClick={() => window.scrollTo({ top: 0 })}>
             Back to top <ArrowUpIcon size={16} />
@@ -582,7 +592,6 @@ export default function App() {
           )}
           <TopNav />
           <div className="scroll-progress" aria-hidden="true" />
-          <SideNav />
           <main id="main" tabIndex={-1}>
             <Suspense fallback={<div className="route-loading" role="status"><span className="sr-only">Loading page…</span></div>}>
               <AppRoutes />

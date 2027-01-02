@@ -32,7 +32,7 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]]) 
     test('the first home button is above the bottom bar', async ({ page }) => {
       await mock(page)
       await page.goto('/')
-      const button = page.getByRole('link', { name: 'Browse the marketplace' })
+      const button = page.getByRole('link', { name: 'Browse the shop' })
       await expect.poll(() => room(button, page.locator('.bottom-nav'))).toBeGreaterThanOrEqual(8)
     })
 
@@ -83,7 +83,7 @@ for (const [width, height] of [[320, 568], [375, 667], [390, 664], [390, 844]]) 
         await page.goto('/listing/42')
         const name = page.getByRole('heading', { level: 1, name: listing.title })
         await expect.poll(() => room(name, page.getByRole('group', { name: 'Listing actions' }))).toBeGreaterThanOrEqual(0)
-        await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link')).toHaveText(['Home', 'Wanted', 'Sell', 'Saved', 'Profile'])
+        await expect(page.getByRole('navigation', { name: 'Primary' }).getByRole('link')).toHaveText(['Home', 'Shop', 'Wanted', 'Sell', 'Saved', 'Profile'])
       })
     }
   })
@@ -119,4 +119,23 @@ test('a deleted account in a chat is not a link', async ({ page }) => {
   await page.goto('/inbox/3')
   await expect(page.locator('.conversation-pinned')).toContainText('with Deleted account')
   await expect(page.locator('.conversation-pinned').getByRole('link', { name: 'Deleted account' })).toHaveCount(0)
+})
+
+test('on its side, a phone keeps each item button on one line', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  const item = { id: 3, owner_id: 2, owner: { id: 2, name: 'Jordan Reyes' }, title: 'Red headphones', category: 'tech', listing_type: 'sell', status: 'available', price: 25, images: [], created_at: '2026-10-01T03:00:00' }
+  await page.route('http://localhost:8000/**', route => {
+    const { pathname } = new URL(route.request().url())
+    return pathname === '/auth/refresh' ? route.fulfill({ status: 401, json: {} }) : route.fulfill({ json: pathname === '/listings/3' ? item : [] })
+  })
+  await page.goto('http://127.0.0.1:4173/listing/3')
+  await expect(page.getByRole('button', { name: 'Make offer' })).toBeVisible()
+  const lines = await page.locator('.detail-actions .btn').evaluateAll(nodes => nodes.map(node => {
+    const range = document.createRange(); range.selectNodeContents(node)
+    return new Set([...range.getClientRects()].filter(box => box.width && box.height < 30).map(box => Math.round(box.bottom / 12))).size
+  }))
+  expect(Math.max(...lines)).toBe(1)
+  expect(await page.locator('.detail-actions .btn').evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth))).toBe(true)
+  await context.close()
 })

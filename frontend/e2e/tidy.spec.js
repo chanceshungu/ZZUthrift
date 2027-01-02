@@ -37,7 +37,8 @@ for (const width of [1366, 390]) {
     const icon = await page.locator('.safe-meetup > svg').boundingBox()
     // The drawing starts 5px into its 24px box, so the box begins that much earlier.
     const label = (await textLeft(page.locator('.listing-facts dt').first()))[0]
-    expect(Math.abs(icon.x + 5 - label)).toBeLessThanOrEqual(1)
+    // Wide screens put the facts in their own column.
+    if (width < 761) expect(Math.abs(icon.x + 5 - label)).toBeLessThanOrEqual(1)
   })
 }
 
