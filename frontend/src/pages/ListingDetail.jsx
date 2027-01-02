@@ -175,7 +175,8 @@ function Listing({ id }) {
   const [error, setError] = useState('')
   const retryId = useRetryId()
 
-  useEffect(forgetOpened, [])
+  // Opened from a card, the item counts as viewed even if they go back before the server answers.
+  useEffect(() => { rememberListing(listing); forgetOpened() }, [])
   useEffect(() => { if (listing) lastPaint = listing.category }, [listing?.category])
   useEffect(() => {
     if (loading) return

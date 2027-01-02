@@ -45,6 +45,16 @@ for (const start of ['/', '/#marketplace', '/marketplace']) {
   })
 }
 
+test('an item counts as recently viewed even if you go back before the server answers', async ({ page }) => {
+  await mock(page)
+  await page.route('http://localhost:8000/listings/49', () => {})
+  await page.goto('/')
+  await page.locator('.grid .card').nth(9).locator('.card-body').click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Item 10' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Recently viewed' })).toBeAttached()
+})
+
 test('same-page links still jump to their section', async ({ page }) => {
   await mock(page)
   await page.goto('/')
